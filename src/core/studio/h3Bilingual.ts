@@ -6,7 +6,8 @@ import {trackRunCommand} from '../runControl';
  * 纯解析/配对/校验在 h3BilingualCore（零依赖，node 直跑快测）；本文件承载需要 store/chat 的流程
  * （中文审阅稿生成：模型对齐 → 对白逐字校验 → 通过才 synced，不一致存草稿标 conflict）。
  */
-import { chatOnce } from "../services/llm";
+import { chatH3Once } from "./h3Chat";
+import {chatOnce} from '../services/llm';
 import { resolveModelCard } from "../stores/settingsStore";
 import { useDirector } from "../stores/directorStore";
 import { parseH3PromptBody, extractDialogue, extractContinuityMode, pairBilingualDocs, h3PatchForSegment, validateZhAgainstEn } from "./h3BilingualCore";
@@ -30,30 +31,33 @@ export type ZhReviewResult = {
  * 3.5 P1 修复：生成后重新提取中英对白逐字比对——不一致时不覆盖已有中文稿，
  * 保存为 zhDraft 待确认草稿、syncStatus 标 conflict，并向调用方返回差异清单。
  */
-export async function generateZhReview(projectId: string, segmentId: string): Promise<ZhReviewResult> {
+export async function generateZhReview(projectId: string, segmentId: string, options: {signal?:AbortSignal} = {}): Promise<ZhReviewResult> {
   return trackRunCommand('中文审阅稿',{projectId,segmentId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
   const seg = proj?.scenes.flatMap((sc) => sc.segments).find((x) => x.id === segmentId);
   const h3 = seg?.h3Prompt;
   const enBody = seg?.promptOverride ?? h3?.en.promptBody;
   if (!seg || !h3 || !enBody) throw new Error("该片段还没有英文执行稿——先精炼或导入执行稿");
+  options.signal?.throwIfAborted();
+  if(seg.locks?.reviewZh)throw Error('中文审阅稿已锁定，请先解锁');
+  const stamp=JSON.stringify(seg);
   let card;
   try {
     card = resolveModelCard("chat");
   } catch {
     throw new Error("未配置对话模型（chat 角色）——请在 设置 → 模型配置 添加");
   }
-  const zhBody = await chatOnce(
-    card,
-    "你是双语影视提示词审阅员。把用户给的英文 H3 视频执行稿对齐为中文审阅稿：subject_definitions/summary/detailed_description 等小节结构保持、<Subject N> 与 <Picture N> 等编号原样保留、<d>[语言]…</d> 对白原文逐字不动（不翻译）、时长与衔接模式等元数据保留。只输出中文审阅稿全文，不要任何解释。",
-    enBody,
-  );
+  const system="你是双语影视提示词审阅员。把用户给的英文 H3 视频执行稿对齐为中文审阅稿：subject_definitions/summary/detailed_description 等小节结构保持、<Subject N> 与 <Picture N> 等编号原样保留、<d>[语言]…</d> 对白原文逐字不动（不翻译）、时长与衔接模式等元数据保留。只输出中文审阅稿全文，不要任何解释。";
+  const zhBody=options.signal?await chatH3Once(card,system,enBody,options.signal):await chatOnce(card,system,enBody);
+  options.signal?.throwIfAborted();
   if (!zhBody || zhBody.length < 20) throw new Error("模型没有返回有效的中文审阅稿");
 
   // 生成后强制校验（3.5 P1）：对白逐字 + 结构小节 + 时长——模型改了对白就不能标 synced
   const problems = validateZhAgainstEn(zhBody, enBody, seg.durationSec, parseSegmentDuration(zhBody));
   const zh = parseH3PromptBody(zhBody, h3.en.title);
-  const cur = useDirector.getState().getById(projectId)!;
+  const cur = useDirector.getState().getById(projectId);
+  const live=cur?.scenes.flatMap(s=>s.segments).find(s=>s.id===segmentId);
+  if(!cur||!live||live.locks?.reviewZh||JSON.stringify(live)!==stamp)throw Error('片段已变化，未覆盖过期中文审阅稿');
   if (problems.length) {
     // 不覆盖已有中文稿：生成稿进 zhDraft 待确认，syncStatus 标 conflict（或已有 zh 时 en-newer 不动）
     const next: H3BilingualPrompt = {

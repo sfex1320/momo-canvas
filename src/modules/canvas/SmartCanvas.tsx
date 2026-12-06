@@ -1,4 +1,8 @@
+import { MultiSelectionToolbar, arrangeSelection } from "./MultiSelectionToolbar";
+import { MultiSelectionConnectionLine, useSelectionConnection } from "./MultiSelectionConnect";
 import { prepareNodeDrag } from "../../core/nodeDrag";
+import { useCanvasDockLayout } from "./useCanvasDockLayout";
+import { CanvasViewControls } from "./CanvasViewControls";
 import {trackRunCommand} from '../../core/runControl';
 import {pushError} from '../../core/stores/uiStore';
 import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "../../core/groupLayout";
@@ -9,7 +13,7 @@ import { absoluteNodePosition, isOrdinaryGroup, ordinaryGroupDropTarget } from "
  *  滚轮缩放 · 右键空白/节点弹快捷菜单 · 双击空白添加节点 · 拖线到空白快速建节点 · 拖入图片/文本 · Ctrl+V 粘贴
  *  拖节点时鼠标悬到目标节点上自动连线（左半=作上游，右半=作下游，虚线框预告）· G 建组 · I 忽略 · Ctrl+Z/Y 撤销重做
  */
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   ReactFlow,
@@ -17,12 +21,14 @@ import {
   BackgroundVariant,
   MiniMap,
   SelectionMode,
+  getViewportForBounds,
   useReactFlow,
   useStore,
   ViewportPortal,
   type Connection,
   type Edge,
   type FinalConnectionState,
+  type FitViewOptions,
   type NodeTypes,
   type NodeChange,
   type OnMove,
@@ -36,13 +42,57 @@ import { useTemplates } from "../../core/stores/templateStore";
 import { getNativeDragAsset } from "../assets/dragState";
 import { toast, useUi } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
+import { triggerThemeWithRipple } from "../../core/themeRippleTransition";
 import { useAssets } from "../../core/stores/assetStore";
 import { prepareAgentCanvasAssetRegistration, registerAgentCanvasAsset } from "../../core/agentRuntime/canvasAssetRegistration";
 import { assetToDataUrl, assetUrl } from "../../core/services/assetFiles";
+import { isWebCloudApp } from "../../platform/env";
+import { useCloudSession } from "../../platform/cloudSession";
 import { videoDuration } from "../../core/videoEdit";
 import { CanvasPanels } from "./CanvasPanels";
 import type { BatchEnhanceRequest } from './BatchEnhancePopover';
 const BatchEnhancePopover = lazy(() => import('./BatchEnhancePopover').then(m => ({ default: m.BatchEnhancePopover })));
+const VectorExternalImportNotice = lazy(() => import("./VectorExternalImportNotice").then(m => ({ default: m.VectorExternalImportNotice })));
+
+type ExternalVectorDrop = { file: File; format: string; filePath?: string };
+
+function dragDockNode(event: React.DragEvent<HTMLButtonElement>, kind: NodeKind | "previz") {
+  event.dataTransfer.setData("momo/node-kind", kind);
+  event.dataTransfer.effectAllowed = "copy";
+  const icon = event.currentTarget.querySelector(".di-ic > svg");
+  if (icon) {
+    const bounds = icon.getBoundingClientRect();
+    event.dataTransfer.setDragImage(icon, bounds.width / 2, bounds.height / 2);
+  }
+}
+
+function getExternalVectorDrop(file: File): ExternalVectorDrop {
+  const format = /\.(ai|pdf|eps|cdr)$/i.exec(file.name.trim())?.[1]?.toLowerCase()
+    ?? (/pdf/i.test(file.type) ? "pdf" : /(?:postscript|eps)/i.test(file.type) ? "eps" : /(?:cdr|corel)/i.test(file.type) ? "cdr" : "ai");
+  const suppliedPath = (file as File & { path?: string }).path;
+  const filePath = suppliedPath && /^[a-z]:[\\/]/i.test(suppliedPath) ? suppliedPath : undefined;
+  return { file, format, filePath };
+}
+
+async function openExternalVectorDrop({ file, format, filePath }: ExternalVectorDrop) {
+  if (!["ai", "pdf", "eps"].includes(format.toLowerCase())) {
+    throw new Error("仅支持通过本机 Illustrator 打开 AI、PDF 或 EPS 文件");
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  if (filePath) return invoke("open_with_illustrator", { path: filePath });
+  // WebView2 的 HTML 文件拖放只提供 File；用户点击打开时再落一份本地副本。
+  const [{ join, tempDir }, { writeFile, remove }] = await Promise.all([
+    import("@tauri-apps/api/path"), import("@tauri-apps/plugin-fs"),
+  ]);
+  const path = await join(await tempDir(), `momo-vector-${crypto.randomUUID()}.${format}`);
+  try {
+    await writeFile(path, new Uint8Array(await file.arrayBuffer()));
+    await invoke("open_with_illustrator", { path });
+  } catch (error) {
+    await remove(path).catch(() => {});
+    throw error;
+  }
+}
 import { batchCanvasSources } from '../../core/enhanceBatch';
 import type { AppNode, BoardTemplate, GroupData, NodeKind } from "../../core/types";
 import { errMsg, fileToDataUrl, matchHotkey, isTauri } from "../../core/utils";
@@ -55,7 +105,6 @@ import { FlowEdge } from "./FlowEdge";
 import { AddNodeMenu } from "./AddNodeMenu";
 import { CanvasSearch, Spotlight } from "./CanvasPalette";
 import { AiWirePanel } from "./AiWirePanel";
-import { PopLayer } from "../../ui/PopSelect";
 import { SysMonitor } from "./SysMonitor";
 import { RUNNABLE_KINDS, runAllFlows, runFlow, runTailSequence } from "../../core/runner";
 import { nodeMainImage, canvasReferenceImages } from "../../core/nodeImages";
@@ -65,7 +114,7 @@ import { exportLayeredPsd, exportPhotoshopTiff } from "../../core/layering";
 import { elementComposePrompt } from "../../core/editPrompts";
 import { abortAll, abortNode, useRunTasks } from "../../core/runControl";
 import { ContextMenu, type CmItem } from "./ContextMenu";
-import { IcBulb, IcClapper, IcCopy, IcCursor, IcEcom, IcEyeOff, IcFit, IcGrid, IcGroup, IcLayers, IcLock, IcLogo, IcOrbit, IcPlay, IcPlus, IcMin, IcTrash, IcUndo, IcRedo, IcUpscale, IcWand } from "../../ui/icons";
+import { IcBroom, IcBulb, IcClapper, IcCopy, IcCursor, IcEcom, IcEyeOff, IcFolder, IcGrid, IcGroup, IcLayers, IcLink, IcLock, IcLogo, IcOrbit, IcPlus, IcSearch, IcTrash, IcUpscale, IcWand } from "../../ui/icons";
 import { ErrorBoundary } from "../../ui/ErrorBoundary";
 
 import { ImageEditNode } from './nodes/ImageEditNode';
@@ -110,6 +159,40 @@ function sendImagesToAgent(images: string[]) {
 const hasBlockingPanel = (ui: ReturnType<typeof useUi.getState>) => ui.settingsOpen || ui.templateMgrOpen ||
   ui.comfySyncOpen || ui.skillMgrOpen || ui.ggufImportOpen || ui.localLlmSetupOpen || !!ui.lightbox || !!ui.lightboxList || !!ui.vectorRebuildNodeId ||
   !!ui.seqPreview || !!ui.layerEditorNodeId || !!ui.planarSheetNodeId || !!ui.mediaEdit || ui.spotlightOpen || ui.searchOpen;
+
+function AdminPortalBtn() {
+  const user = useCloudSession((s) => s.user);
+  const isTeamLeader = useCloudSession((s) => s.isTeamLeader);
+  if (!isWebCloudApp || !user || (user.role !== "admin" && !isTeamLeader)) return null;
+  const isAdmin = user.role === "admin";
+  return (
+    <>
+      <div className="tb-sep" aria-hidden="true" />
+      <button
+        type="button"
+        className="tb-btn tb-admin-portal"
+        aria-label={isAdmin ? "进入管理员控制台" : "进入团队管理控制台"}
+        title={isAdmin ? "管理员控制台：全屏波浪切换至账号、权限、渠道模型与 NAS 镜像管理" : "团队管理控制台"}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          window.dispatchEvent(
+            new CustomEvent("momo:cloud-open", {
+              detail: {
+                panel: "admin",
+                origin: { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) },
+              },
+            }),
+          );
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z" />
+          <path d="M9.5 12l1.8 1.8 3.6-3.8" />
+        </svg>
+      </button>
+    </>
+  );
+}
 
 /** 一键清空画布：首次点击进入确认态（2.5 秒内再点执行），入撤销历史可 Ctrl+Z 恢复 */
 function ClearAllBtn() {
@@ -282,7 +365,7 @@ async function exportLayerGroupAs(groupId: string, format: "psd" | "tiff") {
     }
     const path =
       format === "psd"
-        ? await exportLayeredPsd(data)
+        ? await exportLayeredPsd({ ...data, saveDirectory: useSettings.getState().settings.save.dir })
         : await exportPhotoshopTiff(data);
     toast(`分层文件已导出 → ${path}`, "ok");
   } catch (e) {
@@ -308,6 +391,8 @@ function spawnComposeNode(groupId: string) {
 export function SmartCanvas() {
   const nodes = useBoard((s) => s.nodes);
   const edges = useBoard((s) => s.edges);
+  const warmLargeCanvas = nodes.length > 2000;
+  const canvasMeasured = useRef(new Set<string>());
   const selectedIds = useBoard(useShallow((s) => s.nodes.filter((n) => n.selected).map((n) => n.id)));
   const rawOnNodesChange = useBoard((s) => s.onNodesChange);
   const ctrlMemberDrag = useRef<{
@@ -323,6 +408,10 @@ export function SmartCanvas() {
   // canvas-wrap 的 onClickCapture 会打标记，这里把那次点击产生的 select 变更滤掉，保持节点原选中状态
   const onNodesChange = useCallback(
     (changes: NodeChange<AppNode>[]) => {
+      for (const change of changes) {
+        if (change.type === "dimensions") canvasMeasured.current.add(change.id);
+        if (change.type === "remove") canvasMeasured.current.delete(change.id);
+      }
       const ctrl = ctrlMemberDrag.current;
       if (ctrl && changes.some((c) => c.type === "position")) {
         const stateNodes = useBoard.getState().nodes;
@@ -383,8 +472,30 @@ export function SmartCanvas() {
     [rawOnNodesChange],
   );
   const onEdgesChange = useBoard((s) => s.onEdgesChange);
-  const onConnect = useBoard((s) => s.onConnect);
+  const selectionConnection = useSelectionConnection();
+  const onConnect = selectionConnection.onConnect;
   const addNode = useBoard((s) => s.addNode);
+  const [externalVectorDrops, setExternalVectorDrops] = useState<ExternalVectorDrop[]>([]);
+  const [illustratorAvailable, setIllustratorAvailable] = useState(false);
+  const [coreldrawAvailable, setCoreldrawAvailable] = useState(false);
+  const [openingExternalVector, setOpeningExternalVector] = useState(false);
+  const externalVectorDrop = externalVectorDrops[0];
+  const hasExternalVectorDrops = externalVectorDrops.length > 0;
+  useEffect(() => {
+    if (!hasExternalVectorDrops || !isTauri) return;
+    let active = true;
+    setIllustratorAvailable(false);
+    setCoreldrawAvailable(false);
+    void import("@tauri-apps/api/core")
+      .then(({ invoke }) => invoke<{ illustrator: boolean; coreldraw?: boolean }>("vector_export_apps"))
+      .then(status => {
+        if (!active) return;
+        setIllustratorAvailable(status.illustrator === true);
+        setCoreldrawAvailable(status.coreldraw === true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [hasExternalVectorDrops]);
   const duplicateNode = useBoard((s) => s.duplicateNode);
   const proximityConnect = useBoard((s) => s.proximityConnect);
   const groupSelected = useBoard((s) => s.groupSelected);
@@ -400,6 +511,7 @@ export function SmartCanvas() {
   const toggleZen = useUi((s) => s.toggleZen);
   const setAddMenu = useUi((s) => s.setAddMenu);
   const tool = useUi((s) => s.tool);
+  const directorOpen = useUi((s) => s.directorOpen);
   const toggleTool = useUi((s) => s.toggleTool);
   const groupDraw = useUi((s) => s.groupDraw);
   const setGroupDraw = useUi((s) => s.setGroupDraw);
@@ -408,7 +520,59 @@ export function SmartCanvas() {
   const togglePopLock = useUi((s) => s.togglePopLock);
   const hotkeys = useSettings((s) => s.settings.hotkeys);
 
-  const { screenToFlowPosition, getIntersectingNodes, getViewport, zoomIn, zoomOut, fitView, setViewport: applyViewport } = useReactFlow();
+  const { screenToFlowPosition, getIntersectingNodes, getViewport, zoomIn, zoomOut, fitView: fitMeasured, setViewport: applyViewport } = useReactFlow();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [lastDrop, setLastDrop] = useState<{ id: string; boardId: string; x: number; y: number }>();
+  const activeId = useBoard(state => state.activeId);
+  const dropArrival = lastDrop?.boardId === activeId ? lastDrop : undefined;
+  useEffect(() => {
+    if (!lastDrop) return;
+    const timeout = window.setTimeout(() => setLastDrop(undefined), 460);
+    return () => window.clearTimeout(timeout);
+  }, [lastDrop]);
+  const canvasNodes = useMemo(() => {
+    const virtualGroups = new Map(nodes.filter(node => node.type === "group" && (node.data.membersHidden || node.data.positionLocked))
+      .map(node => [node.id, node.data as GroupData]));
+    if (!warmLargeCanvas && !dropArrival && !virtualGroups.size) return nodes;
+    const byId = virtualGroups.size ? new Map(nodes.map(node => [node.id, node])) : undefined;
+    // React Flow 初次强制挂载没有端口边界的全部节点。先提供视口裁剪用的尺寸，进视口后仍由原观测器实测端口。
+    return nodes.map(original => {
+      let node = original.id === dropArrival?.id
+        ? { ...original, className: [original.className, "canvas-node-arriving"].filter(Boolean).join(" ") }
+        : original;
+      if (byId) {
+        let hidden = node.hidden, locked = virtualGroups.get(node.id)?.positionLocked === true;
+        let parent = node.parentId;
+        const visited = new Set([node.id]);
+        while (parent && !visited.has(parent)) {
+          visited.add(parent);
+          const flags = virtualGroups.get(parent);
+          hidden ||= flags?.membersHidden === true;
+          locked ||= flags?.positionLocked === true;
+          parent = byId.get(parent)?.parentId;
+        }
+        if (hidden || locked) node = { ...node, hidden, ...(locked ? { draggable: false } : {}) };
+      }
+      if (!warmLargeCanvas || canvasMeasured.current.has(node.id) || node.handles?.length) return node;
+      const size = estimateNodeSize(node);
+      return { ...node, measured: undefined, initialWidth: size.width, initialHeight: size.height, handles: [] };
+    });
+  }, [nodes, warmLargeCanvas, dropArrival]);
+  const fitView = useCallback((options?: FitViewOptions) => {
+    const area = wrapRef.current;
+    if (!warmLargeCanvas || !area?.clientWidth || !area.clientHeight) return fitMeasured(options);
+    const current = useBoard.getState().nodes;
+    const wanted = options?.nodes && new Set(options.nodes.map(node => node.id));
+    const included = new Set(current.filter(node => (options?.includeHiddenNodes || !node.hidden) && (!wanted || wanted.has(node.id))).map(node => node.id));
+    if (!included.size) return Promise.resolve(false);
+    let x = Infinity, y = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const rect of nodePlacementRects(current)) if (included.has(rect.id)) {
+      x = Math.min(x, rect.x); y = Math.min(y, rect.y);
+      right = Math.max(right, rect.x + rect.width); bottom = Math.max(bottom, rect.y + rect.height);
+    }
+    return applyViewport(getViewportForBounds({ x, y, width: right - x, height: bottom - y }, area.clientWidth,
+      area.clientHeight, options?.minZoom ?? 0.15, options?.maxZoom ?? 2.5, options?.padding ?? 0.1), options);
+  }, [applyViewport, fitMeasured, warmLargeCanvas]);
   const markViewChange = useAgentArrangeAutoFit();
   const runNavigation=useUi(s=>s.runNavigation);
   useEffect(()=>{
@@ -436,12 +600,9 @@ export function SmartCanvas() {
     return()=>cancelAnimationFrame(frame);
   },[runNavigation,fitView]);
 
-  const activeId = useBoard((s) => s.activeId);
   const [zoomPct, setZoomPct] = useState(100);
   const [largeMinimap,setLargeMinimap]=useState(false);
   const showMinimap = nodes.length > 3 && (nodes.length <= 2000 || largeMinimap);
-  const [zoomMenu, setZoomMenu] = useState(false);
-  const zoomAnchorRef = useRef<HTMLDivElement>(null);
   const initialFitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /* ---- 视图位置记忆：进入画布时恢复上次的位置/缩放，没有记录才自适应 ---- */
@@ -459,52 +620,9 @@ export function SmartCanvas() {
     }
   }, [activeId, applyViewport, fitView]);
   const [drawRect, setDrawRect] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const viewCtrlRef = useRef<HTMLDivElement>(null);
-  // 按可见画布居中；空间不足时逐级紧凑，始终保持原来的一行。
-  useLayoutEffect(() => {
-    const wrap = wrapRef.current, dock = dockRef.current, controls = viewCtrlRef.current;
-    if (zen || !wrap || !dock || !controls) return;
-    const measure = () => {
-      const canvas = wrap.getBoundingClientRect(), width = wrap.clientWidth;
-      const css = getComputedStyle(dock), edge = parseFloat(css.getPropertyValue('--sp-4'));
-      const gap = parseFloat(css.getPropertyValue('--sp-3'));
-      const bottom = parseFloat(css.getPropertyValue('--dock-rest-bottom'));
-      const origin = canvas.left + wrap.clientLeft;
-      dock.style.setProperty('--dock-max-width', 'none');
-      controls.dataset.density = 'full';
-      dock.dataset.density = 'full';
-      let size = dock.getBoundingClientRect();
-      let left = (width - size.width) / 2;
-      const fits = () => left >= controls.getBoundingClientRect().right - origin + gap && left + size.width <= width - edge;
-      if (!fits()) {
-        dock.dataset.density = 'icons';
-        size = dock.getBoundingClientRect();
-        left = (width - size.width) / 2;
-      }
-      if (!fits()) {
-        controls.dataset.density = 'compact';
-        left = controls.getBoundingClientRect().right - origin + gap;
-        const available = Math.max(0, width - left - edge);
-        dock.dataset.density = size.width <= available ? 'compact' : 'scroll';
-        dock.style.setProperty('--dock-max-width', available + 'px');
-      } else setZoomMenu(false);
-      dock.style.setProperty('--dock-left', left + 'px');
-      size = dock.getBoundingClientRect();
-      wrap.style.setProperty('--dock-top', bottom + size.height + 'px');
-      const minimap = wrap.querySelector('.react-flow__minimap');
-      const map = minimap?.getBoundingClientRect();
-      const overlapsMap = !!map && map.left < size.right + gap && map.right > size.left - gap;
-      wrap.style.setProperty('--minimap-bottom', (overlapsMap ? bottom + size.height + parseFloat(css.getPropertyValue('--sp-2')) : edge) + 'px');
-    };
-    const resize = new ResizeObserver(measure);
-    [wrap, dock, controls, wrap.querySelector('.react-flow__minimap')].forEach(element => {
-      if (element) resize.observe(element, { box: 'border-box' });
-    });
-    measure();
-    return () => { resize.disconnect(); wrap.style.removeProperty('--dock-top'); wrap.style.removeProperty('--minimap-bottom'); };
-  }, [zen, showMinimap]);
+  const viewControlLevel = useCanvasDockLayout(wrapRef, dockRef, viewCtrlRef, zen, showMinimap, zoomPct);
   // 点击节点内的交互控件（按钮/输入/选择/富文本编辑器）时置 true：阻止这次点击选中节点 / 弹出底部面板
   const clickOnControl = useRef(false);
 
@@ -527,23 +645,19 @@ export function SmartCanvas() {
 
   /* ---- Ctrl 框选中：被框住的节点之间的连线高亮（多选才亮，单击不亮）；所有连线统一换自定义边类型 ---- */
   // 拖动不改变选中集合时复用边对象，避免逐帧重建全部连线。
+  const [hideLines, setHideLines] = useState(false);
   const displayEdges = useMemo(() => {
+    if (hideLines) return [];
     const sel = new Set(selectedIds);
     return edges.map((e) =>
       sel.size >= 2 && sel.has(e.source) && sel.has(e.target)
         ? { ...e, type: "momo", className: `${e.className ?? ""} hl`.trim() }
         : { ...e, type: "momo" },
     );
-  }, [selectedIds, edges]);
+  }, [selectedIds, edges, hideLines]);
 
   /* ---- 连线校验：端口统一后不再按类型拒连，只防"同对重复边"和"成环" ---- */
-  const isValidConnection = useCallback((conn: Edge | Connection) => {
-    const s = useBoard.getState();
-    if (!conn.source || !conn.target || conn.source === conn.target) return false;
-    if (s.edges.some((e) => e.source === conn.source && e.target === conn.target)) return false;
-    if (wouldCycle(s.edges, conn.source, conn.target, s.nodes)) return false;
-    return true;
-  }, []);
+  const isValidConnection = selectionConnection.isValidConnection;
 
   /* ---- 拖线松手：落在节点身上 → 强吸附自动连线；落在空白 → 快速添加并自动连线 ---- */
   const onConnectEnd = useCallback(
@@ -558,12 +672,17 @@ export function SmartCanvas() {
       // 强吸附：线头落在目标节点范围内即自动接到匹配类型的端口，不必对准端口点（组内成员优先于组框）
       const s = useBoard.getState();
       const hits = getIntersectingNodes({ x: flow.x - 1, y: flow.y - 1, width: 2, height: 2 }).filter(
-        (n) => n.id !== state.fromNode!.id,
+        (n) => n.id !== state.fromNode!.id || (selectionConnection.drag.current?.ids.length ?? 0) >= 2,
       ) as AppNode[];
       const hit = hits.find((n) => n.type !== "group" && n.type !== "note") ?? hits.find((n) => n.type === "group");
       if (hit) {
         const conn = snapConnection(state.fromNode as AppNode, state.fromHandle, hit, s.nodes, s.edges);
-        if (conn) s.onConnect(conn);
+        const drag = selectionConnection.drag.current;
+        if (drag && drag.ids.length >= 2) {
+          selectionConnection.onConnect(drag.direction === "source"
+            ? { source: drag.id, target: hit.id, sourceHandle: "out", targetHandle: "in" }
+            : { source: hit.id, target: drag.id, sourceHandle: "out", targetHandle: "in" });
+        } else if (conn) selectionConnection.onConnect(conn);
         return; // 命中节点：能连就连；连不上也不在节点上叠加添加菜单
       }
 
@@ -580,6 +699,8 @@ export function SmartCanvas() {
         screenX: client.x,
         screenY: client.y,
         sourceNode: state.fromNode.id,
+        sourceNodes: selectionConnection.drag.current?.ids,
+        sourceBoardId: s.activeId,
         sourcePort: pt ?? undefined,
       });
     },
@@ -630,6 +751,7 @@ export function SmartCanvas() {
       const items: CmItem[] = [
         ...addItems,
         { sep: true },
+        { group: "画布", label: "新建文件夹组", icon: <IcFolder size={15} />, onClick: () => useBoard.getState().createFolderGroup(flow) },
         { group: "画布", label: "适应全部", onClick: () => { markViewChange(); void fitView({ duration: 250, padding: 0.15, maxZoom: 1 }); } },
         {
           group: "画布",
@@ -733,7 +855,7 @@ export function SmartCanvas() {
       if (!multi && kind === "director" && d.projectId) {
         items.push({
           group: "运行",
-          label: "打开导演台",
+          label: d.entry === "previz" ? "打开 3D 预演" : "打开导演台",
           icon: <IcClapper size={15} />,
           onClick: () => {
             useUi.setState({ directorNodeId: node.id, directorProjectId: (node.data as { projectId?: string }).projectId ?? null });
@@ -796,8 +918,9 @@ export function SmartCanvas() {
       items.push({ group: "节点", label: isIgnored ? "取消忽略" : "忽略", onClick: () => b.toggleIgnoreSelected() });
       if (targets.length >= 2) {
         const allGrouped = targets.every((n) => n.parentId);
-        items.push({ group: "节点", label: allGrouped ? "取消分组" : "打成一组", onClick: () => b.groupSelected() });
+        items.push({ group: "节点", label: allGrouped ? "取消分组" : "打成一组", onClick: () => allGrouped ? b.ungroupNodes(ids) : b.groupSelected() });
       }
+      if (targets.some(n => !n.parentId && n.type !== "group")) items.push({ group: "节点", label: "移入新文件夹组", icon: <IcFolder size={15} />, onClick: () => b.createFolderGroup(node.position, ids) });
       items.push({ sep: true });
       items.push({ group: "节点", label: "适应到此节点", onClick: () => { markViewChange(); void fitView({ duration: 250, padding: 0.3, maxZoom: 1.2, nodes: ids.map((id) => ({ id })) }); } });
       setCtxMenu({ x: e.clientX, y: e.clientY, items });
@@ -830,10 +953,23 @@ export function SmartCanvas() {
       // 落点即鼠标位置：等节点完成测量后按鼠标命中判定自动连线
       const autoLink = (nid: string) => window.setTimeout(() => useBoard.getState().proximityConnect(nid, pos), 220);
 
-      const kind = e.dataTransfer.getData("momo/node-kind") as NodeKind | "";
-      if (kind) {
+      const templateId = e.dataTransfer.getData("momo/board-template");
+      if (templateId) {
+        const store = useTemplates.getState();
+        const template = store.all().find(item => item.id === templateId);
+        if (template) store.instantiate(template, pos);
+        return;
+      }
+      const kind = e.dataTransfer.getData("momo/node-kind");
+      const dockKind = NODE_CATALOG.find(item => item.kind === kind)?.kind;
+      const previz = kind === "previz";
+      const nodeKind = previz ? "director" : dockKind;
+      if (nodeKind) {
+        const boardId = useBoard.getState().activeId;
         useUi.getState().setGenPanelSuppressed(false);
-        autoLink(addNode(kind, pos));
+        const id = addNode(nodeKind, pos, previz ? { entry: "previz", name: "3D 预演" } : undefined);
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setLastDrop({ id, boardId, ...pos });
+        autoLink(id);
         return;
       }
 
@@ -848,15 +984,15 @@ export function SmartCanvas() {
           .map((id) => all.find((x) => x.id === id))
           .filter((x): x is NonNullable<typeof x> => !!x);
         if (!list.length) return;
-        const bad = list.filter((it) => it.kind !== "image" && it.kind !== "video" && it.kind !== "audio");
+        const bad = list.filter((it) => it.kind !== "image" && it.kind !== "vector" && it.kind !== "video" && it.kind !== "audio");
         if (bad.length === list.length) {
-          toast("目前仅支持把图片/视频/音频资产拖入画布", "err");
+          toast("目前仅支持把图片、矢量、视频或音频资产拖入画布", "err");
           return;
         }
         try {
           let placed = 0;
           for (const it of list) {
-            if (it.kind !== "image" && it.kind !== "video" && it.kind !== "audio") continue;
+            if (it.kind !== "image" && it.kind !== "vector" && it.kind !== "video" && it.kind !== "audio") continue;
             const p = { x: pos.x + placed * 48, y: pos.y + placed * 48 };
             if (it.kind === "video") {
               // 视频资产 → 视频节点（直接用磁盘文件的 asset: URL，重启依然有效）
@@ -870,7 +1006,7 @@ export function SmartCanvas() {
             }
             placed++;
           }
-          if (bad.length) toast(`已跳过 ${bad.length} 个非图片/视频/音频资产`, "info");
+          if (bad.length) toast(`已跳过 ${bad.length} 个非图片、矢量、视频或音频资产`, "info");
           // 落到画布成功 → 收起资产库，让用户看到新节点
           useAssets.getState().setOpen(false);
         } catch (err) {
@@ -880,7 +1016,119 @@ export function SmartCanvas() {
       }
 
       // 拖入视频文件 → 视频节点（先落进资产库拿持久地址）
-      const allFiles = Array.from(e.dataTransfer.files ?? []);
+      const droppedFiles = Array.from(e.dataTransfer.files ?? []);
+      // DataTransfer 的文字只能在同步 drop 期间读取。
+      const text = e.dataTransfer.getData("text/plain")?.trim();
+      const boardId = useBoard.getState().activeId;
+      const allFiles: File[] = [];
+      let handledVector = false;
+      if (droppedFiles.length) {
+        const [{ classifyVectorDropFile, inspectRawSvg }, { SVG_AUDIT_MAX_BYTES }] = await Promise.all([
+          import("../../core/vectorRebuild/sourceImport"), import("../../core/vectorRebuild/svgAudit"),
+        ]);
+        const external: ExternalVectorDrop[] = [];
+        let placed = 0;
+        for (const file of droppedFiles) {
+          const fileKind = classifyVectorDropFile(file.name, file.type);
+          if (fileKind === "illustrator-native") {
+            const extDrop = getExternalVectorDrop(file);
+            if (extDrop.format === "cdr") {
+              let tempCdrPath: string | undefined;
+              try {
+                const hostLayoutMod = await import("../../platform/hostLayout");
+                let cdrPath = extDrop.filePath;
+                if (!cdrPath && isTauri) {
+                  const [{ join, tempDir }, { writeFile }] = await Promise.all([
+                    import("@tauri-apps/api/path"),
+                    import("@tauri-apps/plugin-fs"),
+                  ]);
+                  tempCdrPath = await join(await tempDir(), `momo-cdr-${crypto.randomUUID()}.cdr`);
+                  await writeFile(tempCdrPath, new Uint8Array(await file.arrayBuffer()));
+                  cdrPath = tempCdrPath;
+                }
+                if (cdrPath) {
+                  const preview = await hostLayoutMod.importCdrPreview(cdrPath);
+                  if (preview?.dataUrl && useBoard.getState().activeId === boardId) {
+                    const at = { x: pos.x + placed * 36, y: pos.y + placed * 36 };
+                    autoLink(addNode("image", at, { src: preview.dataUrl, name: file.name, status: "done" }));
+                    placed++;
+                    handledVector = true;
+                    toast(`已解析 CorelDRAW 文档预览（${preview.entryName}）`, "ok");
+                    continue;
+                  }
+                }
+              } catch {
+                // 解析预览不可用时回退外部矢量引导条
+              } finally {
+                if (tempCdrPath) {
+                  const { remove } = await import("@tauri-apps/plugin-fs").catch(() => ({ remove: null }));
+                  await remove?.(tempCdrPath).catch(() => {});
+                }
+              }
+            }
+            external.push(extDrop);
+            handledVector = true;
+            continue;
+          }
+          if (fileKind !== "svg") {
+            allFiles.push(file);
+            continue;
+          }
+          handledVector = true;
+          try {
+            if (file.size > SVG_AUDIT_MAX_BYTES) throw Error("SVG 超过体积预算");
+            const rawSvg = await file.text();
+            const inspection = inspectRawSvg(rawSvg);
+            if (inspection.kind === "invalid") throw Error(inspection.reason ?? "SVG 无效");
+            if (inspection.kind === "raster-wrapper") {
+              allFiles.push(new File([rawSvg], file.name, { type: "image/svg+xml" }));
+              toast("该 SVG 内含位图，可进入矢量重建进行描摹", "info");
+              continue;
+            }
+            const { width, height, sanitizedSvg: svg } = inspection;
+            if (!width || !height || !svg) throw Error("原生 SVG 需要明确的宽高或 viewBox");
+            const [{ createVectorRebuildDraft }, { nodeRevision, replaceVectorDraft }, { svgSourceUrl }, { sha256Hex }, { imageResultDimensions }] = await Promise.all([
+              import("../../core/vectorRebuild/draft"), import("../../core/vectorRebuild/store"),
+              import("../../core/vectorRebuild/svgSource"), import("../../core/vectorRebuild/hash"),
+              import("../../core/services/imageResult"),
+            ]);
+            const dimensions = imageResultDimensions(svg);
+            if (!dimensions || Math.max(dimensions.w, dimensions.h) > 16384 || dimensions.w * dimensions.h > 64_000_000) {
+              throw Error("原生 SVG 尺寸无法读取或超出矢量重建上限");
+            }
+            const hash = await sha256Hex(new TextEncoder().encode(svg));
+            if (useBoard.getState().activeId !== boardId) return;
+            const src = svgSourceUrl(svg);
+            const at = { x: pos.x + placed * 36, y: pos.y + placed * 36 };
+            const id = addNode("image", at, { src, name: file.name, status: "done" });
+            const node = useBoard.getState().nodes.find(n => n.id === id);
+            if (!node) throw Error("图片节点已不存在");
+            // 源尺寸与后续位图探针的取整一致；此处只读 SVG 尺寸和字节，不生成位图。
+            const draft = createVectorRebuildDraft({
+              nodeId: id, boardId,
+              probe: { src, hash, width: Math.max(1, Math.floor(dimensions.w)), height: Math.max(1, Math.floor(dimensions.h)), revision: nodeRevision(node) },
+            });
+            const candidateId = `cand_${crypto.randomUUID()}`;
+            replaceVectorDraft(node, {
+              ...draft,
+              config: { ...draft.config, engine: "source-svg" },
+              execution: "done", selectedCandidateId: candidateId,
+              candidates: [{
+                id: candidateId, engine: "source-svg", engineVersion: "source-svg-v1", svg, preview: src, previewHash: hash,
+                width, height, elapsedMs: 0, objects: [], objectsTruncated: true, operation: "trace", createdAt: Date.now(),
+                quality: { status: "NEEDS_REVIEW", profile: "原生 SVG 直通", issues: [] },
+              }],
+            }, undefined);
+            placed++;
+            autoLink(id);
+            toast("已原样载入原生 SVG，可在矢量重建中直接分组与导出", "ok");
+          } catch (error) {
+            toast(`读取 SVG 失败：${errMsg(error)}`, "err");
+          }
+        }
+        if (external.length) setExternalVectorDrops(queue => [...queue, ...external]);
+        if (useBoard.getState().activeId !== boardId) return;
+      }
       const videoFiles = allFiles.filter((f) => f.type.startsWith("video/") || /\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name));
       if (videoFiles.length) {
         for (let i = 0; i < videoFiles.length; i++) {
@@ -937,8 +1185,7 @@ export function SmartCanvas() {
       }
 
       // 外部应用拖入文字 → 提示词节点；应用内部发起的文本拖拽（如提示词里选中一段往外拖）不建节点
-      const text = e.dataTransfer.getData("text/plain")?.trim();
-      if (text && !internalTextDrag) autoLink(addNode("prompt", pos, { text }));
+      if (!handledVector && text && !internalTextDrag) autoLink(addNode("prompt", pos, { text }));
     },
     [screenToFlowPosition, addNode],
   );
@@ -990,11 +1237,12 @@ export function SmartCanvas() {
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const RANGE = 36; // 触发半径（屏幕 px）
-    const PULL = 8; // 最大偏移量
+    const RANGE = 43; // 比原来的 36px 增加约 20%，不改变加号尺寸。
+    const PULL = 12; // 原来 8px，端口跟随偏移增加 50%。
     let raf = 0;
     let mx = 0;
     let my = 0;
+    let active = new Set<HTMLElement>();
     const write = (h: HTMLElement, x: number, y: number) => {
       const xs = `${x}px`;
       const ys = `${y}px`;
@@ -1002,34 +1250,30 @@ export function SmartCanvas() {
       if (h.style.getPropertyValue("--mx") !== xs) h.style.setProperty("--mx", xs);
       if (h.style.getPropertyValue("--my") !== ys) h.style.setProperty("--my", ys);
     };
-    const apply = (h: HTMLElement) => {
-      const node = h.closest(".react-flow__node") as HTMLElement | null;
-      // 只影响已弹出的端口：节点被悬停/选中、端口自身被悬停、或处于拖线吸附态
-      const popped =
-        (!!node && (node.matches(":hover") || node.classList.contains("sel"))) ||
-        h.matches(":hover") ||
-        h.classList.contains("connectingto") ||
-        h.classList.contains("connectingfrom");
-      if (!popped) {
-        write(h, 0, 0);
-        return;
-      }
+    const measure = (h: HTMLElement) => {
       const r = h.getBoundingClientRect();
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       const dx = mx - cx;
       const dy = my - cy;
       const d = Math.hypot(dx, dy);
-      if (!isFinite(d) || d <= 0 || d >= RANGE) {
-        write(h, 0, 0);
-        return;
-      }
-      const mag = ((RANGE - d) / RANGE) * PULL; // 越近拉得越远，最大 PULL
-      write(h, (dx / d) * mag, (dy / d) * mag);
+      if (!Number.isFinite(d) || d >= RANGE) return;
+      const mag = d > 0 ? ((RANGE - d) / RANGE) * PULL / d : 0;
+      return { h, x: dx * mag, y: dy * mag };
     };
     const tick = () => {
       raf = 0;
-      wrap.querySelectorAll<HTMLElement>(".react-flow__handle.port").forEach(apply);
+      // 先集中读锚点位置，再更新真正临近的少数端口，避免布局读写交错。
+      const nearby = Array.from(wrap.querySelectorAll<HTMLElement>(".react-flow__handle.port:not(.port-deliv)"), measure).filter(Boolean);
+      const next = new Set<HTMLElement>();
+      for (const port of nearby) {
+        if (!port) continue;
+        next.add(port.h);
+        if (!active.has(port.h)) port.h.classList.add("port-near");
+        write(port.h, port.x, port.y);
+      }
+      for (const h of active) if (!next.has(h)) { h.classList.remove("port-near"); write(h, 0, 0); }
+      active = next;
     };
     const onMove = (e: PointerEvent) => {
       mx = e.clientX;
@@ -1039,7 +1283,10 @@ export function SmartCanvas() {
     const resetAll = () => {
       mx = 0;
       my = 0;
-      wrap.querySelectorAll<HTMLElement>(".react-flow__handle.port").forEach((h) => write(h, 0, 0));
+      cancelAnimationFrame(raf);
+      raf = 0;
+      active.forEach(h => { h.classList.remove("port-near"); write(h, 0, 0); });
+      active.clear();
     };
     wrap.addEventListener("pointermove", onMove);
     wrap.addEventListener("pointerleave", resetAll);
@@ -1066,10 +1313,10 @@ export function SmartCanvas() {
 
   /* ---- 坞 / 快捷键添加：单选时接在右侧，否则在可见中心附近找空位 ---- */
   const addAtCenter = useCallback(
-    (kind: NodeKind) => {
+    (kind: NodeKind, data?: Record<string, unknown>) => {
       const board = useBoard.getState();
       const selected = board.nodes.filter(n => n.selected);
-      const source = selected.length === 1 ? selected[0] : undefined;
+      const source = data?.entry !== "previz" && selected.length === 1 ? selected[0] : undefined;
       const sourceRect = source ? nodePlacementRects(board.nodes).find(n => n.id === source.id) : undefined;
       const size = estimateNodeSize({ type: kind });
       const center = screenToFlowPosition(visibleCanvasCenter({
@@ -1086,7 +1333,7 @@ export function SmartCanvas() {
       useUi.getState().setGenPanelSuppressed(false);
       // 强快照使快速连点逐次可撤销；addNode 的软节流不会重复记录，connectNodes 不另记历史。
       board.snapshot(true);
-      const id = addNode(kind, pos);
+      const id = addNode(kind, pos, data);
       if (source && canAutoConnect(outPortType(source.type!, source.data), NODE_INPUTS[kind])) {
         const current = useBoard.getState();
         if (!current.edges.some(e => e.source === source.id && e.target === id) && !wouldCycle(current.edges, source.id, id, current.nodes)) {
@@ -1096,9 +1343,24 @@ export function SmartCanvas() {
       } else if (source && hasAnyInput(NODE_INPUTS[kind])) {
         toast("已添加，类型不兼容未连线", "info");
       }
+      return id;
     },
     [addNode, screenToFlowPosition, getViewport],
   );
+
+  const openNewPreviz = async () => {
+    const boardId = useBoard.getState().activeId;
+    const id = addAtCenter("director", { entry: "previz", name: "3D 预演" });
+    try {
+      const { useDirector } = await import("../../core/stores/directorStore");
+      const board = useBoard.getState();
+      if (board.activeId !== boardId || !board.nodes.some(node => node.id === id)) return;
+      const project = useDirector.getState().createProject(id, boardId, "3D 预演");
+      board.updateData(id, { projectId: project.id });
+      useUi.setState({ directorProjectId: project.id, directorNodeId: id, directorOpen: true });
+      void fitView({ nodes: [{ id }], padding: .45, maxZoom: 1.1, duration: 0 });
+    } catch (error) { pushError("打开 3D 预演", errMsg(error)); }
+  };
 
   /* ---- 画布模板实例化到视图中心（Spotlight 选中模板时） ---- */
   const insertTemplateAtCenter = useCallback(
@@ -1158,7 +1420,7 @@ export function SmartCanvas() {
         redo();
       } else if (hit("duplicate")) {
         e.preventDefault();
-        for (const n of useBoard.getState().nodes.filter((n) => n.selected)) duplicateNode(n.id);
+        useBoard.getState().duplicateSelected();
       } else if (hit("delete")) {
         e.preventDefault();
         const board = useBoard.getState();
@@ -1172,7 +1434,7 @@ export function SmartCanvas() {
           const sel = useBoard.getState().nodes.filter((n) => n.selected);
           if (sel.length) {
             e.preventDefault();
-            for (const n of sel) void runFlow(n.id);
+            void import("../../core/multiSelectRuntime").then(m => m.runSelectedNodes(sel.map(n => n.id))).catch(error => pushError("运行所选", errMsg(error)));
           }
         }
       } else if (hit("fitView")) {
@@ -1207,6 +1469,8 @@ export function SmartCanvas() {
         toggleIgnoreSelected();
       } else if (hit("popLock")) {
         useUi.getState().togglePopLock();
+      } else if (hit("smartArrange")) {
+        e.preventDefault(); arrangeSelection();
       } else if (hit("align")) {
         useBoard.getState().alignSelected();
       } else if (hit("agent")) {
@@ -1248,7 +1512,8 @@ export function SmartCanvas() {
         e.preventDefault();
         const st = useSettings.getState();
         const t = st.settings.theme;
-        st.update("theme", t === "light" ? "dark" : t === "dark" ? "black" : "light");
+        const nextTheme = t === "light" ? "dark" : t === "dark" ? "black" : "light";
+        triggerThemeWithRipple(undefined, () => st.update("theme", nextTheme));
       } else if (hit("newBoard")) {
         e.preventDefault();
         useBoard.getState().newBoard();
@@ -1645,7 +1910,7 @@ export function SmartCanvas() {
       onDragOver={(e) => e.preventDefault()}
     >
       <ReactFlow
-        nodes={nodes}
+        nodes={canvasNodes}
         onlyRenderVisibleElements={nodes.length > 250}
         edges={displayEdges}
         nodeTypes={nodeTypes}
@@ -1653,6 +1918,8 @@ export function SmartCanvas() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onConnectStart={selectionConnection.onConnectStart}
+        connectionLineComponent={MultiSelectionConnectionLine}
         onConnectEnd={onConnectEnd}
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
@@ -1663,7 +1930,7 @@ export function SmartCanvas() {
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         isValidConnection={isValidConnection}
-        connectionRadius={80}
+        connectionRadius={120}
         proOptions={flowProOptions}
         minZoom={0.15}
         maxZoom={2.5}
@@ -1672,7 +1939,7 @@ export function SmartCanvas() {
         selectionOnDrag={tool !== "move"}
         selectionKeyCode={selectionKeys}
         selectionMode={SelectionMode.Partial}
-        panActivationKeyCode="Space"
+        panActivationKeyCode={directorOpen ? null : "Space"}
         zoomOnDoubleClick={false}
         deleteKeyCode={null}
         multiSelectionKeyCode={selectionKeys}
@@ -1682,11 +1949,38 @@ export function SmartCanvas() {
         <Background variant={BackgroundVariant.Dots} gap={30} size={1.2} color="var(--dot)" />
         <EdgeBoxSelect />
         <AlignGuides />
+        <MultiSelectionToolbar runnableKinds={RUNNABLE_KINDS} onBatchEnhance={(ids, at) => {
+          const board = useBoard.getState();
+          setBatchEnhance({ boardId: board.activeId, sources: batchCanvasSources(board.nodes, ids), x: at.x, y: at.y, localOnly: true });
+        }} />
       {!zen && showMinimap ? (
           // 小地图跟随画布边界，与添加坞相交时向上让位
           <MiniMap pannable zoomable position="bottom-right" style={{ marginBottom: "var(--minimap-bottom, var(--sp-4))", marginRight: "var(--sp-4)" }} />
         ) : null}
+        {dropArrival && <ViewportPortal><span key={dropArrival.id} aria-hidden="true" className="canvas-drop-ripple"
+          style={{ left: dropArrival.x, top: dropArrival.y }} /></ViewportPortal>}
       </ReactFlow>
+      {externalVectorDrop && (
+        <div style={{ position: "absolute", top: "var(--sp-4)", left: "var(--sp-4)", width: "min(680px, calc(100% - 2 * var(--sp-4)))", zIndex: 20 }}>
+          <Suspense fallback={<div role="status" className="gp-hint">正在读取原生矢量文件信息…</div>}>
+            <VectorExternalImportNotice
+              fileName={externalVectorDrop.file.name}
+              filePath={externalVectorDrop.filePath}
+              format={externalVectorDrop.format}
+              illustratorAvailable={illustratorAvailable}
+              coreldrawAvailable={coreldrawAvailable}
+              onDismiss={() => setExternalVectorDrops(queue => queue.slice(1))}
+              onOpenIllustrator={externalVectorDrop.format === "cdr" || openingExternalVector ? undefined : () => {
+                setOpeningExternalVector(true);
+                void openExternalVectorDrop(externalVectorDrop)
+                  .then(() => toast("已交给 Illustrator 打开", "ok"))
+                  .catch(error => toast(`打开 Illustrator 失败：${errMsg(error)}`, "err"))
+                  .finally(() => setOpeningExternalVector(false));
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
       {!zen && nodes.length>2000&&<button className="btn sm minimap-toggle" style={{bottom:largeMinimap?"calc(var(--minimap-bottom, var(--sp-4)) + 159px)":"var(--minimap-bottom, var(--sp-4))"}} onClick={()=>setLargeMinimap(v=>!v)}>{largeMinimap?"收起小地图":"展开小地图"} · {nodes.length} 节点</button>}
 
       {ctxMenu ? <ContextMenu x={ctxMenu.x} y={ctxMenu.y} items={ctxMenu.items} onClose={() => setCtxMenu(null)} /> : null}
@@ -1761,7 +2055,20 @@ export function SmartCanvas() {
           >
             <IcWand size={18} />
           </button>
+          <button className="tb-btn" type="button" title="节点列表" aria-label="节点列表"
+            onClick={() => useUi.getState().setSearchOpen(true)}><IcSearch size={18} /></button>
+          <div className="tb-layout-tools" role="group" aria-label="画布布局">
+            <button className="tb-btn" type="button" title="一键整理画布" aria-label="一键整理画布" onClick={() => {
+              void useBoard.getState().arrangeSelected("smart", "row", undefined, "board").then(result => {
+                if (result?.message) toast(result.message);
+              }).catch(error => pushError("整理画布", errMsg(error)));
+            }}><IcBroom size={18} /></button>
+            <button className={`tb-btn ${hideLines ? "on" : ""}`} type="button" aria-pressed={hideLines}
+              aria-label={hideLines ? "显示节点连线" : "隐藏节点连线"} title={hideLines ? "显示节点连线" : "隐藏节点连线"}
+              onClick={() => setHideLines(value => !value)}><IcLink size={18} /></button>
+          </div>
           <ClearAllBtn />
+          <AdminPortalBtn />
         </div>
       ) : null}
 
@@ -1779,10 +2086,7 @@ export function SmartCanvas() {
                   aria-label={i.label}
                   title={`${i.label}：${i.desc}（快捷键 ${(hotkeys[i.hotkey] || "未绑定").toUpperCase()}）\n点击添加：选中一个节点时放在它右侧并自动连接兼容类型，否则放在视图中心的空位；也可拖到画布任意位置`}
                   draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("momo/node-kind", i.kind);
-                    e.dataTransfer.effectAllowed = "copy";
-                  }}
+                  onDragStart={event => dragDockNode(event, i.kind)}
                   onClick={() => addAtCenter(i.kind)}
                 >
                   <span className="di-ic">{i.icon}</span>
@@ -1791,52 +2095,21 @@ export function SmartCanvas() {
               </div>
             );
           })}
+          <button type="button" className="dock-item" aria-label="3D 预演" title="单击打开 3D 预演，或拖到画布添加" draggable
+            onDragStart={event => dragDockNode(event, "previz")} onClick={() => void openNewPreviz()}>
+            <span className="di-ic"><IcClapper size={18} /></span><span className="di-label">3D 预演</span>
+          </button>
         </div>
       ) : null}
 
       {!zen ? (
-        <div className="view-ctrl glass" ref={viewCtrlRef}>
-          <button
-            className="run-all-btn"
-            title="一键运行：画布内所有工作流都从头按顺序运行"
-            onClick={() => void runAllFlows()}
-          >
-            <IcPlay size={15} /><span className="vc-run-label">运行全部</span>
-          </button>
-          <div className="vc-sep" />
-          <button className="icon-btn" title={`撤销 (${hotkeys.undo.toUpperCase() || '未绑定'})`} disabled={!canUndo} style={{ opacity: canUndo ? 1 : 0.35 }} onClick={undo}>
-            <IcUndo size={17} />
-          </button>
-          <button className="icon-btn" title={`重做 (${hotkeys.redo.toUpperCase() || '未绑定'})`} disabled={!canRedo} style={{ opacity: canRedo ? 1 : 0.35 }} onClick={redo}>
-            <IcRedo size={17} />
-          </button>
-          <div className="vc-sep" />
-          <div className="vc-zoom-controls">
-          <button className="icon-btn" title="放大" onClick={() => { markViewChange(); void zoomIn({ duration: 150 }); }}>
-            <IcPlus size={17} />
-          </button>
-          <div className="zoom-pct">{zoomPct}%</div>
-          <button className="icon-btn" title="缩小" onClick={() => { markViewChange(); void zoomOut({ duration: 150 }); }}>
-            <IcMin size={17} />
-          </button>
-          <button
-            className="icon-btn"
-            title={`适应全部 (${hotkeys.fitView.toUpperCase()})`}
-            onClick={() => { markViewChange(); void fitView({ duration: 300, padding: 0.15, maxZoom: 1 }); }}
-          >
-            <IcFit size={17} />
-          </button>
-          </div>
-          <div className="vc-zoom-compact" ref={zoomAnchorRef}>
-            <button className="icon-btn vc-zoom-trigger" title="缩放与适应画布" aria-label="缩放与适应画布" aria-expanded={zoomMenu} onClick={() => setZoomMenu(value => !value)}><IcFit size={17} /></button>
-            {zoomMenu && <PopLayer anchorRef={zoomAnchorRef} up onClose={() => setZoomMenu(false)} className="vc-zoom-pop">
-              <button className="btn sm" onClick={() => { markViewChange(); void zoomOut({ duration: 150 }); }} title="缩小"><IcMin size={17} /></button>
-              <span className="zoom-pct">{zoomPct}%</span>
-              <button className="btn sm" onClick={() => { markViewChange(); void zoomIn({ duration: 150 }); }} title="放大"><IcPlus size={17} /></button>
-              <button className="btn sm" onClick={() => { markViewChange(); void fitView({ duration: 300, padding: 0.15, maxZoom: 1 }); setZoomMenu(false); }} title="适应全部"><IcFit size={17} /></button>
-            </PopLayer>}
-          </div>
-        </div>
+        <CanvasViewControls controlsRef={viewCtrlRef} level={viewControlLevel} zoomPct={zoomPct}
+          canUndo={canUndo} canRedo={canRedo} hotkeys={hotkeys}
+          onRun={() => void runAllFlows()} onUndo={undo} onRedo={redo}
+          onZoomIn={() => { markViewChange(); void zoomIn({ duration: 150 }); }}
+          onZoomOut={() => { markViewChange(); void zoomOut({ duration: 150 }); }}
+          onResetZoom={() => { markViewChange(); void applyViewport({ ...getViewport(), zoom: 1 }, { duration: 150 }); }}
+          onFit={() => { markViewChange(); void fitView({ duration: 300, padding: 0.15, maxZoom: 1 }); }} />
       ) : null}
 
       {groupDraw ? (

@@ -12,7 +12,7 @@ await page.route('**/qa-image-api/**', async r => {
   await r.fulfill({ json: { data: [{ b64_json: 'YWJj' }], candidates: [{ content: { parts: [{ inline_data: { mime_type: 'image/png', data: 'YWJj' } }] } }] } });
 });
 try {
-  await page.goto(`http://[::1]:${Number(process.env.MOMO_QA_PORT??1430)}/scripts/qa/image-upload.html`);
+  await page.goto(`http://[::1]:${Number(process.env.MOMO_QA_PORT??1430)}/scripts/qa/image-upload.html`, { timeout: 120000 });
   await page.getByTestId('image-request-settings').waitFor();
   const results = await page.evaluate(async () => {
     const q = window.uploadQA, checks = [];

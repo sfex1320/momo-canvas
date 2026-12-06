@@ -1,0 +1,20 @@
+/** 真实参考容量函数：桥接优先、裁剪快照与 Picture 标签同源。 */
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),ts=require('typescript'),source=await fs.readFile('src/core/directorRefs.ts','utf8'),ast=ts.createSourceFile('refs.ts',source,ts.ScriptTarget.Latest,true);
+const names=new Set(['constrainPictureCapacity','rewriteOmittedSpatialPictureRefs','rewriteCapacityPictureRefs']);
+const code=ts.transpileModule(ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.has(n.name?.text)).map(n=>n.getText(ast).replace(/^export\s+/, '')).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+const api=Function('useAssets',code+';return {constrainPictureCapacity,rewriteCapacityPictureRefs};')({getState:()=>({items:[]})});
+const entries=['人物甲','人物乙','场景','桥接'].map((label,index)=>({url:'image-'+index,assetId:'asset-'+index,slot:{semantic:'referenceImage',label,assetIds:['asset-'+index],...(index===3?{relayKind:'frame'}:{})}}));
+const media={snapshot:entries.map(e=>e.slot),images:{orderedAll:entries.map(e=>e.url),refs:entries.map(e=>e.url),entries,snapshot:entries.map(e=>e.slot)},videos:[],audios:[]};
+const capped=api.constrainPictureCapacity(media,3);
+assert.deepEqual(capped.media.images.orderedAll,['image-0','image-1','image-3'],'桥接占末位，场景从末尾让位');
+assert.deepEqual(capped.media.snapshot.map(s=>s.label),['人物甲','人物乙','桥接']);
+assert.deepEqual(capped.omittedImageLabels,['场景']);
+assert.equal(api.rewriteCapacityPictureRefs('<Picture 1> A, <Picture 3> room, <Picture 4> relay',capped),'<Picture 1> A, the omitted reference (use its written description only) room, <Picture 3> relay');
+assert.equal(media.images.entries.length,4,'不改原参考槽');
+const spatial={...media,images:{...media.images,entries:entries.map((e,i)=>i===1?{...e,slot:{...e.slot,referenceRole:'spatialLayout'}}:e)}};
+const spatialCap=api.constrainPictureCapacity(spatial,3);assert.deepEqual(spatialCap.media.images.orderedAll,['image-0','image-2','image-3']);assert.equal(spatialCap.omittedSpatialCount,1);
+assert.match(api.rewriteCapacityPictureRefs('<Picture 2> <Picture 3> <Picture 4>',spatialCap),/text-only spatial plan.*<Picture 2> <Picture 3>/);
+const duplicate=structuredClone(media);duplicate.images.entries[2].assetId=entries[0].assetId;duplicate.images.entries[2].slot.assetIds=[entries[0].assetId];duplicate.snapshot=duplicate.images.entries.map(e=>e.slot);duplicate.images.snapshot=duplicate.snapshot;
+assert.deepEqual(api.constrainPictureCapacity(duplicate,3).media.snapshot.map(s=>s.label),['人物甲','人物乙','桥接'],'裁掉同资产的另一槽不能删掉已保留的人物槽');
+console.log('通过：普通超量裁剪、桥接保留、站位优先让位、请求快照与标签重排、原槽不变。');

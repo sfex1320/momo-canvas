@@ -1,3 +1,4 @@
+import { isWebCloudApp, nativeWorkbenchQaProfile } from "./platform/env";
 import { compactError } from "./core/errorText";
 import { autoOpenOnboarding } from "./core/onboarding";
 import { configureAgentLedgerLoader } from "./core/agentRuntime/boardLedger";
@@ -5,12 +6,9 @@ import { useShallow } from "zustand/react/shallow";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 const LayerEditor = lazy(()=>import("./modules/canvas/LayerEditor").then(m=>({default:m.LayerEditor})));
-import { Titlebar } from "./modules/shell/Titlebar";
 import { ComfyLauncherPicker } from "./ui/ComfyLaunchButton";
-import { Workspace } from "./ui/Workspace";
 import { SmartCanvas } from "./modules/canvas/SmartCanvas";
 const AgentPanel = lazy(()=>import("./modules/agent/AgentPanel").then(m=>({default:m.AgentPanel})));
-import { GalleryDock } from "./modules/shell/GalleryDock";
 import { ContextMenu } from "./modules/canvas/ContextMenu";
 const OnboardingDialog = lazy(()=>import("./modules/onboarding/OnboardingDialog").then(m=>({default:m.OnboardingDialog})));
 const SettingsDialog = lazy(()=>import("./modules/settings/SettingsDialog").then(m=>({default:m.SettingsDialog})));
@@ -24,9 +22,10 @@ const LocalLlmSetup = lazy(()=>import("./modules/settings/LocalLlmSetup").then(m
 const VectorRebuildPanel = lazy(()=>import("./modules/canvas/VectorRebuildPanel").then(m=>({default:m.VectorRebuildPanel})));
 import { useSettings } from "./core/stores/settingsStore";
 import { useDesign } from "./core/stores/designStore";
-import { useBoard } from "./core/stores/boardStore";
+import { flushBoards, useBoard } from "./core/stores/boardStore";
+import { flushOpenAgentConversation } from "./core/stores/agentStore";
 import { useComfy } from "./core/stores/comfyStore";
-import { useAssets } from "./core/stores/assetStore";
+import { flushAssets, useAssets } from "./core/stores/assetStore";
 import { useDirector } from "./core/stores/directorStore";
 import { useSkills } from "./core/stores/skillStore";
 import { useLocalGguf } from "./core/stores/localGgufStore";
@@ -294,9 +293,28 @@ function SeqPlayer() {
   );
 }
 
+const CloudShell = import.meta.env.VITE_APP_MODE === "web" && isWebCloudApp
+  ? lazy(() => import("./modules/cloud/CloudShell")) : null;
+const Workbench = lazy(() => import("./modules/workbench/ExperimentalWorkbench"));
+
 export default function App() {
+  return CloudShell
+    ? <Suspense fallback={null}><CloudShell><CanvasApp /></CloudShell></Suspense>
+    : <CanvasApp />;
+}
+
+function CanvasApp() {
   const [ready, setReady] = useState(false);
   const agentOpen = useUi((s) => s.agentOpen);
+  const [keepAgent, setKeepAgent] = useState(agentOpen);
+  useEffect(() => {
+    if (agentOpen) {
+      setKeepAgent(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setKeepAgent(false), 210);
+    return () => window.clearTimeout(timer);
+  }, [agentOpen]);
   const panels = useUi(useShallow(s=>({settingsOpen:s.settingsOpen,onboardingOpen:s.onboardingOpen,templateMgrOpen:s.templateMgrOpen,comfySyncOpen:s.comfySyncOpen,skillMgrOpen:s.skillMgrOpen,directorOpen:s.directorOpen,localLlmSetupOpen:s.localLlmSetupOpen,layerEditorNodeId:s.layerEditorNodeId,vectorRebuildNodeId:s.vectorRebuildNodeId})));
 
   useEffect(() => {
@@ -319,6 +337,7 @@ export default function App() {
       useDirector.getState().init(),
       useSkills.getState().init(),
     ]).then(async () => {
+      await (await import("./core/agentRuntime/agentCanvasRouting")).initAgentCanvasRouting();
       // 已授权新目标注册真实质量/交付门，账本异常不妨碍原工作台打开。
       try {
         const [goalHost, goalLifecycle, goalRuns] = await Promise.all([import("./core/agentRuntime/goalSupervisorHost"), import("./core/agentRuntime/goalLifecycleHost"), import("./core/agentRuntime/store")]);
@@ -337,12 +356,12 @@ export default function App() {
       void import("./core/modelCatalog").then(m => m.applyPendingModelUpgrade()).catch(() => toast("模型批量导入未完成，请到设置检查", "err"));
       // 导演台：恢复上次中断的任务（运行中的标中断，不静默重置）
       const { recoverInterruptedTasks } = await import("./core/directorQueue");
-      const n = recoverInterruptedTasks();
-      if (n) toast(`导演台：上次有 ${n} 个任务被中断，请到导演台查看`, "info");
+      recoverInterruptedTasks();
       // 任务中心读取原画布计划账本；侧栏关闭也应展示既有待复核/中断任务。
       void import('./core/canvasTask/execution').then(m=>m.restoreCanvasPlanJobs()).catch(()=>toast('画布任务恢复未完成，请到创作助手查看原记录', 'err'));
       setReady(true);
       if (autoOpenOnboarding(isTauri, useSettings.getState().settings.onboarding)) useUi.getState().openOnboarding();
+      if (nativeWorkbenchQaProfile) return;
       // Photoshop 专用环回桥；插件发送像素后复用现有资产库，不触发模型任务。
       void import('./core/photoshopBridge/adapter').then(m=>m.startPhotoshopBridge()).catch(()=>toast('Photoshop 连接服务未能启动，请检查应用目录权限','err'));
       // Comfy 工作流同步：设置就绪后恢复来源与监听（开关关闭/浏览器预览时内部直接返回）
@@ -373,7 +392,7 @@ export default function App() {
     // 不能用跨版本共享的 localStorage 一次性标记，否则换新版目录后桌面仍会启动旧程序。
     void (async () => {
       try {
-        if (!isTauri) return;
+        if (!isTauri || nativeWorkbenchQaProfile) return;
         if (!(await isPortable())) return;
         const { invoke } = await import("@tauri-apps/api/core");
         const r = await invoke<{ created: boolean; updated: boolean }>("create_desktop_shortcut", {
@@ -387,12 +406,40 @@ export default function App() {
     })();
     // 启动 5 秒后静默检查一次更新（失败不打扰）
     const t = setTimeout(() => {
-      void autoCheckOnStart((info) => {
+      if (!nativeWorkbenchQaProfile) void autoCheckOnStart((info) => {
         toast(`发现新版本 v${info.version} —— 到「设置 → 关于与更新」一键升级`, "info");
       });
     }, 5000);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!ready || !nativeWorkbenchQaProfile) return;
+    let disposed = false;
+    let saving = false;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
+      const off = await getCurrentWindow().onCloseRequested(async event => {
+        event.preventDefault();
+        if (saving) return;
+        saving = true;
+        try {
+          await Promise.all([flushBoards(), flushAssets(), flushOpenAgentConversation()]);
+          const { exit } = await import("@tauri-apps/plugin-process");
+          await exit(0);
+        } catch {
+          saving = false;
+          toast("试验工程保存失败，窗口仍保留。请检查 G 盘后重新关闭。", "err");
+        }
+      });
+      if (disposed) off();
+      else unlisten = off;
+    }).catch(() => toast("无法启用关闭前保存，请等编辑自动保存后再关闭试验窗口。", "err"));
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [ready]);
 
   /* 屏蔽 webview 默认右键菜单（右键用于平移画布）与 Ctrl+滚轮页面缩放 */
   useEffect(() => {
@@ -420,14 +467,11 @@ export default function App() {
     );
   }
 
+  const canvas = <SmartCanvas />;
+  const assistant = (agentOpen || keepAgent) ? <Suspense fallback={<div role="status" className="agent-panel workspace-panel-loading"><span className="gp-hint">加载中…</span></div>}><AgentPanel /></Suspense> : null;
   return (
     <ReactFlowProvider>
-      <Titlebar />
-      <Workspace>
-        <SmartCanvas />
-        {agentOpen ? <Suspense fallback={<div role="status" className="agent-panel workspace-panel-loading"><span className="gp-hint">加载中…</span></div>}><AgentPanel /></Suspense> : null}
-        <GalleryDock />
-      </Workspace>
+      <Suspense fallback={null}><Workbench canvas={canvas} assistant={assistant} /></Suspense>
       {panels.settingsOpen && <Suspense fallback={<div role="status">加载中…</div>}><SettingsDialog /></Suspense>}
       {panels.templateMgrOpen && <Suspense fallback={<div role="status">加载中…</div>}><TemplateManager /></Suspense>}
       {panels.comfySyncOpen && <Suspense fallback={<div role="status">加载中…</div>}><SyncCenter /></Suspense>}

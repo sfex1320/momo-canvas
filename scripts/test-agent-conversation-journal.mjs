@@ -24,7 +24,7 @@ async function fixture(name){
   constructor(file){this.file=file;this.values={};}
   async get(key){let book;try{book=JSON.parse(await readFile(join(dir,this.file),'utf8'));}catch(e){if(e.code==='ENOENT')return null;throw e;}const value=book[key];if(host.readGate&&this.file==='agent-conversation.json'){const gate=host.readGate;host.readGate=null;gate.enter();await gate.promise;}return structuredClone(value);}
   async set(key,value){this.values[key]=structuredClone(value);}
-  async save(){if(host.saveGate&&this.file==='agent-conversation.json'){const gate=host.saveGate;host.saveGate=null;gate.enter();await gate.promise;}if(host.failSave&&this.file==='agent-conversation.json')throw Error('测试磁盘不可写');await writeFile(join(dir,this.file),JSON.stringify(this.values));host.writes.push(this.file);}
+  async save(){if(host.saveGate&&this.file==='agent-conversation.json'){const gate=host.saveGate;host.saveGate=null;gate.enter();await gate.promise;}if(host.failSave&&this.file==='agent-conversation.json')throw Error('测试磁盘不可写');let stored={};try{stored=JSON.parse(await readFile(join(dir,this.file),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}await writeFile(join(dir,this.file),JSON.stringify({...stored,...this.values}));host.writes.push(this.file);}
  }
  host.LazyStore=LazyStore;globalThis.__journalFileHost=host;
  const load=async(engine=false)=>{
@@ -101,6 +101,41 @@ await test('助手宽度旧偏好默认400，范围规范且冷恢复和提前�
  const legacy=await fixture('width-legacy');await legacy.seed({modelId:'test::chat'},'agent-prefs.json');const old=await legacy.load();await old.useAgent.getState().initPrefs();assert.equal(old.useAgent.getState().panelWidth,400);
  for(const [input,expected] of [[320,320],[720,720],[1,320],[900,720],[NaN,400]]){const f=await fixture('width-'+String(input)),api=await f.load();await api.useAgent.getState().initPrefs();api.useAgent.getState().setPanelWidth(input);await flush(api);const next=await f.cold();await next.useAgent.getState().initPrefs();assert.equal(next.useAgent.getState().panelWidth,expected);}
  const early=await fixture('width-early');await early.seed({panelWidth:720},'agent-prefs.json');const api=await early.load();api.useAgent.getState().setPanelWidth(360);await api.useAgent.getState().initPrefs();assert.equal(api.useAgent.getState().panelWidth,360);await flush(api);
+});
+if (!baseline) await test('两个画布各自保存多条对话，重开恢复原选项并保留旧对话', async () => {
+ const f = await fixture('canvas-history'), api = await populated(f);
+ const scope = boardId => ({ workspace: 'local', boardId, check() {}, showLegacy: true });
+ const current = store => store.useAgent.getState();
+ await api.openAgentCanvasConversation(scope('boardA'));
+ assert.deepEqual(current(api).messages, []);
+ assert.equal(current(api).legacyMessages[0].text, '原有效检查点');
+ current(api).pushUser('画布 A 的第一条对话', []);
+ const first = current(api).conversationId;
+ await flush(api);
+ await api.startNewAgentConversation();
+ const second = current(api).conversationId;
+ current(api).pushUser('画布 A 的第二条对话', []);
+ const answer = current(api).beginAssistant();
+ api.useAgent.setState({ running: true });
+ await api.openAgentCanvasConversation(scope('boardB'));
+ current(api).updateMsg(answer, { text: '迟到的旧回复' });
+ assert.deepEqual(current(api).messages, []);
+ current(api).pushUser('画布 B 的私有内容', []);
+ await flush(api);
+ await api.openAgentCanvasConversation(scope('boardA'));
+ assert.equal(current(api).conversationId, second);
+ assert.match(current(api).messages.at(-1).text, /中断/);
+ assert.doesNotMatch(current(api).messages.at(-1).text, /迟到的旧回复/);
+ await api.selectAgentConversation(first);
+ const cold = await f.cold();
+ await cold.openAgentCanvasConversation(scope('boardA'));
+ assert.equal(current(cold).conversationId, first);
+ assert.equal(current(cold).messages[0].text, '画布 A 的第一条对话');
+ assert.equal(current(cold).conversations.length, 2);
+ await cold.openAgentCanvasConversation(scope('boardB'));
+ assert.equal(current(cold).messages[0].text, '画布 B 的私有内容');
+ assert.equal(current(cold).conversations.length, 1);
+ assert.equal((await f.disk()).v1.messages[0].text, '原有效检查点');
 });
 await writeFile(join(output,'result.json'),JSON.stringify({passed:rows.filter(x=>x.pass).length,failed:rows.filter(x=>!x.pass).length,rows,newModelCalls:0,realFilesystem:true},null,2));
 if(rows.some(x=>!x.pass))process.exitCode=1;

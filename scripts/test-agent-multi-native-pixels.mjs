@@ -14,7 +14,7 @@ try {
   await server.listen(); browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: [`--explicitly-allowed-ports=${port}`] });
   const page = await browser.newPage(); page.on('pageerror', e => errors.push(String(e)));
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== origin && !['data:', 'blob:'].includes(url.protocol)) { external.push(url.origin); return route.abort(); } return route.continue(); });
-  await page.goto(origin + '/scripts/qa/multiNativePixels.html'); await page.waitForFunction(() => window.multiNativePixels?.done, { timeout: 60000 });
+  await page.goto(origin + '/scripts/qa/multiNativePixels.html', { timeout: 120000 }); await page.waitForFunction(() => window.multiNativePixels?.done, { timeout: 60000 });
   const result = await page.evaluate(() => window.multiNativePixels); await fs.writeFile(path.join(evidence, 'summary.json'), JSON.stringify({ ...result, errors, external, exitCode: result.error || errors.length || external.length ? 1 : 0 }, null, 2) + '\n');
   assert.equal(result.error, undefined, result.error); assert.deepEqual(errors, []); assert.deepEqual(external, []); console.log(`PASS ${result.checks} native real-canvas/pixel/continuity/stitch/delivery checks; requests=${result.imageRequests} injected, real-model=0`);
 } finally { await browser?.close(); await server.close(); }

@@ -1,3 +1,5 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P11-W2 旧拆件回归入口：源码快照、顺序执行、逐项基线复测，不改旧断言。 */
 import {spawn, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -137,7 +139,7 @@ if(prior){
   report.resumed=new Date().toISOString();delete report.failure;
 }
 const current=prior?.snapshots.current.root??await snapshot('current');let baseline=prior?.snapshots.baseline?.root;
-const require=createRequire(import.meta.url),{createServer}=await import(pathToFileURL(require.resolve('vite')).href);
+const require=createRequire(import.meta.url),{createServer}=await import("./qa/test-lifecycle.mjs");
 async function execute(root,script,kind){
   const name=script.split('/').at(-1).replace('.mjs',''),evidence=join(root,'work/build-cache/p11-w2/evidence',name);
   await mkdir(evidence,{recursive:true});let server;
@@ -204,3 +206,5 @@ try{
 await save();
 if(results.some(r=>r.current.exitCode!==0))process.exitCode=1;
 console.log(JSON.stringify({complete:report.complete,counts:results.reduce((a,r)=>(a[r.classification]=(a[r.classification]??0)+1,a),{}),report:join(reportDir,'regression.json')},null,2));
+
+await finishSuite(process.exitCode??0);

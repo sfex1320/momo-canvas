@@ -27,7 +27,13 @@ export const ImageGenNode = memo(function ImageGenNode({ id, data, selected }: N
   const timing = diagnostic?.timing;
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
   const timingTitle = timing ? [
-    `排队+生成 ${seconds(timing.requestMs)}`,
+    `准备参考图与请求 ${seconds(timing.prepareMs)}`,
+    `${timing.attempts === undefined ? "等待生成通道" : "发起请求至响应头"} ${seconds(timing.requestMs)}`,
+    ...(timing.bodyMs > 0 ? [`读取并解析响应 ${seconds(timing.bodyMs)}`] : []),
+    ...(timing.largestBody ? [
+      `最大响应 ${(timing.largestBody.bytes / 1048576).toFixed(2)} MiB · 接收 ${seconds(timing.largestBody.streamMs)} · JSON 解析 ${seconds(timing.largestBody.parseMs)}`,
+      `首块等待 ${seconds(timing.largestBody.firstChunkMs)} · ${timing.largestBody.chunks} 块 · 最长块间等待 ${seconds(timing.largestBody.maxGapMs)}`,
+    ] : []),
     ...(timing.pollMs !== undefined ? [`轮询 ${seconds(timing.pollMs)}`] : []),
     ...(timing.downloadMs !== undefined ? [`下载 ${seconds(timing.downloadMs)}`] : []),
     ...(timing.postMs !== undefined ? [`本地处理 ${seconds(timing.postMs)}`] : []),

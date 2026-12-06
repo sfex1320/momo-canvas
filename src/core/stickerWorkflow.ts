@@ -107,6 +107,10 @@ export async function createStickerGroup(srcId: string, signal?: AbortSignal): P
         stickerSplit: { ...split, index: i, rect: cell.rect, offset: cell.offset, transparentRatio: cell.transparentRatio, edgeChangedPixels: cell.edgeChangedPixels, edgeMaxDifference: cell.edgeMaxDifference } } }));
     context.check();
     useBoard.getState().insertFragment([group, ...members], ids.map(id => ({ id: 'e_' + uid(8), source: srcId, target: id, sourceHandle: 'out', targetHandle: 'in' })), { expectedBoardId: context.boardId, preserveSelection: true, background: true });
+    // 拆出的每张表情成组收录资产库（同组一张叠卡）；收录失败不影响已拆出的画布结果。
+    void import('./stores/assetStore').then(({ useAssets }) => Promise.all(cells.map((cell, i) => useAssets.getState().collect({
+      src: cell.src, kind: 'image', prompt: `表情包 · ${expressions[i]}${cell.caption ? ` · ${cell.caption.text}` : ''}`, nodeId: ids[i], boardId: context.boardId,
+      group: { groupId: gid, groupLabel: '表情包', groupSlot: `sticker-${i}`, ...(i === 0 ? { groupCover: true } : {}) } })))).catch(() => {});
     return gid;
   }, signal);
 }

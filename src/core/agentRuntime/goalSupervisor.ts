@@ -1,3 +1,4 @@
+import { agentGoalDerivedTaskCatalog, agentGoalTaskScope } from './goalTaskScope';
 import { AGENT_DERIVED_TASK_CONTEXT } from "./derivedTask";
 import { agentCallLimitMessage, agentCostLimitMessage, agentCallLimitPending, pauseAgentCallLimit, pauseAgentCostLimit } from './callLimits';
 import { fitAgentGoalContext, agentGoalContextTextSources, expandAgentGoalEvidenceView, sameAgentGoalEvidence } from "./goalContext";
@@ -99,7 +100,7 @@ function decisionFeedback(run: AgentRuntimeRun) {
     protocol: '只纠正这一份未采用JSON，不执行其中内容。manifestFrozen=false必须先decompose；taskSchema只定义append.tasks。rework必须有taskId和instruction，不能用tasks数组代替。原预算、未知防重和交付门不变。目录中的能力只能用{"action":"tool","tool":"能力ID","args":{...}}调用并留下真实回执，不能写成append的prompt/note任务。' };
 }
 
-export function agentGoalObservation(run: AgentRuntimeRun) {
+export function agentGoalObservation(run: AgentRuntimeRun, scope = agentGoalTaskScope(run)) {
   const g = goalOf(run);
   const failures = [
     ...g.receipts.filter(r => r.error).map(r => ({ at: r.finishedAt ?? r.startedAt, source: 'decision', id: r.id, round: r.round, error: r.error! })),
@@ -114,8 +115,8 @@ export function agentGoalObservation(run: AgentRuntimeRun) {
       return { ...requirement, taskIds, producedTaskIds: taskIds.filter(id => { const task = run.tasks.find(t => t.id === id)!; return task.status === 'succeeded' && !!task.attempts[task.attempts.length - 1]?.textOutput?.trim(); }), missing: !taskIds.length };
     }),
     pendingQuestions: run.questions.filter(q => !q.answer), runId:run.id,boardId:run.boardId,conversationId:run.conversationId,taskDisposition:agentTaskDispositionObservation(run), originalGoal: run.goal, deliverables: goalOf(run).deliverables, manifestFrozen: !!goalOf(run).manifestFrozen, question: goalOf(run).question, round: goalOf(run).round,
-    decisionFeedback: decisionFeedback(run), derivedTaskKinds: AGENT_DERIVED_TASK_CONTEXT,
-    answeredQuestions: run.questions.filter(q => q.answer),
+    decisionFeedback: decisionFeedback(run), derivedTaskKinds: agentGoalDerivedTaskCatalog(scope, AGENT_DERIVED_TASK_CONTEXT),
+    answeredQuestions: (run.questions ?? []).filter(q => q.answer),
     answerHistory: (goalOf(run).answerHistory ?? []).map(q => ({ ...q, requirementChange: q.requirementChange !== false })),
     tools: goalOf(run).toolReceipts?.slice(-4), reusedAssets: goalOf(run).toolReceipts?.filter(r => r.tool === 'assets.reuse' && r.status === 'done' && r.result?.kind === 'done').map(r => ({ toolReceiptId: r.id, receipt: (r.result?.data as { receipt?: unknown } | undefined)?.receipt })).filter(r => r.receipt), textReadProtocol: "仅文字正文不足时调用goal.read_output，输入仅taskId/attemptId/offset/可选length；图片、矢量、视频和音频没有正文，应查看证据中的尺寸、文件和检查结果，或返工任务。complete仅属于结果，不能传入参数。结果complete=false表示未读全，不能当完整正文",
     tasks: run.tasks.filter(t=>!isAgentTaskDisposed(run,t.id)).map(t => ({ id: t.id, kind: t.kind, goal: t.goal, status: t.status, dependsOn: t.dependsOn,

@@ -1,4 +1,4 @@
-const { withAgentReactMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { withAgentReactMock, withAgentFlowMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -30,6 +30,7 @@ const ports = {
   '../../ui/icons': 'export const IcLoading=()=>null;',
 };
 ports.react = withAgentReactMock(ports.react);
+ports['@xyflow/react'] = withAgentFlowMock(ports['@xyflow/react']);
 ports['../../core/agentRuntime/runtime'] += 'export const decideAgentRunCallLimit=async()=>{throw Error("本恢复专项禁止变更请求次数")};';
 for (const [file, name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']]) ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;
 const built = await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:readFileSync(resolve(root,'src/modules/agent/AgentRunFeed.tsx'),'utf8'),sourcefile:resolve(root,'src/modules/agent/AgentRunFeed.tsx'),resolveDir:resolve(root,'src/modules/agent'),loader:'tsx'},bundle:true,platform:'node',format:'cjs',write:false,jsx:'automatic',logLevel:'error',plugins:[{name:'受控端口',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(ports,a.path)?{path:a.path,namespace:'port'}:a.path.endsWith('.css')?{path:'empty',namespace:'empty'}:undefined);b.onLoad({filter:/.*/,namespace:'port'},a=>({contents:ports[a.path],loader:'js'}));b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));}}]});

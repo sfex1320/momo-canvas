@@ -1,0 +1,9 @@
+/* 测试宿主只负责外壳排布，产品外观来自正式全局与导演台样式。 */
+.uxh-host .uxh-header { height: auto; min-height: var(--studio-head-h); padding-block: var(--sp-3); flex-wrap: wrap; }
+.uxh-nav { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
+.uxh-main { width: min(100%, 1000px); padding: var(--sp-5); margin-inline: auto; overflow: auto; }
+.uxh-execution { width: 100%; min-height: 240px; font-family: var(--font-mono); }
+@media (max-width: 720px) { .uxh-nav { margin-left: 0; } .uxh-main { padding: var(--sp-3); } }
+
+/* 模拟真实 H3 右侧检查器的可用宽度。 */
+.uxh-host .h3-validation.uxh-inspector-width { width: 320px; max-width: 100%; }

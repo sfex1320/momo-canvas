@@ -1,10 +1,12 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** 在本 worktree 的 G 盘受限副本跑历史脚本，避免写共享 node_modules 或覆盖旧 QA 证据。 */
 import {cp,mkdir,readdir,readFile,writeFile,symlink,access} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from "./qa/test-lifecycle.mjs";
 import {createServer as probeServer} from 'node:net';
 
 const root=process.cwd(),base=resolve('work/build-cache/p10c2'),sandbox=join(base,'regression-root'),out=resolve('docs/qa/parts-workflow-20261104/p10c2');
@@ -54,3 +56,5 @@ try{for(const [name,args]of commands){
  await run(name,[...args,...only?extraArgs:[]]);
 }}finally{await stop();}
 process.exitCode=records.some(r=>r.exitCode!==0)?1:0;
+
+await finishSuite(process.exitCode??0);

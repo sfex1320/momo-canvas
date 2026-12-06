@@ -9,7 +9,9 @@
       "vectorColorCount",
       "modelId",
       "imageModelId",
-      "modelFocus"
+      "modelFocus",
+      "skinTexture",
+      "skinTextureStrength"
     ],
     "vectorize": [
       "preset",
@@ -173,9 +175,11 @@
         "vectorColorCount",
         "modelId",
         "imageModelId",
-        "modelFocus"
+        "modelFocus",
+        "skinTexture",
+        "skinTextureStrength"
       ],
-      "purpose": "图片放大；target=4k/8k/16k/{longEdge}，或factor倍率（必须大于1）；换算目标长边须大于源图；engine=local/vector/seedvr/model，contentMode沿原节点；线稿可用vector方式。seedvr须先核实本机空闲；model使用所选绘画模型，modelFocus=detail/face/flat/none，按次计费且会改变细节，超模型上限在桌面版接续本地放大，不自动换模型或重投。",
+      "purpose": "图片放大；target=4k/8k/16k/{longEdge}或factor>1，目标长边须大于源图；engine=local/vosr/vector/model；线稿可用vector。vosr须核实本机可用，保留Alpha，2–4×后对齐目标，不可用不回退；仅vosr可设skinTexture=off/light/medium、skinTextureStrength=0..1，未应用保留底图并说明。model按所选绘画模型重绘，modelFocus=detail/face/flat/none，按次计费会改变细节，超模型上限在桌面版接本地放大，不自动换模型或重投。",
       "example": {
         "kind": "enhanceLocal",
         "inputs": [
@@ -191,10 +195,11 @@
         "local": {
           "costClass": "free-local"
         },
-        "vector": {
-          "costClass": "free-local"
+        "vosr": {
+          "costClass": "free-local",
+          "purpose": "通过本机 ComfyUI 运行，保留透明，需要显卡、VOSR 插件与权重"
         },
-        "seedvr": {
+        "vector": {
           "costClass": "free-local"
         },
         "model": {
@@ -638,7 +643,7 @@
         "title"
       ],
       "purpose": "本地免费导出画布已完成成果为分层 PSD，无模型、无拆件确认。依赖设计布局时先完成图层交付，再按当前位置导出；背景、主体、装饰、Logo、标题和正文保留独立层，文字仅用真实本机字体写原生文字，缺字体现位图并说明。单张平面图片只会成为一层，不能冒称已拆层；创作分层海报时先分别生成背景、透明主体和装饰、用文字节点排字，再交付PSD。用户明确要PSD、分层文件或PS改字时必须最后安排本步骤；没要求只提供导出按钮。",
-      "delivery": "依赖最终设计布局正文或当前图层组/图片/文字节点；不能依赖仍在生成的节点。title只填用户可读作品名。不得把提示词和执行说明当作正文文字层。",
+      "delivery": "依赖最终设计布局正文或当前普通组/图层组/图片/文字；自动换算位置尺寸，表情包配字另成文字层，来源缺失时保留现图并说明，不需用户补位置。不能依赖仍在生成的节点。title只填作品名；不得把执行说明当正文。",
       "confirmation": "免费本地导出，不询问技术参数、不请求拆件框选确认、不使用付费模型。"
     }
   },
@@ -769,8 +774,8 @@
             "engine": {
               "enum": [
                 "local",
+                "vosr",
                 "vector",
-                "seedvr",
                 "model"
               ]
             },
@@ -816,6 +821,19 @@
                 "flat",
                 "none"
               ]
+            },
+            "skinTexture": {
+              "type": "string",
+              "enum": [
+                "off",
+                "light",
+                "medium"
+              ]
+            },
+            "skinTextureStrength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
             }
           }
         }
@@ -900,8 +918,8 @@
             "engine": {
               "enum": [
                 "local",
+                "vosr",
                 "vector",
-                "seedvr",
                 "model"
               ]
             },
@@ -947,6 +965,19 @@
                 "flat",
                 "none"
               ]
+            },
+            "skinTexture": {
+              "type": "string",
+              "enum": [
+                "off",
+                "light",
+                "medium"
+              ]
+            },
+            "skinTextureStrength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
             }
           }
         }
@@ -4417,7 +4448,8 @@
       "editActions": {
         "高清": true,
         "本地放大": true,
-        "模型重绘": true
+        "模型重绘": true,
+        "VOSR 超分": true
       },
       "kind": "enhanceLocal",
       "fields": [
@@ -4429,7 +4461,9 @@
         "vectorColorCount",
         "modelId",
         "imageModelId",
-        "modelFocus"
+        "modelFocus",
+        "skinTexture",
+        "skinTextureStrength"
       ],
       "defaults": {
         "engine": "local",
@@ -4466,10 +4500,11 @@
           "local": {
             "costClass": "free-local"
           },
-          "vector": {
-            "costClass": "free-local"
+          "vosr": {
+            "costClass": "free-local",
+            "purpose": "通过本机 ComfyUI 运行，保留透明，需要显卡、VOSR 插件与权重"
           },
-          "seedvr": {
+          "vector": {
             "costClass": "free-local"
           },
           "model": {
@@ -4487,8 +4522,8 @@
       ],
       "engines": [
         "local",
+        "vosr",
         "vector",
-        "seedvr",
         "model"
       ],
       "maxOutputs": 1,
@@ -4496,7 +4531,7 @@
       "outputKind": "image",
       "assetName": "Agent 放大结果",
       "sectionPattern": "/放大|高清|超清|超分/u",
-      "purpose": "图片放大；target=4k/8k/16k/{longEdge}，或factor倍率（必须大于1）；换算目标长边须大于源图；engine=local/vector/seedvr/model，contentMode沿原节点；线稿可用vector方式。seedvr须先核实本机空闲；model使用所选绘画模型，modelFocus=detail/face/flat/none，按次计费且会改变细节，超模型上限在桌面版接续本地放大，不自动换模型或重投。"
+      "purpose": "图片放大；target=4k/8k/16k/{longEdge}或factor>1，目标长边须大于源图；engine=local/vosr/vector/model；线稿可用vector。vosr须核实本机可用，保留Alpha，2–4×后对齐目标，不可用不回退；仅vosr可设skinTexture=off/light/medium、skinTextureStrength=0..1，未应用保留底图并说明。model按所选绘画模型重绘，modelFocus=detail/face/flat/none，按次计费会改变细节，超模型上限在桌面版接本地放大，不自动换模型或重投。"
     },
     "vectorize": {
       "kind": "vectorize",
@@ -5494,7 +5529,7 @@
       "outputKind": "other",
       "purpose": "本地免费导出画布已完成成果为分层 PSD，无模型、无拆件确认。依赖设计布局时先完成图层交付，再按当前位置导出；背景、主体、装饰、Logo、标题和正文保留独立层，文字仅用真实本机字体写原生文字，缺字体现位图并说明。单张平面图片只会成为一层，不能冒称已拆层；创作分层海报时先分别生成背景、透明主体和装饰、用文字节点排字，再交付PSD。用户明确要PSD、分层文件或PS改字时必须最后安排本步骤；没要求只提供导出按钮。",
       "plannerContext": {
-        "delivery": "依赖最终设计布局正文或当前图层组/图片/文字节点；不能依赖仍在生成的节点。title只填用户可读作品名。不得把提示词和执行说明当作正文文字层。",
+        "delivery": "依赖最终设计布局正文或当前普通组/图层组/图片/文字；自动换算位置尺寸，表情包配字另成文字层，来源缺失时保留现图并说明，不需用户补位置。不能依赖仍在生成的节点。title只填作品名；不得把执行说明当正文。",
         "confirmation": "免费本地导出，不询问技术参数、不请求拆件框选确认、不使用付费模型。"
       },
       "assetName": "分层 PSD",

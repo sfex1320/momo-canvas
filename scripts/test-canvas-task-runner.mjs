@@ -58,6 +58,8 @@ try {
   const result=await build({stdin:{resolveDir:process.cwd(),loader:'ts',contents:"export * from './src/core/runner.ts';export {hasCanvasNodeFlight} from './src/core/canvasTask/runnerPolicy.ts';"},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'桌面与服务隔离',setup(b){
     b.onResolve({filter:/.*/},async a=>{
       if(a.path==='./agentRuntime/store')return {path:a.path,namespace:'mock',pluginData:['loadAgentRuns','useAgentRuns']};
+      // 类型模块的运行时导出均为纯值/纯函数，直接使用真实实现，避免前置 type import 漏掉后续导出。
+      if(a.path==='./types')return;
       if(!a.importer || !real.test(a.importer) || /(?:\.\/retry|\.\/runControl|\.\/canvasTask\/(?:runnerPolicy|textContract)|\.\.\/errorText|\.\/services\/imageRequestDispatch|\.\/imageCount|zustand)$/.test(a.path))return;
       const src=await readFile(a.importer,'utf8');
       const matched=[...src.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/g)].find(m=>m[2]===a.path);

@@ -1,4 +1,5 @@
-import {beginTask,endTask,taskSignal,isAbortError,abortNode} from "./runControl";
+import {beginTask,endTask,taskSignal,isAbortError,abortNode,updateTask} from "./runControl";
+import { denoiseLocal } from "./denoiseLocal";
 /**
  * 节点图片直接编辑引擎 — 悬浮工具条「编辑」的执行层：
  *  聚焦裁剪：节点图上框选 → 裁出局部，输出一个新图片节点（保持连线语境）；
@@ -23,9 +24,10 @@ import { stitchGrid } from "./stitchCanvas";
 import type { AiPreset } from "./aiPresets";
 import { composeInpaint, composeOutpaint, editComposePlan, chromaKey, cropByRect, flattenToSolid, maskCoverage } from "./maskCanvas";
 import { buildInpaintEditRequest, buildOutpaintEditRequest } from "./paidImageEditCore";
-import { resampleImage, targetSize } from "./resizeMath";
+import type { ResizeOrigin } from "./resizeOrigin";
 import { elementRedrawSelfPrompt, elementTextPrompt, enhanceInstruct } from "./editPrompts";
 import { errMsg,uid } from "./utils";
+import { estimateNodeSize, findNodePlacement } from "./nodePlacement";
 import { notifyDone } from "./sound";
 import { composeMarkedImage } from "./markCanvas";
 import { CHAR_DELIVERABLES } from "./charPresets";
@@ -35,8 +37,26 @@ import type { ImageGenReq } from "./services/imageGen";
 import { nodeMainImage } from "./nodeImages";
 export { nodeMainImage } from "./nodeImages";
 
+function imageSlot(node: AppNode, current: string): string {
+  const d = node.data;
+  if (node.type === 'image') return 'src';
+  if (node.type === 'enhanceLocal') return 'result';
+  if (node.type === 'ecomImage') return d.result === current ? 'result' : 'slides/' +
+    (Array.isArray(d.slides) ? d.slides.findIndex(s => s?.img === current) : -1);
+  if (node.type === 'charCard') {
+    const results = d.results as Record<string, unknown[]> | undefined;
+    const key = CHAR_DELIVERABLES.find(item => Array.isArray(d.deliverables) && d.deliverables.includes(item.value) &&
+      Array.isArray(results?.[item.value]) && results[item.value].includes(current))?.value;
+    return key ? 'results/' + key + '/' + results![key].indexOf(current) : '';
+  }
+  const results = Array.isArray(d.results) ? d.results : [];
+  const picked = Number.isInteger(d.picked) ? Number(d.picked) : 0;
+  const index = results[picked] === current ? picked : results.indexOf(current);
+  return index < 0 && current === d.result ? 'result' : 'results/' + index;
+}
+
 /** 就地写回主图（commit：可 Ctrl+Z 撤销到编辑前） */
-function writeMainImage(id: string, url: string, lastEditReport?: LastEditReport) {
+function writeMainImage(id: string, url: string, lastEditReport?: LastEditReport, resizeOrigin?: ResizeOrigin) {
   assertMediaCurrent(id);
   const s = mediaBoard(id);
   const node = s.nodes.find((n) => n.id === id);
@@ -51,6 +71,13 @@ function writeMainImage(id: string, url: string, lastEditReport?: LastEditReport
   if (!current) throw new Error("当前节点没有可编辑的图片");
   const patch: Record<string, unknown> = { status: "done", error: undefined, ...(lastEditReport ? { lastEditReport } : {}) };
   if (node.type === "imageEdit") Object.assign(patch, { productionReady: false, agentSummary: "结果已编辑 · 需要重新检查", imageEditFacts: undefined, derivedAssetIds: undefined });
+  if (resizeOrigin || d.resizeOrigins) {
+    const origins = { ...(d.resizeOrigins as Record<string, ResizeOrigin> | undefined) };
+    const slot = imageSlot(node, current);
+    if (resizeOrigin) origins[slot] = resizeOrigin;
+    else delete origins[slot];
+    patch.resizeOrigins = Object.keys(origins).length ? origins : undefined;
+  }
   if (node.type === "image") patch.src = url;
   else if (node.type === "enhanceLocal") patch.result = url;
   else if (node.type === "ecomImage") {
@@ -70,6 +97,8 @@ function writeMainImage(id: string, url: string, lastEditReport?: LastEditReport
     const images = results[key] as unknown[];
     const index = images.indexOf(current);
     patch.results = { ...results, [key]: images.map((src, i) => i === index ? url : src) };
+  } else if (d.result === current && !(Array.isArray(d.results) && d.results.includes(current))) {
+    patch.result = url;
   } else {
     const results = Array.isArray(d.results) ? [...d.results] : [];
     const picked = Number.isInteger(d.picked) ? Number(d.picked) : 0;
@@ -96,12 +125,80 @@ async function maybeAutoSave(images: string[], meta: { prompt?: string; model?: 
   }
 }
 
+function editSourceLabel(id: string): string {
+  const data = mediaBoard(id).nodes.find(n => n.id === id)?.data as Record<string, unknown> | undefined;
+  return String(data?.name || data?.title || data?.prompt || "图片");
+}
+
+/** 成品已经写入后才收录；图库失败进入报错中心，不回滚或中断编辑。 */
+async function collectEditResults(id: string, operation: string, results: Array<{ src: string; nodeId?: string; group?: import('./stores/assetStore').CollectInput['group'] }>, boardId = mediaScopes.get(id)?.boardId ?? useBoard.getState().activeId, source = editSourceLabel(id)): Promise<boolean> {
+  let complete = true;
+  for (const result of results) {
+    try {
+      const assertCurrent = () => {
+        mediaScopes.get(id)?.signal.throwIfAborted();
+        const state = useBoard.getState(), board = state.activeId === boardId ? state : state.boards[boardId];
+        const output = board?.nodes.find(n => n.id === result.nodeId);
+        if (result.nodeId && (!output || nodeMainImage(output, board?.nodes, board?.edges) !== result.src))
+          throw new DOMException('编辑成品已变化，停止旧结果收录', 'AbortError');
+      };
+      assertCurrent();
+      const asset = await useAssets.getState().collect({ ...result, group: result.group ?? mediaScopes.get(id)?.assetGroup, kind: "image", model: operation, prompt: `${source} · ${operation}`, boardId, deduplicate: true }, { assertCurrent });
+      if (!asset) { complete = false; pushError("资产收录", `${operation}已完成，但未能存入资产库，可稍后手动收录`); }
+      else if (result.nodeId) {
+        const state = useBoard.getState(), board = state.activeId === boardId ? state : state.boards[boardId];
+        const node = board?.nodes.find(n => n.id === result.nodeId);
+        if (node && nodeMainImage(node, board.nodes, board.edges) === result.src) {
+          const detail = String(node.data.reportDetail || '');
+          if (!detail.includes('已存入资产库')) state.updateData(result.nodeId, { reportDetail: [detail, '已存入资产库'].filter(Boolean).join('\n') }, { boardId, result: true });
+        }
+      }
+    } catch (error) { complete = false; if (!isAbortError(error)) pushError("资产收录", `${operation}已完成：${errMsg(error)}`); }
+  }
+  return complete;
+}
+
+/** 手动保存当前可见图片；冻结画布和主图，旧菜单不能收录后来替换的内容。 */
+export async function saveNodeImageToAssets(id: string): Promise<void> {
+  const captured = useBoard.getState(), boardId = captured.activeId;
+  const node = captured.nodes.find(n => n.id === id), src = nodeMainImage(node, captured.nodes, captured.edges);
+  if (!src || !node) return;
+  const source = editSourceLabel(id);
+  const assertCurrent = () => {
+    const state = useBoard.getState(), board = state.activeId === boardId ? state : state.boards[boardId];
+    const current = board?.nodes.find(n => n.id === id);
+    if (!current || current.data.status === 'running' || nodeMainImage(current, board?.nodes, board?.edges) !== src)
+      throw new DOMException('图片已变化，未收录旧内容', 'AbortError');
+  };
+  try {
+    assertCurrent();
+    const asset = await useAssets.getState().collect({ src, kind: src.startsWith('data:image/svg+xml') ? 'vector' : 'image', nodeId: id, boardId, name: source,
+      prompt: `${source} · 手动收录`, model: '手动收录', deduplicate: true }, { assertCurrent });
+    assertCurrent();
+    if (!asset) throw Error('未能保存当前图片');
+    toast('已保存到资产库', 'ok');
+  } catch (error) { if (!isAbortError(error)) pushError('资产收录', errMsg(error)); }
+}
+
+async function collectGridResults(srcId: string, cells: GridCell[], xs: number[], ys: number[], operation: string, ids: string[], boardId: string) {
+  const groupId = `edit:${boardId}:${srcId}:${operation}:${xs.join(',')}:${ys.join(',')}`;
+  return collectEditResults(srcId, operation, cells.map((cell, i) => ({ src: cell.dataUrl, nodeId: ids[i], group: {
+    groupId, groupLabel: `${editSourceLabel(srcId)} · ${operation}`, groupKind: 'generation', groupSlot: `tile-r${cell.r + 1}c${cell.c + 1}`, groupCover: i === 0,
+  } })), boardId);
+}
+
 /** 模型类编辑通用收尾：生成记录 + 资产库 + 自动保存 + 完成提示 */
-function finishNodeEdit(id: string, source: string, results: string[], prompt: string, cardName: string, cardModel: string) {
+async function finishNodeEdit(id: string, source: string, results: string[], prompt: string, cardName: string, cardModel: string, outputId = id) {
+  const local = cardModel.startsWith('local/');
+  const label = source === '图片标记' ? '标记合成' : source;
+  const boardId = mediaScopes.get(id)?.boardId ?? useBoard.getState().activeId;
+  const groupId = results.length > 1 ? `edit:${boardId}:${id}:${source}` : undefined;
   for (const src of results) {
     useUi.getState().addGallery({ kind: "image", src, prompt, model: cardModel, nodeId: id });
-    void useAssets.getState().collect({ src, kind: "image", prompt: `${source}：${prompt}`, model: cardName });
   }
+  await collectEditResults(id, local ? label : cardName, results.map((src, i) => ({ src, nodeId: outputId,
+    ...(groupId ? { group: { groupId, groupLabel: source, groupKind: 'generation' as const, groupSlot: `result-${i + 1}`, groupCover: i === 0 } } : {}),
+  })), boardId, `${editSourceLabel(id)} · ${source}：${prompt}`);
   void maybeAutoSave(results, { prompt, model: cardModel });
   notifyDone(source);
 }
@@ -110,19 +207,20 @@ const setStatus = (id: string, patch: Record<string, unknown>) => {
  const scope=mediaScopes.get(id);if(scope?.signal.aborted)return;
  useBoard.getState().updateData(id,patch,{boardId:scope?.boardId,result:true});
 };
-type MediaScope={boardId:string;src:string;signal:AbortSignal;written?:boolean};
+type LocalEditAssetGroup = import('./stores/assetStore').CollectInput['group'];
+type MediaScope={boardId:string;src:string;slot?:string;signal:AbortSignal;written?:boolean;assetGroup?:LocalEditAssetGroup};
 const mediaScopes=new Map<string,MediaScope>();
 function mediaBoard(id:string){const s=useBoard.getState(),bid=mediaScopes.get(id)?.boardId;return bid&&bid!==s.activeId?{...s,...s.boards[bid]}:s;}
-function assertMediaCurrent(id:string){const scope=mediaScopes.get(id);if(!scope)return;scope.signal.throwIfAborted();const board=mediaBoard(id),node=board.nodes?.find(n=>n.id===id);if(!node||nodeMainImage(node,board.nodes,board.edges)!==scope.src)throw new DOMException('原图已变化，旧结果未写回','AbortError');}
+function assertMediaCurrent(id:string){const scope=mediaScopes.get(id);if(!scope)return;scope.signal.throwIfAborted();const board=mediaBoard(id),node=board.nodes?.find(n=>n.id===id);if(!node||nodeMainImage(node,board.nodes,board.edges)!==scope.src||(scope.slot!==undefined&&imageSlot(node,scope.src)!==scope.slot))throw new DOMException('原图或选中结果已变化，旧结果未写回','AbortError');}
 function mediaRequest(id:string){assertMediaCurrent(id);return {signal:mediaScopes.get(id)?.signal};}
-async function mediaCommand(id:string,label:string,view:string|undefined,fn:()=>Promise<void>,fallbackMode?:"crop"|"gridsplit",externalSignal?:AbortSignal){
+async function mediaCommand(id:string,label:string,view:string|undefined,fn:()=>Promise<void>,fallbackMode?:"crop"|"gridsplit",externalSignal?:AbortSignal,assetGroup?:LocalEditAssetGroup){
  externalSignal?.throwIfAborted();
  if(mediaScopes.has(id)||taskSignal(id))return;
  const s=useBoard.getState(),node=s.nodes.find(n=>n.id===id),src=nodeMainImage(node);if(!src)return;const previousStatus=node?.data.status??"idle";
  const mode=useUi.getState().mediaEdit?.nodeId===id?useUi.getState().mediaEdit?.mode:fallbackMode;
  const signal=beginTask('media:'+id,label,{nodeId:id,boardId:s.activeId,editor:mode?'media':view?'edit':undefined,mediaMode:mode,editView:view});
  const cancel=()=>abortNode('media:'+id);externalSignal?.addEventListener('abort',cancel,{once:true});
- mediaScopes.set(id,{boardId:s.activeId,src,signal});
+ mediaScopes.set(id,{boardId:s.activeId,src,slot:node ? imageSlot(node,src) : undefined,signal,assetGroup});
  const unsubscribe=useBoard.subscribe(()=>{if(mediaScopes.get(id)?.written)return;try{assertMediaCurrent(id);}catch{const c=taskSignal('media:'+id);if(c===signal)abortNode('media:'+id);}});
  let failure:string|undefined;
  try{await fn();}catch(error){failure=errMsg(error);throw error;}finally{externalSignal?.removeEventListener('abort',cancel);unsubscribe();const board=mediaBoard(id),current=board.nodes?.find(n=>n.id===id);if(signal.aborted){if(current&&nodeMainImage(current,board.nodes,board.edges)===src&&current.data.status==='running')useBoard.getState().updateData(id,{status:previousStatus,error:undefined},{boardId:s.activeId,result:true});}mediaScopes.delete(id);endTask('media:'+id,signal,{error:failure||(current?.data.status==='error'?String(current.data.error||'编辑失败'):undefined)});}
@@ -149,12 +247,64 @@ async function applyMarkInner(id: string) {
       const { recordAgentManualMark } = await import('./agentRuntime/manualMedia');
       recordAgentManualMark(id, src, result, me.mark);
     }
-    finishNodeEdit(id, "图片标记", [result], "原图与标记已本地合成", "MOMO 本地工具", "local/markup");
+    await finishNodeEdit(id, "图片标记", [result], "原图与标记已本地合成", "标记合成", "local/markup");
     useUi.getState().closeMediaEdit();
     toast("标记已与原图合成；下游生成模型将直接接收这张标记图", "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
     if(!isAbortError(e))pushError("图片标记", errMsg(e));
+  }
+}
+
+/* ---------- 本地去噪：自动分析颗粒和色度，原图不动 → 有连线的新图片节点 ---------- */
+async function applyDenoiseLocalInner(id: string, strength: number) {
+  const node = useBoard.getState().nodes.find((n) => n.id === id);
+  const src = nodeMainImage(node);
+  if (!node || !src) {
+    toast("当前节点还没有可去噪的图片", "err");
+    return;
+  }
+  let inserted = false;
+  try {
+    const signal = mediaRequest(id).signal;
+    const result = await denoiseLocal(src, strength, {
+      signal,
+      onProgress: progress => updateTask("media:" + id, { progress: progress.stage, percent: progress.percent }, signal),
+    });
+    assertMediaCurrent(id);
+    const scope = mediaScopes.get(id);
+    if (!scope) throw new DOMException("原画布任务已结束，旧结果未插入", "AbortError");
+    const board = mediaBoard(id);
+    const srcNode = board.nodes.find((n) => n.id === id);
+    if (!srcNode || nodeMainImage(srcNode, board.nodes, board.edges) !== src) throw new DOMException("原图已变化，旧结果未插入", "AbortError");
+    const parent = srcNode.parentId ? board.nodes.find((n) => n.id === srcNode.parentId) : undefined;
+    const absX = srcNode.position.x + (parent?.position.x ?? 0);
+    const absY = srcNode.position.y + (parent?.position.y ?? 0);
+    const position = findNodePlacement({
+      nodes: board.nodes,
+      anchor: { x: absX + (srcNode.measured?.width ?? 300) + 140, y: absY },
+      size: estimateNodeSize({ type: "image", data: { dims: { w: result.width, h: result.height } } }),
+    });
+    const baseName = (srcNode.data as Record<string, unknown>).name;
+    const base = typeof baseName === "string" && baseName ? baseName : "图片";
+    const outputId = "n_" + uid(8);
+    // 同一同步片段内再次定向到原画布；切板时后台插入，不选图、不改当前画布。
+    useBoard.getState().insertFragment(
+      [{ id: outputId, type: "image", position, data: { src: result.url, name: `${base} · 本地去噪 ${strength}%`, status: "done" } }],
+      [{ id: "e_" + uid(8), source: id, target: outputId, sourceHandle: "out", targetHandle: "in" }],
+      { expectedBoardId: scope.boardId, preserveSelection: true, background: true },
+    );
+    inserted = true;
+    await finishNodeEdit(id, "本地去噪", [result.url], `本地去噪 ${strength}%`, "本地去噪", result.model, outputId);
+    toast(`本地去噪完成：${result.width}×${result.height}，已生成连线新节点，原图未修改`, "ok");
+  } catch (e) {
+    // 节点已经原子插入后，图库/提示等收尾失败不把成功任务误标为可重试失败。
+    if (inserted) return;
+    if (!isAbortError(e)) {
+      const message = errMsg(e);
+      updateTask("media:" + id, { error: message }, mediaScopes.get(id)?.signal);
+      pushError("本地去噪", message);
+    }
   }
 }
 
@@ -176,7 +326,7 @@ async function applyCropToNewNodeInner(srcId: string, rect: { x: number; y: numb
     const w = srcNode.measured?.width ?? 300;
     const baseName = (srcNode.data as Record<string, unknown>).name;
     if(s.activeId!==useBoard.getState().activeId){
-      const id='n_'+uid(8);s.insertFragment([{id,type:'image',position:{x:absX+w+140,y:absY},data:{src:out.dataUrl,name:'裁剪 '+out.w+'×'+out.h,status:'done'}}],[{id:'e_'+uid(8),source:srcId,target:id,sourceHandle:'out',targetHandle:'in'}],{expectedBoardId:s.activeId,preserveSelection:true,background:true});return;
+      const id='n_'+uid(8);s.insertFragment([{id,type:'image',position:{x:absX+w+140,y:absY},data:{src:out.dataUrl,name:'裁剪 '+out.w+'×'+out.h,status:'done'}}],[{id:'e_'+uid(8),source:srcId,target:id,sourceHandle:'out',targetHandle:'in'}],{expectedBoardId:s.activeId,preserveSelection:true,background:true});await collectEditResults(srcId, '裁剪', [{ src: out.dataUrl, nodeId: id }], s.activeId);return;
     }
     const nid = s.addNode(
       "image",
@@ -184,6 +334,7 @@ async function applyCropToNewNodeInner(srcId: string, rect: { x: number; y: numb
       { src: out.dataUrl, name: `${typeof baseName === "string" && baseName ? baseName : "图片"} · 裁剪 ${out.w}×${out.h}`, status: "done" },
     );
     s.connectNodes(srcId, nid, "in", "out");
+    await collectEditResults(srcId, "裁剪", [{ src: out.dataUrl, nodeId: nid }], s.activeId);
     useUi.getState().closeMediaEdit();
     toast(`已裁出 ${out.w}×${out.h} 的局部，生成新图片节点`, "ok");
   } catch (e) {
@@ -223,16 +374,18 @@ async function applyGridSplitFractionalInner(srcId: string, xs: number[], ys: nu
     const cols = xs.length + 1;
     const lay = tileLayout(cells, cols, 320 / Math.max(...cells.map(c => c.w)));
     if(s.activeId!==useBoard.getState().activeId){
-      s.insertFragment(cells.map((cell,i)=>({id:'n_'+uid(8),type:'image',position:{x:absX+lay.positions[i].x,y:topY+lay.positions[i].y},data:{src:cell.dataUrl,name:base+' · 宫格 '+(cell.r+1)+'-'+(cell.c+1),status:'done',storyTile:true,tileSize:{w:lay.positions[i].w,h:lay.positions[i].h}}})),[],{expectedBoardId:s.activeId,preserveSelection:true,background:true});return;
+      const ids = cells.map(() => 'n_' + uid(8));
+      s.insertFragment(cells.map((cell,i)=>({id:ids[i],type:'image',position:{x:absX+lay.positions[i].x,y:topY+lay.positions[i].y},data:{src:cell.dataUrl,name:base+' · 宫格 '+(cell.r+1)+'-'+(cell.c+1),status:'done',storyTile:true,tileSize:{w:lay.positions[i].w,h:lay.positions[i].h}}})),[],{expectedBoardId:s.activeId,preserveSelection:true,background:true});await collectGridResults(srcId,cells,xs,ys,`宫格切分 ${ys.length + 1}×${cols}`,ids,s.activeId);return;
     }
     // 阅读序（行优先）摆放：与下游「首尾帧连拍」的 y→x 取序天然一致
-    cells.forEach((cell, i) => {
-      s.addNode(
+    const ids = cells.map((cell, i) => {
+      return s.addNode(
         "image",
         { x: absX + lay.positions[i].x, y: topY + lay.positions[i].y },
         { src: cell.dataUrl, name: `${base} · 宫格 ${cell.r + 1}-${cell.c + 1}`, status: "done", storyTile: true, tileSize: { w: lay.positions[i].w, h: lay.positions[i].h } },
       );
     });
+    await collectGridResults(srcId, cells, xs, ys, `宫格切分 ${ys.length + 1}×${cols}`, ids, s.activeId);
     toast(`已切出 ${cells.length} 张图片节点（Ctrl+Z 可一步撤销）`, "ok");
   } catch (e) {
     toast(errMsg(e), "err");
@@ -273,7 +426,7 @@ async function createStoryboardGroupInner(srcId: string, picked: string[], xs: n
       const groupId='n_'+uid(8),ids=cells.map(()=> 'n_'+uid(8));
       const members:AppNode[]=cells.map((cell,i)=>({id:ids[i],type:'image',parentId:cells.length>1?groupId:undefined,position:{x:(cells.length>1?24:contentX)+lay.positions[i].x,y:(cells.length>1?56:contentY)+lay.positions[i].y},data:{src:cell.dataUrl,name:base+' · 分镜 '+(i+1),status:'done',storyTile:true,tileSize:{w:lay.positions[i].w,h:lay.positions[i].h}}}));
       const group:AppNode={id:groupId,type:'group',position:{x:contentX-24,y:contentY-56},style:{width:lay.w+48,height:lay.h+80},data:{status:'idle',title:'分镜组 · '+base,layerGroup:true,frameless:true,storyOrder:ids,storyCols:cols,showOrder:false}};
-      s.insertFragment(cells.length>1?[group,...members]:members,ids.map(id=>({id:'e_'+uid(8),source:srcId,target:id,sourceHandle:'out',targetHandle:'in'})),{expectedBoardId:s.activeId,preserveSelection:true,background:true});return;
+      s.insertFragment(cells.length>1?[group,...members]:members,ids.map(id=>({id:'e_'+uid(8),source:srcId,target:id,sourceHandle:'out',targetHandle:'in'})),{expectedBoardId:s.activeId,preserveSelection:true,background:true});await collectGridResults(srcId,cells,xs,ys,'创建分镜组',ids,s.activeId);return;
     }
     // 先同步建好全部切片（直接摆在严格网格位上）+ 溯源连线，再包组归位——同撤销快照窗口
     const ids = cells.map((cell, i) => {
@@ -313,6 +466,7 @@ async function createStoryboardGroupInner(srcId: string, picked: string[], xs: n
         });
       }
     }
+    await collectGridResults(srcId, cells, xs, ys, "创建分镜组", ids, s.activeId);
     toast(`已创建分镜组（${cells.length} 格，保留完整像素、无缝排列），整组可拖动；Ctrl+Z 一步撤销`, "ok");
   } catch (e) {
     toast(errMsg(e), "err");
@@ -349,7 +503,8 @@ export function reflowStoryboardGroup(gid: string, cols: number) {
 export async function stitchStoryboardGroup(gid: string) {
   const info = storyboardInfo(gid);
   if (!info) return;
-  const nodes = useBoard.getState().nodes;
+  const captured = useBoard.getState(), boardId = captured.activeId;
+  const nodes = captured.nodes;
   const srcs = info.order
     .map((id) => (nodes.find((m) => m.id === id)?.data as { src?: string } | undefined)?.src)
     .filter((s): s is string => !!s);
@@ -359,13 +514,18 @@ export async function stitchStoryboardGroup(gid: string) {
   }
   try {
     const out = await stitchGrid(srcs, info.cols, { longEdge: 2048 });
-    const s = useBoard.getState();
+    const current = useBoard.getState();
+    const s = current.activeId === boardId ? current : { ...current, ...current.boards[boardId] };
+    const group = s.nodes?.find(n => n.id === gid);
+    const data = group?.data as GroupDataLike | undefined;
+    const latest = data?.storyOrder?.map(id => (s.nodes.find(n => n.id === id)?.data as ImageData | undefined)?.src).filter(Boolean);
+    if (!group || data?.storyCols !== (info.g.data as GroupDataLike).storyCols || JSON.stringify(latest) !== JSON.stringify(srcs)) return;
     const title = ((info.g.data as { title?: string }).title ?? "分镜组").replace(/^分镜组 · /, "");
-    s.addNode(
-      "image",
-      { x: info.g.position.x + 24, y: info.g.position.y + (info.g.style?.height as number ?? 600) + 90 },
-      { src: out.dataUrl, name: `${title} · 拼接 ${out.w}×${out.h}`, status: "done" },
-    );
+    const position = { x: info.g.position.x + 24, y: info.g.position.y + (info.g.style?.height as number ?? 600) + 90 };
+    const outputData = { src: out.dataUrl, name: `${title} · 拼接 ${out.w}×${out.h}`, status: "done" as const };
+    const outputId = current.activeId === boardId ? s.addNode("image", position, outputData) : 'n_' + uid(8);
+    if (current.activeId !== boardId) current.insertFragment([{ id: outputId, type: 'image', position, data: outputData }], [], { expectedBoardId: boardId, preserveSelection: true, background: true });
+    await collectEditResults(gid, "分镜拼接", [{ src: out.dataUrl, nodeId: outputId }], boardId, title);
     toast(`已拼接 ${srcs.length} 张切片（长边 2K），生成新图片节点`, "ok");
   } catch (e) {
     toast(errMsg(e), "err");
@@ -433,7 +593,7 @@ async function redrawElementImageInner(id: string, userPrompt: string) {
     });
     const png = await chromaKey(results[0], { key: [255, 255, 255], tolerance: 36, soft: 24, edgeConnected: (node.data as ImageData).elemMeta?.role !== "text" });
     writeMainImage(id, png);
-    finishNodeEdit(id, "元素重绘", [png], userPrompt.trim() || "元素重绘（保持原样提升质量）", card.name, card.model);
+    await finishNodeEdit(id, "元素重绘", [png], userPrompt.trim() || "元素重绘（保持原样提升质量）", card.name, card.model);
     toast("元素已重绘并抠回透明图层（Ctrl+Z 可撤销）", "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
@@ -485,7 +645,7 @@ async function retouchElementTextInner(id: string, newText: string) {
     const png = await chromaKey(results[0], { key: [255, 255, 255], tolerance: 36, soft: 24 });
     writeMainImage(id, png);
     useBoard.getState().updateData(id, { elemMeta: { ...meta, text: next } });
-    finishNodeEdit(id, "元素改字", [png], `「${orig}」→「${next}」`, card.name, card.model);
+    await finishNodeEdit(id, "元素改字", [png], `「${orig}」→「${next}」`, card.name, card.model);
     toast("文字已替换并抠回透明图层（Ctrl+Z 可撤销）", "ok");
   } catch (e) {
     setStatus(id, { status: "error", error: errMsg(e) });
@@ -497,10 +657,11 @@ async function retouchElementTextInner(id: string, newText: string) {
 async function finishResolutionEdit(id: string, op: "inpaint" | "outpaint", src: string, outputs: string[], prompt: string,
   card: import("./types").ModelCard, source: { w: number; h: number }, preserve: boolean, mask?: string, pads?: OutpaintPads, markup = false) {
   if (!outputs[0]) throw new Error("模型未返回图片");
+  assertMediaCurrent(id);
   // 先收录原始结果，解码或合成失败也不会丢失已经生成的内容。
   for (const raw of outputs) {
     useUi.getState().addGallery({ kind: "image", src: raw, prompt: `${prompt} · 模型原始输出`, model: card.model, nodeId: id });
-    void useAssets.getState().collect({ src: raw, kind: "image", prompt: `${prompt} · 模型原始输出`, model: card.name });
+    void useAssets.getState().collect({ src: raw, kind: "image", prompt: `${prompt} · 模型原始输出`, model: card.name, nodeId: id, boardId: mediaScopes.get(id)?.boardId ?? useBoard.getState().activeId });
   }
   const output = await imageDims(outputs[0]);
   if (!output) throw new Error("无法读取模型输出尺寸，原始输出已收录资产库");
@@ -519,7 +680,7 @@ async function finishResolutionEdit(id: string, op: "inpaint" | "outpaint", src:
   const report: LastEditReport = { op, model: `${card.name} · ${card.model}`, source, output, result: plan.result, composited: plan.composited, reason: plan.reason };
   writeMainImage(id, result, report);
   const label = op === "inpaint" ? "局部重绘" : "扩图";
-  if (plan.composited) finishNodeEdit(id, label, [result], prompt, card.name, card.model);
+  if (plan.composited) await finishNodeEdit(id, label, [result], prompt, card.name, card.model);
   else { void maybeAutoSave(outputs, { prompt: `${prompt} · 模型原始输出`, model: card.model });notifyDone(label); }
   const size = (v: { w: number; h: number }) => `${v.w}×${v.h}`;
   const scaled = output.w !== plan.result.w || output.h !== plan.result.h;
@@ -624,21 +785,42 @@ async function applyResizeInner(id: string, params: ResizeParams) {
   }
   setStatus(id, { status: "running", error: undefined });
   try {
-    const dims = await imageDims(src);
-    if (!dims) throw new Error("无法读取原图尺寸");
-    const t = targetSize(params, dims.w, dims.h);
-    if (t.w === dims.w && t.h === dims.h) {
+    const { resizeWithOrigin } = await import('./resizeOrigin');
+    const scope = mediaScopes.get(id)!;
+    const slot = imageSlot(node, src);
+    const origins = node.data.resizeOrigins as Record<string, ResizeOrigin> | undefined;
+    const prior = origins?.[slot];
+    const checkBinding = () => {
+      assertMediaCurrent(id);
+      const current = mediaBoard(id).nodes.find(item => item.id === id);
+      const currentOrigins = current?.data.resizeOrigins as Record<string, ResizeOrigin> | undefined;
+      if (currentOrigins?.[slot] !== prior) {
+        throw new DOMException('图片已被替换，旧尺寸调整已取消', 'AbortError');
+      }
+    };
+    const { dims, target: t, result, restored, origin, checkSource } = await resizeWithOrigin(
+      src, params, { boardId: scope.boardId, nodeId: id, slot }, prior, checkBinding);
+    checkBinding();
+    checkSource?.();
+    if (!result) {
       setStatus(id, { status: "done" });
       toast(`原图已是 ${t.w}×${t.h}，无需调整`, "info");
       return;
     }
-    const result = await resampleImage(src, t.w, t.h);
-    writeMainImage(id, result);
+    writeMainImage(id, result, undefined, origin);
+    await collectEditResults(id, `调整尺寸 ${t.w}×${t.h}`, [{ src: result, nodeId: id }]);
     setStatus(id, { status: "done" });
-    toast(`已重采样：${dims.w}×${dims.h} → ${t.w}×${t.h}`, "ok");
+    toast(restored ? `已从资产库恢复原图 ${t.w}×${t.h}` : `已重采样：${dims.w}×${dims.h} → ${t.w}×${t.h}`, "ok");
   } catch (e) {
-    setStatus(id, { status: "error", error: errMsg(e) });
-    if(!isAbortError(e))pushError("尺寸调整", errMsg(e));
+    if (isAbortError(e)) {
+      const current = mediaBoard(id).nodes.find(item => item.id === id);
+      if (current?.data.status === 'running' && nodeMainImage(current) === src) {
+        setStatus(id, { status: node.data.status || 'done', error: undefined });
+      }
+    } else {
+      setStatus(id, { status: "error", error: errMsg(e) });
+      pushError("尺寸调整", errMsg(e));
+    }
   }
 }
 
@@ -652,7 +834,9 @@ export async function applyInpaint(id:string){await mediaCommand(id,"局部重�
 
 export async function applyOutpaint(id:string,pads:OutpaintPads,prompt:string,channel:EditChannel){await mediaCommand(id,"扩图","outpaint",()=>applyOutpaintInner(id,pads,prompt,channel));}
 
-export async function applyResize(id:string,params:ResizeParams){await mediaCommand(id,"调整尺寸","resize",()=>applyResizeInner(id,params));}
+export async function applyResize(id:string,params:ResizeParams,assetGroup?:LocalEditAssetGroup){await mediaCommand(id,"调整尺寸","resize",()=>applyResizeInner(id,params),undefined,undefined,assetGroup);}
+
+export async function applyDenoiseLocal(id:string,strength:number,assetGroup?:LocalEditAssetGroup){await mediaCommand(id,"本地去噪","denoise",()=>applyDenoiseLocalInner(id,strength),undefined,undefined,assetGroup);}
 
 export async function applyCropToNewNode(srcId:string,rect:{x:number;y:number;w:number;h:number}){await mediaCommand(srcId,"裁剪",undefined,()=>applyCropToNewNodeInner(srcId,rect),"crop");}
 

@@ -92,8 +92,8 @@ export const geometryOperations: Record<string, ImageEditOperation> = Object.fro
   requiredChecks: ['derived-output', 'derived-dimensions', 'derived-count', ...(operation === 'resize' ? [] : ['derived-pixels'])],
   sectionPattern: operation === 'crop' ? /裁剪|裁图/u : operation === 'resize' ? /尺寸|缩放/u : /切图|切片|分格/u,
 }]));
-export const imageEditOperations: Record<string, ImageEditOperation> = { ...geometryOperations, caption: captionOperation, cutout: cutoutOperation, hybrid: hybridOperation, mark: markOperation, ...paidImageEditOperations };
-export function getImageEditOperation(data: Record<string, unknown>): ImageEditOperation { const op = Object.prototype.hasOwnProperty.call(imageEditOperations, String(data.operation)) ? imageEditOperations[String(data.operation)] : undefined; if (!op) throw Error('图片编辑须指定裁剪、改尺寸、切图、配字、抠图、分区放大、标记、扩图、局部重绘或改字'); return op; }
+export const imageEditOperations: Record<string, ImageEditOperation> = { ...geometryOperations, caption: captionOperation, cutout: cutoutOperation, mark: markOperation, ...paidImageEditOperations };
+export function getImageEditOperation(data: Record<string, unknown>): ImageEditOperation { if (data.operation === "hybrid") return hybridOperation; const op = Object.prototype.hasOwnProperty.call(imageEditOperations, String(data.operation)) ? imageEditOperations[String(data.operation)] : undefined; if (!op) throw Error('图片编辑须指定裁剪、改尺寸、切图、配字、抠图、标记、扩图、局部重绘或改字'); return op; }
 const operationFields = [...new Set(Object.values(imageEditOperations).flatMap(c => c.fields).filter(f => f !== 'operation'))];
 export const imageEditCapability: DerivedCapability = {
   evidenceEngine: data => String(data.operation),
@@ -103,16 +103,16 @@ export const imageEditCapability: DerivedCapability = {
     if (field === 'operation') return { enum: Object.keys(imageEditOperations) };
     return Object.values(imageEditOperations).filter(c => c.fields.includes(field)).map(c => c.fieldSchema(field)).find(Boolean);
   },
-  validate(data) { const op = getImageEditOperation(data); only(data, op.fields); op.validate(data); },
+  validate(data, mode) { if (data.operation === "hybrid" && mode !== "historical") throw Error("分区放大已下架，请选择本地放大"); const op = getImageEditOperation(data); only(data, op.fields); op.validate(data); },
   editActions: { '裁剪': 'crop', '尺寸': 'resize', '切图': 'gridSplit', '配字': 'caption', '抠图': 'cutout', '标记': 'mark', '扩图': 'outpaint', '局部重绘': 'inpaint', '改字': 'textEdit' },
   validateSource(data, source) { if (Object.prototype.hasOwnProperty.call(geometryOperations, String(data.operation))) resolveAgentImageGeometry(data, source); else if (data.operation === 'hybrid') resolveAgentEnhanceTarget(data, source); else if (data.operation === 'outpaint') resolvePaidOutpaint(data, source); },
   schemaVariants() {
     const variants: Array<{ required: string[]; properties: Record<string, unknown> }> = [];
     for (const op of Object.values(imageEditOperations)) {
       if (paidImageEditOperations[op.operation]) continue;
-      const options = op.operation === 'crop' ? [['rect'], ['aspect', 'anchor']] : op.operation === 'resize' ? [['width', 'height'], ['longEdge']] : op.operation === 'gridSplit' ? [['rows', 'cols'], ['xs', 'ys']] : op.operation === 'hybrid' ? [['target', 'userQuote', 'vectorColorCount'], ['factor', 'userQuote', 'vectorColorCount']] : op.operation === 'mark' ? [[]] : op.operation === 'caption' ? [op.fields] : [['keyword', 'modelId']];
+      const options = op.operation === 'crop' ? [['rect'], ['aspect', 'anchor']] : op.operation === 'resize' ? [['width', 'height'], ['longEdge']] : op.operation === 'gridSplit' ? [['rows', 'cols'], ['xs', 'ys']] : op.operation === 'mark' ? [[]] : op.operation === 'caption' ? [op.fields] : [['keyword', 'modelId']];
       for (const fields of options) {
-        const required = op.operation === 'caption' ? ['text'] : op.operation === 'crop' ? fields.filter(f => f !== 'anchor') : op.operation === 'cutout' ? ['keyword'] : op.operation === 'hybrid' ? fields.filter(f => f !== 'vectorColorCount') : fields;
+        const required = op.operation === 'caption' ? ['text'] : op.operation === 'crop' ? fields.filter(f => f !== 'anchor') : op.operation === 'cutout' ? ['keyword'] : fields;
         variants.push({ required: ['operation', ...required], properties: { operation: { const: op.operation }, ...Object.fromEntries(fields.map(field => [field, op.fieldSchema(field)])) } });
       }
     }
@@ -132,5 +132,5 @@ export const imageEditCapability: DerivedCapability = {
   requiredChecks: ['derived-output', 'derived-dimensions'], requiredChecksFor: data => [...getImageEditOperation(data).requiredChecks, 'derived-inspection-bytes', 'derived-inspection-source'],
   engines: Object.keys(imageEditOperations), maxOutputs: 36, maxEvidenceAssets: 36, outputKind: 'image', assetName: 'Agent 图片编辑结果', sectionPattern: /裁剪|裁图|尺寸|缩放|切图|切片|抠图|透明|分区放大|配字|加字|文字/u,
   sectionPatternFor: data => getImageEditOperation(data).sectionPattern,
-  purpose: '新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；caption：在图上本地排字，不调用模型，适合表情包/贴纸配字；文字须是用户给出或计划里确定的原文。cutout关键词抠图按chat调用识图模型并需本机SAM/Python；hybrid分区放大仅用户原话明确要求且userQuote可核对时开放；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。',
+  purpose: '新建图片编辑结果：crop裁剪(rect或aspect+anchor)、resize改尺寸(width+height或longEdge)、gridSplit切图(rows×cols≤6×6或xs/ys)。前三项免费本地；caption：在图上本地排字，不调用模型，适合表情包/贴纸配字；文字须是用户给出或计划里确定的原文。cutout关键词抠图按chat调用识图模型并需本机SAM/Python；mark标记含人工步骤，准备编辑入口，由用户绘制并合并后核对，不推断画迹。outpaint扩图(direction+pixels或aspect+anchor)、inpaint局部重绘(rect或keyword)、textEdit改字(oldText→newText及rect或keyword)均为付费图片编辑，沿用已选模型、预算授权与一次提交；关键词定位另需一次识图授权。',
 };

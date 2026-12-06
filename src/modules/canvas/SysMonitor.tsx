@@ -1,7 +1,7 @@
 /**
  * 画布右上角系统资源仪表盘：CPU / 内存 / GPU / 显存。
  * 默认收起为一个低透明度小圆钮；展开后每秒读取后台固定采样的快照，
- * 点击画布其他位置自动收回。沉浸模式（zen）由父级控制不渲染；浏览器预览不挂载。
+ * 点击画布其他位置自动收回。沉浸模式（zen）由父级控制不渲染；浏览器仅显示运行任务。
  */
 import { useEffect, useRef, useState } from "react";
 import { getSystemStats, type SystemStats } from "../../core/services/sysmon";
@@ -71,7 +71,8 @@ export function SysMonitor() {
     return () => window.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  if (!isTauri) return null;
+  // 浏览器也有本地 Worker 任务；仅保留运行条，隐藏原生资源仪表与入口。
+  if (!isTauri) return <div className="sysmon-wrap sysmon-browser-runs"><RunChips monitorOpen={false}/><span className="sysmon-toggle" aria-hidden="true"/></div>;
 
   const memPct = stats && stats.memTotal > 0 ? (stats.memUsed / stats.memTotal) * 100 : null;
   const gpuPct = stats?.gpuUtil ?? null;

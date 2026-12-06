@@ -8,39 +8,17 @@
 import { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useDirector } from "../../core/stores/directorStore";
-import { useComfy, useComfyTemplates } from "../../core/stores/comfyStore";
+import { useComfyTemplates } from "../../core/stores/comfyStore";
 import { useSettings } from "../../core/stores/settingsStore";
 import { toast } from "../../core/stores/uiStore";
-import { isVideoLoaderClass, isAudioLoaderClass } from "../../core/services/comfy";
 import { MODE_LABEL as MODE_LABELS } from "../../core/studio/capabilityProfile";
 import { uid } from "../../core/utils";
 import { IcClose, IcWand, IcZap, IcPlus, IcGlobe, IcFlow, IcImage, IcVideo, IcText, IcLayers, IcFilmFrame } from "../../ui/icons";
 import { PopSelect } from "../../ui/PopSelect";
 import type { DirectorRecipe } from "../../core/types";
-
-/**
- * 清理模板已删除的死配方：配方直接删掉，并连带清项目默认配方 / 片段上指向它们的引用。
- * 幂等（没有死配方时不写回）；RecipeSelect 与配方管理都会调用，删完模板即刻生效。
- */
-export function pruneDeadRecipes(projectId: string): void {
-  const cur = useDirector.getState().getById(projectId);
-  if (!cur) return;
-  const exists = new Set(useComfy.getState().templates.map((t) => t.id));
-  const dead = new Set(
-    cur.recipes.filter((r) => r.engine === "comfy" && !!r.templateId && !exists.has(r.templateId)).map((r) => r.id),
-  );
-  if (!dead.size) return;
-  const scenes = cur.scenes.map((s) => ({
-    ...s,
-    segments: s.segments.map((g) => (g.recipeId && dead.has(g.recipeId) ? { ...g, recipeId: undefined } : g)),
-  }));
-  useDirector.getState().updateProject(projectId, {
-    recipes: cur.recipes.filter((r) => !dead.has(r.id)),
-    scenes,
-    ...(cur.defaultRecipeId && dead.has(cur.defaultRecipeId) ? { defaultRecipeId: undefined } : {}),
-  });
-  toast(`已自动清理 ${dead.size} 个模板已删除的配方`, "info");
-}
+import { pruneDeadRecipes } from "../../core/directorRecipeState";
+import { directorRecipeForTemplate } from "../../core/directorRecipeSupport";
+export { pruneDeadRecipes } from "../../core/directorRecipeState";
 
 /** 配方模式徽章文案（单一来源：capabilityProfile 的 MODE_LABEL，3.3 模式补全） */
 const MODE_LABEL = MODE_LABELS;
@@ -82,11 +60,10 @@ export function RecipeManagerDialog({ projectId, onClose }: { projectId: string;
     updateRecipes([...project.recipes, recipe]);
   };
 
-  /** 从已导入的 H3 模板一键建配方：按模板真实节点判职能（3.3 §2.3 修复）——
-   *  文生图模板（无视频/音频入口）建成 image 配方，不再误标成 fl2v 视频配方；
-   *  REF2VA/含视频入口 → r2v；L2VA → l2v（仅尾帧反推）；其余 FL2VA → fl2v。同模板不重复。 */
+  /** 从已导入的 H3 模板一键建配方；由真实生成节点区分图片与视频，同模板不重复。 */
   const addH3Recipes = () => {
-    const h3 = templates.filter((t) => /MiniMax[_ ]?H3|T2VA|I2VA|FL2VA|L2VA|REF2VA/i.test(t.name));
+    const h3 = templates.filter((t) => /MiniMax[_ ]?H3|T2VA|I2VA|FL2VA|L2VA|REF2VA/i.test(t.name)
+      || Object.values(t.workflow).some((n) => /MiniMaxH3/i.test(n.class_type)));
     if (!h3.length) {
       toast("没有找到 H3 模板——请先在「设置 → ComfyUI 模板」导入 MiniMax H3 工作流 JSON（前端格式可直接导入）", "info");
       return;
@@ -95,47 +72,7 @@ export function RecipeManagerDialog({ projectId, onClose }: { projectId: string;
     const added: DirectorRecipe[] = [];
     for (const t of h3) {
       if (exist.has(t.id)) continue;
-      const types = Object.values(t.workflow as Record<string, { class_type?: string }>).map((n) => n?.class_type ?? "");
-      const hasVideo = types.some(isVideoLoaderClass);
-      const hasAudio = types.some(isAudioLoaderClass);
-      // 模式判定（按真实节点 + 名字特征，3.3 §2.3）：
-      //  T2VA 文生音视频——无媒体入口但确是视频模板 → t2v；
-      //  文生图 / 无任何媒体入口且非 T2VA → image 配方（不再误标 fl2v 视频）；
-      //  REF2VA 或含视频入口 → r2v；L2VA 仅尾帧 → l2v；其余 FL2VA → fl2v。
-      const nameT2V = /T2VA|文生视频/i.test(t.name);
-      const nameImg = /文生图/i.test(t.name);
-      const noMediaEntry = !hasVideo && !hasAudio;
-      if (nameImg || (noMediaEntry && !nameT2V)) {
-        added.push({
-          id: uid(6),
-          name: t.name,
-          engine: "comfy",
-          output: "image",
-          mode: "t2i",
-          templateId: t.id,
-          defaultParams: {},
-        });
-        continue;
-      }
-      const isL2V = /(?<![FR])L2VA|仅尾帧/i.test(t.name) && !hasVideo;
-      const isR2V = !nameT2V && (/REF2VA|多参考/i.test(t.name) || hasVideo);
-      added.push({
-        id: uid(6),
-        name: t.name,
-        engine: "comfy",
-        output: "video",
-        mode: nameT2V ? "t2v" : isL2V ? "l2v" : isR2V ? "r2v" : "fl2v",
-        templateId: t.id,
-        capabilitySnapshot: {
-          firstFrame: !nameT2V,
-          lastFrame: !isR2V && !nameT2V,
-          referenceImages: nameT2V ? 0 : 4,
-          referenceVideos: hasVideo ? 3 : 0,
-          referenceAudio: hasAudio ? 3 : 0,
-          nativeAudio: true,
-        },
-        defaultParams: {},
-      });
+      added.push(directorRecipeForTemplate(t, uid(6)));
     }
     if (!added.length) {
       toast("H3 配方已存在（同模板不重复创建）", "info");

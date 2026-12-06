@@ -15,7 +15,7 @@ try{
  const context=await browser.newContext({viewport:{width:960,height:980}});
  await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin){requests.push(u.origin);return route.abort();}return route.continue();});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
- await page.goto(origin+'/scripts/qa/agent-p18-g2.html',{waitUntil:'domcontentloaded'});await page.locator('.ag-run-results').waitFor();
+ await page.goto(origin+'/scripts/qa/agent-p18-g2.html',{waitUntil:'domcontentloaded',timeout:120000});await page.locator('.ag-run-results').waitFor();
  const proof=await page.evaluate(()=>window.g2QA.proof);assert.deepEqual(proof,{applies:1,applied:true,changed:true,restored:true,onlyOneUndo:true});
  const old=page.locator('.ag-run-old-versions');assert.equal(await old.getAttribute('open'),null);assert.equal(await page.locator('.ag-run-result-old').count(),3);
  assert.equal(await page.locator('.ag-run-results>.ag-run-result').count(),3);

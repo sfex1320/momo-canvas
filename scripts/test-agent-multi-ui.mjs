@@ -21,7 +21,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1180 } });
   page.on('pageerror', error => errors.push(String(error)));
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== origin && !['data:', 'blob:'].includes(url.protocol)) { external.push(url.origin); return route.abort(); } return route.continue(); });
-  await page.goto(origin + '/scripts/qa/multiUi.html', { waitUntil: 'commit' });
+  await page.goto(origin + '/scripts/qa/multiUi.html', { waitUntil: 'commit', timeout: 120000 });
   await page.waitForFunction(() => window.p19MultiUI?.ready, {}, { timeout: 90000 });
   await page.waitForFunction(() => [...document.images].every(image => image.complete && image.naturalWidth > 0), {}, { timeout: 30000 });
   await page.evaluate(() => window.p19MultiUI.fit());

@@ -1,7 +1,7 @@
 /**
  * 生成记录坞 — 本次会话所有生成结果的时间线
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useUi, toast } from "../../core/stores/uiStore";
 import { useSettings } from "../../core/stores/settingsStore";
@@ -34,7 +34,15 @@ async function copyGalleryText(text: string) {
   }
 }
 
-export function GalleryDock() {
+export function GalleryDock({
+  workbenchContent,
+  closing = false,
+  forceMount = false,
+}: {
+  workbenchContent?: ReactNode;
+  closing?: boolean;
+  forceMount?: boolean;
+}) {
   const open = useUi((s) => s.galleryOpen);
   const items = useUi((s) => s.gallery);
   const setOpen = useUi((s) => s.setGalleryOpen);
@@ -43,7 +51,7 @@ export function GalleryDock() {
   const { fitView } = useReactFlow();
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
 
-  if (!open || zen) return null;
+  if ((!open && !forceMount) || zen) return null;
 
   const save = async (item: GalleryItem) => {
     try {
@@ -64,10 +72,10 @@ export function GalleryDock() {
 
   return (
     <>
-      <div className="gallery-dock glass">
+      <div className={`gallery-dock glass${closing ? " is-closing" : ""}`} inert={closing}>
         <div className="gd-head">
           <IcGallery size={18} />
-          生成记录
+          {workbenchContent ? "结果" : "生成记录"}
           <span className="cnt">{items.length ? `${items.length} 条` : ""}</span>
           <button
             className="icon-btn"
@@ -76,10 +84,11 @@ export function GalleryDock() {
           >
             <IcLibrary size={17} />
           </button>
-          <button className="icon-btn" title="关闭" onClick={() => setOpen(false)}>
+          <button className="icon-btn" title="关闭" aria-label="关闭结果区" onClick={() => setOpen(false)}>
             <IcClose size={17} />
           </button>
         </div>
+        {workbenchContent && <div className="wb-result-content">{workbenchContent}<h3>本次会话生成记录</h3></div>}
         <div className="gd-body">
           {items.length === 0 ? (
             <div className="gd-empty">

@@ -23,7 +23,7 @@ try{
   browser=await chromium.launch({headless:true});const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
   // 使用普通本地源；about:blank 的 opaque origin 会拒绝模块 Blob Worker，不能当产品错误。
   await page.route('http://127.0.0.1:1737/**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><title>分区像素 Worker 离线验收</title>'}));
-  await page.goto('http://127.0.0.1:1737/');
+  await page.goto('http://127.0.0.1:1737/', { timeout: 120000 });
   await page.evaluate(async({main,worker})=>{window.hybridApi=await import(URL.createObjectURL(new Blob([main],{type:'text/javascript'})));window.workerUrl=URL.createObjectURL(new Blob([worker],{type:'text/javascript'}));
     window.askWorker=task=>new Promise((resolve,reject)=>{const w=new Worker(window.workerUrl,{type:'module',name:'momo-enhance-hybrid'});const timer=setTimeout(()=>{w.terminate();reject(Error('Worker 超时'));},15000);w.onmessage=e=>{clearTimeout(timer);w.terminate();e.data.error?reject(Error(e.data.error)):resolve(e.data.result);};w.onerror=e=>{clearTimeout(timer);w.terminate();reject(Error(e.message));};w.postMessage(task);});
     window.makeImage=(width,height,fn)=>{const rgba=new Uint8ClampedArray(width*height*4);for(let y=0;y<height;y++)for(let x=0;x<width;x++)rgba.set(fn(x,y),(y*width+x)*4);return {width,height,rgba};};

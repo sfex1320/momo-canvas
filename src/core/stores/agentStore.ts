@@ -4,7 +4,8 @@ import { uid } from "../utils";
 import { loadJSON, saveJSON } from "../persist";
 import type { AgentMediaAttachment, AgentMsg, AgentStep, AgentStepKind } from "../types";
 import { AGENT_ASSISTANT_ROUTING_ERROR, AGENT_ASSISTANT_LOCAL_SCOPE_ERROR, agentAssistantPreferencesError, normalizeAgentAssistantPreferences, type AgentAssistantPreferences } from "../agentRuntime/preferences";
-import { createAgentConversationJournal } from "../agentRuntime/conversationJournal";
+import { createAgentConversationJournal, type AgentConversationSnapshot } from "../agentRuntime/conversationJournal";
+import { canvasConversationKey, conversationThreadFile, loadCanvasConversationIndex, newConversationEntry, saveCanvasConversationIndex, titleFromMessage, type CanvasConversationIndex, type CanvasConversationScope, type ConversationEntry } from "../agentRuntime/canvasConversationIndex";
 
 /** 助手偏好与对话检查点分别落盘，不把正文混入模型配置。 */
 type AgentPrefs = {
@@ -68,7 +69,7 @@ function savePrefs(get: () => AgentState, required = false): Promise<void> {
     await hydratePrefs();
     if (prefsSlot.owner !== prefsOwner) { if (required) throw Error('模型偏好页面已更新，请在当前页面重试'); return; }
     const { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs, autonomousPrefsError, panelWidth } = get();
-    const snapshot = { conversationId, modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs: normalizeAgentAssistantPreferences(autonomousPrefs), autonomousPrefsError, panelWidth } satisfies AgentPrefs;
+    const snapshot = { ...(canvasConversation ? {} : { conversationId }), modelId, imageModelId, videoModelId, mode, webSearch, thinkingOn, autonomousPrefs: normalizeAgentAssistantPreferences(autonomousPrefs), autonomousPrefsError, panelWidth } satisfies AgentPrefs;
     await saveJSON(PREF_FILE, "v1", snapshot, { throwOnError: required });
   };
   const pending = prefsSlot.chain.then(save, save);
@@ -92,6 +93,11 @@ type AgentState = {
   messages: AgentMsg[];
   /** 本地会话加载/保存失败时保留原文件；下一次模型调用前必须核对。 */
   conversationError?: string;
+  conversationBoardId?: string;
+  requestedConversationBoardId?: string;
+  conversationLoading: boolean;
+  conversations: ConversationEntry[];
+  legacyMessages: AgentMsg[];
   flushConversation: () => Promise<void>;
   draft: string;
   /** 待发送的参考图（dataURL） */
@@ -159,6 +165,9 @@ type AgentState = {
 
 export const useAgent = create<AgentState>((set, get) => ({
   conversationId: uid(18),
+  conversationLoading: false,
+  conversations: [],
+  legacyMessages: [],
   messages: [],
   draft: "",
   attachments: [],
@@ -254,6 +263,7 @@ export const useAgent = create<AgentState>((set, get) => ({
   },
   setSummary: (summary, upto) => set({ summary, summaryUpto: upto }),
   clear: () => {
+    if (canvasConversation) { void startNewAgentConversation().catch(() => {}); return; }
     set((s) => ({
       conversationId: uid(18),
       messages: [],
@@ -346,11 +356,124 @@ export const useAgent = create<AgentState>((set, get) => ({
 
 let hydratingJournal = false;
 const journal = createAgentConversationJournal(() => useAgent.getState(), conversationError => useAgent.setState({conversationError}));
+type OpenCanvasConversation = {
+  key: string;
+  scope: CanvasConversationScope;
+  index: CanvasConversationIndex;
+  snapshot: AgentConversationSnapshot;
+  journal: ReturnType<typeof createAgentConversationJournal>;
+  writes: Promise<void>;
+};
+let canvasConversation: OpenCanvasConversation | undefined;
+let canvasTransition: Promise<void> = Promise.resolve();
+let transitionVersion = 0;
+
+async function saveCanvasConversation(entry: OpenCanvasConversation) {
+  const pending = entry.writes.then(async () => {
+    entry.scope.check();
+    await entry.journal.flush();
+    const state = canvasConversation === entry ? useAgent.getState() : entry.snapshot;
+    const first = state.messages.find(message => message.role === "user");
+    const title = titleFromMessage(first?.text) ?? (first ? "素材对话" : "新对话");
+    const previous = entry.index.entries.find(row => row.id === state.conversationId);
+    if (!previous || (previous.checkpoint && previous.title === title)) return;
+    const next = { ...entry.index, entries: entry.index.entries.map(row => row.id === state.conversationId
+      ? { ...row, title, updatedAt: Date.now(), checkpoint: true as const } : row) };
+    await saveCanvasConversationIndex("assistant", entry.scope, next);
+    entry.index = next;
+    if (canvasConversation === entry) useAgent.setState({ conversations: next.entries });
+  });
+  entry.writes = pending.catch(() => {});
+  await pending;
+}
+
+/** Indexes are canvas-local. Previous transcripts stay readable and never become prompts on another canvas. */
+export function openAgentCanvasConversation(scope: CanvasConversationScope, choice?: string | "new"): Promise<void> {
+  const version = ++transitionVersion;
+  useAgent.setState({ conversationLoading: true, requestedConversationBoardId: scope.boardId });
+  const task = canvasTransition.then(async () => {
+    if (version !== transitionVersion) return;
+    const key = canvasConversationKey(scope);
+    const previous = canvasConversation;
+    if (previous) await saveCanvasConversation(previous);
+    else await useAgent.getState().initPrefs();
+    if (version !== transitionVersion) return;
+    const existing = previous?.key === key ? previous.index : await loadCanvasConversationIndex("assistant", scope);
+    const added = choice === "new" ? newConversationEntry() : undefined;
+    const id = added?.id ?? choice ?? existing.activeId;
+    const selected = added ?? existing.entries.find(item => item.id === id);
+    if (!selected) throw Error("这条对话已不可用，请重新打开历史列表");
+    if (previous?.key === key && previous.snapshot.conversationId === id) return;
+
+    const snapshot: AgentConversationSnapshot = { conversationId: id, messages: [], summary: "", summaryUpto: 0, running: false };
+    const next: OpenCanvasConversation = {
+      key, scope, snapshot, writes: Promise.resolve(),
+      index: { ...existing, activeId: id, entries: added ? [added, ...existing.entries] : existing.entries },
+      journal: createAgentConversationJournal(
+        () => canvasConversation === next ? useAgent.getState() : next.snapshot,
+        conversationError => { if (canvasConversation === next) useAgent.setState({ conversationError }); },
+        { file: conversationThreadFile("assistant", id), check: scope.check },
+      ),
+    };
+    let adopted = false;
+    try {
+      const restored = await next.journal.load();
+      if (next.journal.failed() || (!restored && selected.checkpoint) || (restored && restored.conversationId !== id)) {
+        throw Error("读取原对话失败，已保留对话记录");
+      }
+      if (version !== transitionVersion) return;
+      if (choice) await saveCanvasConversationIndex("assistant", scope, next.index);
+      if (version !== transitionVersion) return;
+      scope.check();
+      const prior = useAgent.getState();
+      if (previous) {
+        previous.snapshot = prior;
+        previous.journal.dispose();
+      } else {
+        journal.dispose();
+      }
+      canvasConversation = next;
+      adopted = true;
+      hydratingJournal = true;
+      try {
+        useAgent.setState({
+          ...(restored ?? snapshot), conversationBoardId: scope.boardId, conversations: next.index.entries,
+          legacyMessages: !previous && scope.showLegacy ? prior.messages : prior.legacyMessages,
+          conversationError: undefined, draft: "", attachments: [], mediaAttachments: [], referenceMode: "auto",
+          resolver: null, running: false, epoch: prior.epoch + 1,
+        });
+      } finally { hydratingJournal = false; }
+    } finally { if (!adopted) next.journal.dispose(); }
+  });
+  canvasTransition = task.catch(error => {
+    if (version === transitionVersion) useAgent.setState({ conversationError: error instanceof Error ? error.message : "无法打开画布对话" });
+  }).finally(() => {
+    if (version === transitionVersion) useAgent.setState({ conversationLoading: false });
+  });
+  return task;
+}
+
+export async function selectAgentConversation(id: string) {
+  if (canvasConversation) await openAgentCanvasConversation(canvasConversation.scope, id);
+}
+
+export async function startNewAgentConversation() {
+  if (canvasConversation) await openAgentCanvasConversation(canvasConversation.scope, "new");
+}
+
 useAgent.subscribe((state, previous) => {
-  if (!hydratingJournal && (state.conversationId !== previous.conversationId || state.messages !== previous.messages || state.summary !== previous.summary || state.summaryUpto !== previous.summaryUpto || state.running !== previous.running)) journal.changed();
+  if (!hydratingJournal && (state.conversationId !== previous.conversationId || state.messages !== previous.messages || state.summary !== previous.summary || state.summaryUpto !== previous.summaryUpto || state.running !== previous.running)) (canvasConversation?.journal ?? journal).changed();
 });
 /** 模型调用前/本轮结束后等待真实落盘；失败不能当作空会话继续覆盖。 */
-export async function flushAgentConversation(): Promise<void> { await journal.flush(); }
+export async function flushAgentConversation(): Promise<void> {
+  if (canvasConversation) await saveCanvasConversation(canvasConversation);
+  else await journal.flush();
+}
+
+export async function flushOpenAgentConversation(): Promise<void> {
+  await canvasTransition;
+  if (canvasConversation && useAgent.getState().messages.length) await saveCanvasConversation(canvasConversation);
+}
 
 /** 设置卡片与助手顶栏共用的一键选择，模型/模式原子更新并只保存一次。 */
 export function selectCodexCreation() {

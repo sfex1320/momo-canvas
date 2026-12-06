@@ -8,7 +8,7 @@ import { NumberInput } from "../../ui/NumberInput";
  *  - 顶部中央：导演视角 / 机位视角 切换
  *  - 右上角：轴向指示器 + 重置视角
  *  - 右侧：角色属性面板（属性/姿势两个页签）
- *  - 底部：变换模式工具条 + 语音输入 + AI 场景描述输入框
+ *  - 底部：变换模式工具条 + AI 场景描述输入框
  *
  * 数据：实体存 project.threedEntities（types.ts PrevizEntity，3D 字段可选，旧 2D 数据自动映射）。
  */
@@ -23,16 +23,16 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import "./ds3d.css";
 import { useDirector } from "../../core/stores/directorStore";
 import { useAssets } from "../../core/stores/assetStore";
-import { resolveModelCard } from "../../core/stores/settingsStore";
+
 import { toast } from "../../core/stores/uiStore";
 import { uid, errMsg } from "../../core/utils";
-import { chatOnce } from "../../core/services/llm";
-import { transcribe } from "../../core/services/asr";
+import { planSceneChanges } from "./threed/sceneAssistant";
+
 import { StageEngine, type GizmoMode, type ViewMode, type AxisInfo } from "./threed/stageEngine";
 import { BODY_PRESETS, PROP_PRESETS, POSE_PRESETS, JOINT_LABEL, entityPos, entityRotY, type JointName } from "./threed/mannequin";
 import {
   IcCopy, IcBox, IcBulb, IcCamera, IcChevronD, IcClose, IcCursor, IcDownload, IcLayers, IcLoading,
-  IcMic, IcMove, IcPerson, IcPlus, IcPose, IcRefresh, IcRotate, IcSend, IcTrash, IcUpload,
+  IcMove, IcPerson, IcPlus, IcPose, IcRefresh, IcRotate, IcSend, IcTrash, IcUpload,
 } from "../../ui/icons";
 import type { DirectorProject, PrevizEntity } from "../../core/types";
 
@@ -497,7 +497,7 @@ function ThreeDWorkspace({ project }: { project: DirectorProject }) {
         <span>W 移动 · E 旋转 · R 缩放 · 左键环绕 / 右键平移</span>
       </div>
       </div>
-      {/* 底部：模式条 + 语音 + AI 输入 */}
+      {/* 底部：模式条 + AI 输入 */}
       <BottomBar
         projectId={project.id}
         gizmoMode={gizmoMode}
@@ -941,7 +941,7 @@ function PosePanel({ entity, onPatch }: { entity: PrevizEntity; onPatch: (p: Par
   );
 }
 
-/* ---------- 底部：变换模式 + 语音 + AI 场景描述 ---------- */
+/* ---------- 底部：变换模式 + AI 场景描述 ---------- */
 
 function BottomBar({ projectId, gizmoMode, onGizmo, entities, onApply }: {
   projectId:string;
@@ -953,54 +953,6 @@ function BottomBar({ projectId, gizmoMode, onGizmo, entities, onApply }: {
   const aiSession=useBackgroundSession(`director-3d-ai:${projectId}`);
   const [aiText, setAiText] = aiSession.useState("");
   const [aiBusy, setAiBusy] = aiSession.useState(false);
-  const [recording, setRecording] = useState(false);
-  const recRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-
-  /* 组件卸载时停掉未结束的录音（切页签不泄漏麦克风） */
-  useEffect(() => {
-    return () => {
-      if (recRef.current && recRef.current.state !== "inactive") {
-        recRef.current.onstop = null; // 卸载后不再识别
-        recRef.current.stop();
-        recRef.current.stream.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, []);
-
-  /** 语音输入：点一下开始录，再点一下停止并识别 */
-  const toggleRecord = async () => {
-    if (recording) {
-      recRef.current?.stop();
-      setRecording(false);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
-      chunksRef.current = [];
-      rec.ondataavailable = (e) => e.data.size && chunksRef.current.push(e.data);
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" });
-        if (blob.size < 800) return; // 太短视为误触
-        try {
-          const card = resolveModelCard("asr");
-          const text = await transcribe(card, { audio: blob, lang: "zh", hint: "3D 导演台场景搭建指令，角色、位置、颜色" });
-          if (text) setAiText((prev) => (prev ? `${prev} ${text}` : text));
-          else toast("没有识别到语音内容", "info");
-        } catch (e) {
-          toast(`语音识别失败：${errMsg(e)}`, "err");
-        }
-      };
-      recRef.current = rec;
-      rec.start();
-      setRecording(true);
-    } catch (e) {
-      toast(`无法打开麦克风：${errMsg(e)}`, "err");
-    }
-  };
-
   /** AI 场景搭建：自然语言 → JSON 操作 → 应用 */
   const runAi = async () => {
     const text = aiText.trim();
@@ -1008,63 +960,8 @@ function BottomBar({ projectId, gizmoMode, onGizmo, entities, onApply }: {
     setAiBusy(true);
     const job=jobCenter.begin({projectId,kind:'analyze',label:'3D AI 布景',cancellable:false});
     try {
-      const card = resolveModelCard("chat");
-      const sys = `你是 3D 导演台的布景助手。根据用户的自然语言描述，输出严格的 JSON（不要输出任何其他文字或解释）：
-{"ops":[{"op":"add","preset":"预设","name":"显示名","x":0,"z":0,"rotY":0,"color":"#4F8EF7"},{"op":"move","name":"现有实体名","x":0,"z":0,"rotY":0},{"op":"remove","name":"实体名"},{"op":"clear"}]}
-可用 preset：male 标准男性 / female 标准女性 / strong 健硕 / slim 纤细 / teen 少年 / child 儿童 / wide 宽厚 / chibi 二头身 / crowd33 群众3x3 / crowd22 群众2x2 / crowdLine 一字队列 / box 立方体 / sphere 球体 / cylinder 圆柱 / cone 圆锥 / torus 圆环 / capsule 胶囊。
-规则：x/z 是地面坐标（米，-10 到 10）；rotY 是朝向角（度）；color 用十六进制；位置不要重叠（人与人至少间隔 0.8 米）；只输出 JSON。`;
-      const user = `当前场景实体：${entities.map((e) => `${e.name}(${e.kind}${e.preset ? `/${e.preset}` : ""})`).join("、") || "（空）"}\n用户要求：${text}`;
-      const raw = await chatOnce(card, sys, user);
-      const m = raw.replace(/```(?:json)?/g, "").match(/\{[\s\S]*\}/);
-      if (!m) throw new Error("模型没有返回有效 JSON");
-      const parsed = JSON.parse(m[0]) as { ops?: Array<Record<string, unknown>> };
-      const ops = parsed.ops;
-      if (!Array.isArray(ops) || !ops.length) throw new Error("模型没有给出任何操作");
-
-      let next = [...entities];
-      let added = 0, moved = 0, removed = 0;
-      const clamp = (n: unknown, d = 0) => Math.max(-10, Math.min(10, Number(n) || d));
-      for (const op of ops) {
-        if (op.op === "clear") {
-          removed += next.filter((e) => e.kind !== "camera").length;
-          next = next.filter((e) => e.kind === "camera");
-        } else if (op.op === "add" && typeof op.preset === "string") {
-          const isChar = !!BODY_PRESETS[op.preset] || op.preset.startsWith("crowd");
-          const pos: [number, number, number] = [clamp(op.x), 0, clamp(op.z)];
-          const rotY = Number(op.rotY) || 0;
-          next.push({
-            id: uid(6),
-            kind: isChar ? "character" : "prop",
-            name: typeof op.name === "string" && op.name.trim() ? op.name.trim() : `实体 ${next.length + 1}`,
-            preset: op.preset,
-            color: typeof op.color === "string" && /^#[0-9a-f]{6}$/i.test(op.color) ? op.color.toUpperCase() : PALETTE[next.length % PALETTE.length],
-            ...legacyXY(pos, rotY),
-            pos,
-            rotDeg: [0, rotY, 0],
-            scale3: [1, 1, 1],
-          });
-          added++;
-        } else if ((op.op === "move" || op.op === "remove") && typeof op.name === "string") {
-          const idx = next.findIndex((e) => e.name === op.name || e.name.includes(op.name as string));
-          if (idx < 0) continue;
-          if (op.op === "remove") {
-            next = next.filter((_, i) => i !== idx);
-            removed++;
-          } else {
-            const e = next[idx];
-            const old = entityPos(e);
-            const pos: [number, number, number] = [
-              op.x !== undefined ? clamp(op.x) : old[0],
-              old[1],
-              op.z !== undefined ? clamp(op.z) : old[2],
-            ];
-            const rotY = op.rotY !== undefined ? Number(op.rotY) || 0 : entityRotY(e);
-            next[idx] = { ...e, pos, rotDeg: [0, rotY, 0], ...legacyXY(pos, rotY) };
-            moved++;
-          }
-        }
-      }
-      onApply(next, `AI 布景完成：新增 ${added} · 移动 ${moved} · 移除 ${removed}`);
+      const result = await planSceneChanges(text, entities);
+      onApply(result.next, result.message);
       setAiText("");
       job.done();
     } catch (e) {
@@ -1088,16 +985,6 @@ function BottomBar({ projectId, gizmoMode, onGizmo, entities, onApply }: {
           <IcCursor size={16} style={{ transform: "scale(0.9) rotate(-8deg)" }} />
         </button>
       </div>
-      <button className={`ds3d-voice ${recording ? "rec" : ""}`} title={recording ? "停止录音并识别" : "语音输入场景描述"} onClick={() => void toggleRecord()}>
-        <IcMic size={14} />
-        {recording ? (
-          <span className="ds3d-recbars" aria-hidden>
-            <i /><i /><i /><i /><i />
-          </span>
-        ) : (
-          "语音输入"
-        )}
-      </button>
       <div className="ds3d-ai">
         <IcPlus size={15} className="ds3d-ai-plus" />
         <input

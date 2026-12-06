@@ -43,7 +43,8 @@ export function createJsonWriter({renameFile=rename,sleep=ms=>new Promise(r=>set
  let tail=Promise.resolve();
  async function retry(action){for(let attempt=0;;attempt++)try{return await action();}catch(error){if(!['EPERM','EBUSY','EACCES'].includes(error.code)||attempt===9)throw error;await sleep(Math.min(250,20*2**attempt));}}
  return (path,value,{compact=false}={})=>{
-  const json=JSON.stringify(value,null,compact?undefined:2);
+  // 带缩进的整套 summary 可能超过 V8 字符串上限（曾在约 440 项时让回归崩溃）；超限时改紧凑格式，不中断回归。
+  let json;try{json=JSON.stringify(value,null,compact?undefined:2);}catch(error){if(!(error instanceof RangeError)||compact)throw error;json=JSON.stringify(value);}
   const result=tail.catch(()=>{}).then(async()=>{
    await mkdir(dirname(path),{recursive:true});const tmp=path+'.'+process.pid+'.'+randomUUID()+'.tmp';
    try{await retry(()=>writeFile(tmp,json));await retry(()=>renameFile(tmp,path));}finally{await unlink(tmp).catch(error=>{if(error.code!=='ENOENT')throw error;});}

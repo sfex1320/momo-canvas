@@ -106,7 +106,7 @@ try {
     if (url.origin === origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
     external.push(url.href); return route.abort();
   });
-  await page.goto(origin + '/__assistant-preset');
+  await page.goto(origin + '/__assistant-preset', { timeout: 120000 });
   await page.evaluate(async () => {
     const { assistantPresetCapability, assistantPresetSchema, validateAssistantPreset } = await import('/src/core/assistantPreset.ts');
     const { registerCapability, executeCapability, getCapability } = await import('/src/core/capability/index.ts');

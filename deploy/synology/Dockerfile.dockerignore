@@ -1,0 +1,11 @@
+**
+!apps/
+!apps/nas-server/
+!apps/nas-server/**/
+!apps/nas-server/**/*.mjs
+apps/nas-server/test/
+!config/
+!config/mirrors.default.json
+!dist/
+!dist/**
+dist/**/*.map

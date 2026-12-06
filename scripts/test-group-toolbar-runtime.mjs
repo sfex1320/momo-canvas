@@ -14,11 +14,12 @@ import {ReactFlow,ReactFlowProvider} from '@xyflow/react';
 import {GroupNode} from '/src/modules/canvas/nodes/GroupNode';
 import {ImageNode} from '/src/modules/canvas/nodes/ImageNode';
 import {NodeShell} from '/src/modules/canvas/NodeShell';
+import {MultiSelectionToolbar} from '/src/modules/canvas/MultiSelectionToolbar';
 import {PopSelect} from '/src/ui/PopSelect';
 import {IcImage,IcTrash} from '/src/ui/icons';
 import {useBoard} from '/src/core/stores/boardStore';
 import {useSettings} from '/src/core/stores/settingsStore';
-import '/src/styles/theme.css';import '/src/styles/base.css';import '/src/modules/canvas/canvas.css';
+import '/src/styles/theme.css';import '/src/styles/base.css';import '/src/modules/canvas/canvas.css';import '/src/modules/canvas/multiSelection.css';
 const picture=(color)=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" rx="12" fill="'+color+'"/><circle cx="160" cy="160" r="64" fill="#e0dbc4"/></svg>');
 const nodes=[{id:'layers',type:'group',selected:true,position:{x:100,y:120},style:{width:740,height:510},data:{status:'idle',layerGroup:true,layerOutputScale:2}},
  ...['底色','星顶三角主题牌','2027祝福云朵牌'].map((name,i)=>({id:'part-'+i,type:'image',parentId:'layers',position:{x:28+i%2*350,y:86+Math.floor(i/2)*350},data:{name,status:'done',src:picture(['#677e91','#7b8e6e','#b68d73'][i])}})),
@@ -27,9 +28,9 @@ useBoard.setState({activeId:'toolbar-qa',loaded:false,nodes,edges:[],boards:{},a
 useSettings.setState(s=>({settings:{...s.settings,shortcuts:[]}}));
 function Reference({id,selected}){return <NodeShell id={id} title="标准节点工具条" status="idle" selected={selected} width={320} icon={<IcImage size={17}/>} headExtra={<><PopSelect title="标准表头" value="2" options={[{value:'2',label:'2 倍',icon:<IcImage size={14}/>}]} onChange={()=>{}} triggerIcon/><button className="nt-btn"><IcImage size={14}/>标准文字</button></>}><div style={{height:180,padding:20}}>NodeShell 样式对照</div></NodeShell>}
 const nodeTypes={group:GroupNode,image:ImageNode,reference:Reference};
-function Fixture(){const nodes=useBoard(s=>s.nodes);return <div className="canvas-wrap" style={{inset:0}}><ReactFlow nodes={nodes} edges={[]} nodeTypes={nodeTypes} onNodesChange={useBoard.getState().onNodesChange} defaultViewport={{x:0,y:0,zoom:1}} minZoom={1} maxZoom={1}/></div>}
+function Fixture(){const nodes=useBoard(s=>s.nodes);return <div className="canvas-wrap" style={{inset:0}}><ReactFlow nodes={nodes} edges={[]} nodeTypes={nodeTypes} onNodesChange={useBoard.getState().onNodesChange} defaultViewport={{x:0,y:0,zoom:1}} minZoom={1} maxZoom={1}><MultiSelectionToolbar runnableKinds={[]} onBatchEnhance={()=>{}}/></ReactFlow></div>}
 createRoot(document.getElementById('root')).render(<ReactFlowProvider><Fixture/></ReactFlowProvider>);
-window.groupToolbarQA={board:useBoard,select(id){useBoard.setState(s=>({nodes:s.nodes.map(n=>({...n,selected:n.id===id||n.id==='reference'}))}));},update(id,data){useBoard.getState().updateData(id,data);}};`;
+window.groupToolbarQA={board:useBoard,select(id){useBoard.setState(s=>({nodes:s.nodes.map(n=>({...n,selected:n.id===id}))}));},update(id,data){useBoard.getState().updateData(id,data);}};`;
 
 export async function createQaServer({baseline,cache='toolbar-vite'}={}){
  await mkdir(temp,{recursive:true});
@@ -57,20 +58,32 @@ async function main(){
   await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1960}/group-toolbar.html`,{waitUntil:'networkidle',timeout:120000});
   await page.waitForFunction(()=>window.groupToolbarQA&&document.querySelectorAll('.mnode').length===4);await pause();await page.mouse.move(1400,820);
   const group=page.locator('[data-id="layers"] .group-node'),bar=group.locator('.gn-actions'),reference=page.locator('[data-id="reference"] .mnode-toolbar');
+  await page.locator('.multi-toolbar').waitFor();
+  check('多选只显示一条选区工具条',await page.locator('.multi-toolbar').count(),1);
+  check('多选标准节点工具条带隐藏标志',await reference.evaluate(el=>el.hidden),true);
+  check('多选标准节点工具条不能显示或接收鼠标',await reference.evaluate(el=>({display:getComputedStyle(el).display,pointerEvents:getComputedStyle(el).pointerEvents})),{display:'none',pointerEvents:'none'});
+  check('多选组工具条隐藏并让出鼠标',await bar.evaluate(el=>({visibility:getComputedStyle(el).visibility,pointerEvents:getComputedStyle(el).pointerEvents})),{visibility:'hidden',pointerEvents:'none'});
+  await page.screenshot({path:join(evidence,'group-toolbar-multi.png'),animations:'disabled'});
+  await page.evaluate(()=>window.groupToolbarQA.select('layers'));await pause();
+  check('恢复单选后标准节点工具条取消隐藏标志',await reference.evaluate(el=>el.hidden),false);
+  check('恢复单选后组选中工具条重新显示',(await style(bar)).opacity,'1');
   check('组工具条复用标准容器',await bar.evaluate(el=>el.classList.contains('mnode-toolbar')),true);
   check('使用真实画布外壳清除原生组底色',await group.locator('..').evaluate(el=>({background:getComputedStyle(el).backgroundColor,padding:getComputedStyle(el).padding})),{background:'rgba(0, 0, 0, 0)',padding:'0px'});
   for(const theme of ['light','dark','black']){
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await pause();
-   const a=await style(bar),b=await style(reference);
+   // 多选时单节点工具条按新合同隐藏；分别单选测量，再比较同一套视觉令牌。
+   await page.evaluate(()=>window.groupToolbarQA.select('layers'));await pause();
+   const a=await style(bar),bounds=await group.boundingBox();
+   const text=await style(bar.locator('button.nt-btn').first()),icon=await style(bar.locator('button.icon-btn').last()),trigger=await style(bar.locator('.pop-trigger'));
+   await page.evaluate(()=>window.groupToolbarQA.select('reference'));await pause();
+   const b=await style(reference),normalText=await style(reference.locator('button.nt-btn').first()),normalIcon=await style(reference.locator('button.icon-btn').last()),normalTrigger=await style(reference.locator('.pop-trigger'));
    for(const key of ['height','padding','gap','backdrop','shadow','border','radius'])check(theme+'容器 '+key,a[key],b[key]);
-   const bounds=await group.boundingBox();check(theme+'相对组框居中',Math.abs(a.x+a.w/2-(bounds.x+bounds.width/2))<1,true);
+   check(theme+'相对组框居中',Math.abs(a.x+a.w/2-(bounds.x+bounds.width/2))<1,true);
    check(theme+'上方距离与节点一致',Math.abs(bounds.y-a.y-(120-b.y))<2,true);
-   const text=await style(bar.locator('button.nt-btn').first()),normalText=await style(reference.locator('button.nt-btn').first());
    for(const key of ['height','radius','fontSize','fontWeight','padding'])check(theme+'文字按钮 '+key,text[key],normalText[key]);
-   const icon=await style(bar.locator('button.icon-btn').last()),normalIcon=await style(reference.locator('button.icon-btn').last());
    for(const key of ['height','width','radius'])check(theme+'图标按钮 '+key,icon[key],normalIcon[key]);
-   const trigger=await style(bar.locator('.pop-trigger')),normalTrigger=await style(reference.locator('.pop-trigger'));
    for(const key of ['height','minHeight','border','background','radius','padding','fontSize','fontWeight'])check(theme+'下拉胶囊 '+key,trigger[key],normalTrigger[key]);
+   await page.evaluate(()=>window.groupToolbarQA.select('layers'));await pause();
    check(theme+'所有按钮高度28',await bar.locator('button').evaluateAll(els=>els.every(el=>getComputedStyle(el).height==='28px')),true);
    check(theme+'组选中不会显示全部成员标题',await Promise.all([0,1,2].map(i=>opacity('part-'+i))),['0','0','0']);
    if(theme==='dark'){await page.locator('[data-id="part-1"] .img-main').hover();await pause();}
@@ -83,6 +96,7 @@ async function main(){
   await trigger.click();check('倍率菜单没有长句表头',await page.locator('.pop-layer .pop-title').count(),0);
   check('倍率选项都有图标',await page.locator('.pop-layer .pop-item .pi-icon').count(),3);
   await page.getByText('4 倍',{exact:true}).click();check('倍率选择写回原数据',await page.evaluate(()=>window.groupToolbarQA.board.getState().nodes[0].data.layerOutputScale),4);
+  await page.evaluate(()=>window.groupToolbarQA.select('reference'));await pause();
   await reference.locator('.pop-trigger').click();check('既有PopSelect的title仍是表头',await page.locator('.pop-layer .pop-title').innerText(),'标准表头');await page.keyboard.press('Escape');
   await page.mouse.move(1400,820);await pause();
   await page.locator('[data-id="part-1"] .img-main').hover();await pause();check('只显示悬停成员标题',await Promise.all([0,1,2].map(i=>opacity('part-'+i))),['0','1','0']);

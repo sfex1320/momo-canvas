@@ -1,8 +1,11 @@
 import { agentEnhanceDeliverableRequirements, agentEnhanceTaskSatisfies, agentEnhanceRequirementCorrection } from './enhanceRequirementEvidence';
-import { agentDerivedOutputKind, getAgentDerivedCapability, isAgentPaidImageTask } from './derivedCapabilities/index';
+import { agentDerivedOutputKind } from './derivedCapabilities/index';
+import { agentGoalClauses, agentGoalProhibitedKinds, agentGoalRunProhibitedKinds, isNegativeGoalClause } from './goalMediaScope';
+import { agentGoalTaskScope } from './goalTaskScope';
+export { agentGoalProhibitedKinds } from './goalMediaScope';
 import { isAgentDerivedKind } from "./derivedTask";
 import { agentDerivedEvidenceCurrent } from "./derivedQuality";
-import {assertAgentLocalExecutionTasks,agentLocalExecutionKindAllowed,agentLocalExecutionHasImageProof} from './localExecutionScope';
+import {assertAgentLocalExecutionTasks,agentLocalExecutionKindAllowed} from './localExecutionScope';
 import {agentGoalContinuationBounds,closeAgentGoalContinuationWindow} from './goalContinuationWindow';
 import {validateAgentGoalDeliveryFinalization,preserveUnfinishedAgentGoalDelivery} from './goalDeliveryProtocol';
 import {isAgentTaskDisposed,assertAgentTaskDispositionClosed} from './taskDisposition';
@@ -23,33 +26,17 @@ import { agentTextDeliverableRequirements, agentTextDeliverableTaskIds } from '.
 
 const text = (value: unknown, max = 1200) => typeof value === "string" && !!value.trim() && value.length <= max && !/data:[^;]+;base64,/i.test(value);
 const clone = <T,>(value: T): T => structuredClone(value);
-const clauses = (goal: string) => goal.split(/[，,。；;\n]|但是|不过|然而|但/).map(s => s.trim()).filter(Boolean);
-const negative = (clause: string) => /不要|不必|无需|不得|禁止|不生成|不制作|不输出|不写|不调整|不排版|先不|暂不|避免|不需要/.test(clause);
-/** 明确否定只收紧权限，不由名词命中反推生成授权。 */
-export function agentGoalProhibitedKinds(goal: string): Set<string> {
-  const result = new Set<string>();
-  for (const clause of clauses(goal).filter(negative)) {
-    // “不要把图片降到1K”等质量约束不是禁止图片生成，否定必须实际修饰生成/布局动作。
-    const prohibition = "(?:不要|不必|无需|不得|禁止|不需要|避免|先不|暂不|不)(?:再|额外|重新|新增|继续|自动|实际|任何|进行|去)*";
-    const mediaAction = `${prohibition}(?:生成|制作|绘制|产出|交付|输出|生图)`;
-    if (new RegExp(`${mediaAction}[^，,。；;\\n]{0,30}(?:图片|图像|海报|参考图)|${prohibition}生图`).test(clause)) result.add("image");
-    if (new RegExp(`${mediaAction}[^，,。；;\\n]{0,30}(?:视频|影片|短片|成片)`).test(clause)) result.add("video");
-    if (new RegExp(`${mediaAction}[^，,。；;\\n]{0,30}(?:音频|配音|旁白|音乐|音效)`).test(clause)) result.add("audio");
-    if (new RegExp(`${prohibition}(?:调整|改变|重排|整理|移动)[^，,。；;\\n]{0,20}(?:布局|排版|画布|节点)|${prohibition}(?:排版|布局)`).test(clause)) result.add("layout");
-  }
-  return result;
-}
 export function assertAgentGoalTaskScope(run: Pick<AgentRuntimeRun, "goal" | "questions" | "localExecutionScope">, tasks: ReadonlyArray<Pick<AgentTaskDraft, "kind"> & Partial<Pick<AgentTaskDraft,"data">>>): void {
-  const prohibited = agentGoalProhibitedKinds([run.localExecutionScope?.originalGoal??run.goal, ...run.questions.filter(q => q.answer).map(q => q.answer!)].join("\n"));
+  const scope = agentGoalTaskScope(run);
   if(tasks.some(t=>!agentLocalExecutionKindAllowed(run,t.kind)))throw Error('本目标不允许该生成种类');
   if(run.localExecutionScope)for(const t of tasks.filter(t=>t.data))assertAgentLocalExecutionTasks(run,[t as Pick<AgentTaskDraft,'kind'|'data'>]);
-  if (tasks.some(t => (isAgentPaidImageTask(t.kind, t.data ?? {}) || getAgentDerivedCapability(t.kind)?.multiStage && getAgentDerivedCapability(t.kind)?.costClass === "paid") && prohibited.has("image") || t.kind === "imageGen" && prohibited.has("image") || t.kind === "videoGen" && prohibited.has("video") || t.kind === "comfy" && (prohibited.has("image") || prohibited.has("video")&&!agentLocalExecutionHasImageProof(run)) || isAgentDerivedKind(t.kind) && (agentDerivedOutputKind(t.kind) === "audio" ? prohibited.has("audio") : prohibited.has("image") && prohibited.has("video")))) throw Error("原目标或真实补答明确禁止该媒体生成，未规划、落图或提交");
+  if (tasks.some(task => !scope.allowsKind(task.kind, task.data))) throw Error("原目标或真实补答明确禁止该媒体生成，未规划、落图或提交");
 }
 
 /** 本地提取原文中可核对的下限；语义拆解另由首轮总控冻结，二者取并集。 */
 export function inferAgentGoalDeliverables(goal: string): AgentGoalDeliverable[] {
   const rows: AgentGoalDeliverable[] = [];
-  const positive = clauses(goal).filter(c => !negative(c) && !isNegativeImageReimportSource(c));
+  const positive = agentGoalClauses(goal).filter(c => !isNegativeGoalClause(c) && !isNegativeImageReimportSource(c));
   const add = (id: string, title: string, kind: AgentGoalDeliverable["kind"], sourceText: string, minCount = 1, scope?: "board" | "task") => rows.push({ id, title, kind, sourceText, minCount, ...(scope ? { scope } : {}), source: "original-goal", required: true });
   add("full-goal", "逐项复核完整原始目标", "goal", goal);
   const script = positive.find(c => /(?:写|创作|编写|制作|提供|交付|输出|生成)[^，,。；;\n]{0,12}(?:剧本|脚本|故事|分镜)/.test(c));
@@ -86,7 +73,12 @@ export function freezeAgentGoalManifest(run: AgentRuntimeRun, requirements: Agen
     if (!row || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(row.id) || !text(row.title, 600) || !text(row.sourceText, 12000) || !goal.originalGoal.includes(row.sourceText) || !["text", "image", "video", "audio", "assets", "layout", "delivery", "goal"].includes(row.kind) || row.minCount !== undefined && (!Number.isInteger(row.minCount) || row.minCount < 1 || row.minCount > 120) || row.scope !== undefined && !["board", "task"].includes(row.scope)) throw Error("需求条目必须绑定原文来源、真实种类和有界数量");
     return { ...row, source: "original-goal" as const, required: true as const };
   });
-  if (rows.some(row => agentGoalProhibitedKinds(run.localExecutionScope?.originalGoal??goal.originalGoal).has(row.kind) && !(row.kind === 'image' && isExactReuseRequirement(row.sourceText ?? '')))) throw Error("不能把原目标明确禁止的生成或布局冻结为必交付项");
+  const prohibited = agentGoalRunProhibitedKinds(run, goal.originalGoal);
+  const forbidden = rows.some(row => {
+    if (row.kind === 'layout') return agentGoalProhibitedKinds(run.localExecutionScope?.originalGoal ?? goal.originalGoal).has('layout');
+    return prohibited.has(row.kind) && !(row.kind === 'image' && isExactReuseRequirement(row.sourceText ?? ''));
+  });
+  if (forbidden) throw Error("不能把原目标明确禁止的生成或布局冻结为必交付项");
   if (new Set(rows.map(r => r.id)).size !== rows.length) throw Error("需求条目ID重复");
   const existing = goal.deliverables;
   if (rows.some(row => existing.some(e => e.id === row.id && JSON.stringify(e) !== JSON.stringify(row)))) throw Error("原文提取的必需条目不可删改或降低数量");
@@ -114,9 +106,9 @@ function assertGoalAppendPolicy(run:AgentRuntimeRun,drafts:readonly AgentTaskDra
       const listedProcedure=/^列出[^。；;\n]+的(?:要求|步骤)[。]?$/u.test(roleGoal);
       // 英文只识别明确的工具ID动作及并列职责，不把how to说明当作实际调用。
       const englishAction='(?:call|execute|use|apply)\\s+(?:assets\\.(?:search|reuse)|canvas\\.arrange)\\b',englishDeclared=new RegExp(`^(?:please\\s+)?${englishAction}`,'i').test(roleGoal)||new RegExp(`\\b(?:and(?:\\s+then)?|then)\\s+${englishAction}`,'i').test(roleGoal);
-      const declaredAction=!listedProcedure&&(englishDeclared||clauses(roleGoal).filter(c=>!negative(c)).some(c=>new RegExp(`^${adverbs}${action}`).test(c)||new RegExp(`(?:并(?:且)?|同时|然后|之后|后|再|且)\\s*${adverbs}${action}`).test(c)));
+      const declaredAction=!listedProcedure&&(englishDeclared||agentGoalClauses(roleGoal).filter(c=>!isNegativeGoalClause(c)).some(c=>new RegExp(`^${adverbs}${action}`).test(c)||new RegExp(`(?:并(?:且)?|同时|然后|之后|后|再|且)\\s*${adverbs}${action}`).test(c)));
       const record=(/^(?:记录|摘录|保存|引用|说明|解释|明确.*约束|列出.*(?:要求|步骤))/.test(roleGoal)||/^(?:record|document|explain)\b/i.test(roleGoal))&&!declaredAction;
-      const explicitTool=clauses((own+'\n'+body).replace(/```[\s\S]*?(?:```|$)|“[^”]*”|‘[^’]*’/g,' ')).filter(c=>!negative(c)).some(c=>/(?:调用|执行|使用)[^。；;\n]{0,60}(?:assets\.(?:search|reuse)|canvas\.arrange)/.test(c));
+      const explicitTool=agentGoalClauses((own+'\n'+body).replace(/```[\s\S]*?(?:```|$)|“[^”]*”|‘[^’]*’/g,' ')).filter(c=>!isNegativeGoalClause(c)).some(c=>/(?:调用|执行|使用)[^。；;\n]{0,60}(?:assets\.(?:search|reuse)|canvas\.arrange)/.test(c));
       if(declaredAction||!record&&(explicitTool||/(?:复用|搜索)[^。；;\n]{0,30}(?:资产|图片)|(?:规范|调整|应用|整理|执行)[^。；;\n]{0,20}(?:画布|排版)|排版整个画布/.test(own)))throw Error('工具动作必须使用真实tool回执，不能用静态prompt/note说明冒充执行');
     }
     if(t.kind!=='llmText'||t.data.op!=='custom')continue;const contract=agentTextContract(t.goal,String(t.data.custom??''));

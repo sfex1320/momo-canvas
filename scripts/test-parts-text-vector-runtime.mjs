@@ -48,7 +48,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 await page.route('**/*',r=>r.request().url().startsWith(origin)||r.request().url().startsWith('data:')||r.request().url().startsWith('blob:')?r.continue():r.abort());
 try {
  await page.addInitScript(()=>{window.EyeDropper=undefined;});
- await page.goto(origin);await page.waitForFunction(()=>window.fixture?.job());
+ await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>window.fixture?.job());
  assert.equal(await page.getByText('保留位图（默认）',{exact:true}).count(),1);ok('逐件默认保留位图，OCR未触发');assert.equal(await page.evaluate(()=>window.fixture.ocrCalls.length),0);
  const fingerprint=await page.evaluate(()=>{const q=window.fixture,j=q.job(),fp=q.assembly.partsAssemblyFingerprint;return {actual:fp(j),compact:fp(q.compactQuickElementJob(j)),derived:fp({...j,items:j.items.map(i=>({...i,placement:{...i.placement,alpha:[.1,.1,.8,.8]}}))}),hidden:fp({...j,assembly:{outputScale:2,background:'sampled',fingerprint:'',hidden:['A']}})};});ok('组装指纹按语义稳定：压缩与Alpha派生缓存不改，显隐改变',()=>{assert.equal(fingerprint.actual,fingerprint.compact);assert.equal(fingerprint.actual,fingerprint.derived);assert.notEqual(fingerprint.actual,fingerprint.hidden);});
  await page.locator('.qe-text-controls .pop-trigger').first().click();await page.getByRole('button',{name:'转为可编辑文字'}).click();

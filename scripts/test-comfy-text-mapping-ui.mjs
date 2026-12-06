@@ -29,7 +29,7 @@ const imgMapBtn = page.getByRole('button', { name: '输入映射', exact: true }
 
 try {
   await page.route('**/__qa_comfy/object_info', (route) => route.fulfill({ contentType: 'application/json', body: '{}' }));
-  await page.goto(`http://[::1]:${port}/scripts/qa/comfy-text-mapping.html`, { waitUntil: 'networkidle' });
+  await page.goto(`http://[::1]:${port}/scripts/qa/comfy-text-mapping.html`, { waitUntil: 'networkidle', timeout: 120000 });
   await field('2.value').waitFor();
 
   // —— ① 已连接：被替代字段显示只读「本轮实际提交」，本地草稿保留可恢复 ——

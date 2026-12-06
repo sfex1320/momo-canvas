@@ -12,6 +12,8 @@ import {PopSelect} from '../../ui/PopSelect';
 import {NumberInput} from '../../ui/NumberInput';
 import {Switch} from '../../ui/kit';
 import {IcFilmFrame,IcLoading,IcResize,IcStop,IcUpscale,IcLayers} from '../../ui/icons';
+import {ExternalDepBadge} from '../../ui/ExternalDepBadge';
+import {useComfyRuntime} from '../../core/comfyRuntime';
 
 const targets=[720,1080,1440,2160].map(n=>({value:String(n),label:`短边 ${n}`,icon:<IcResize size={14}/>}));
 function VideoToggle({label,on,onChange,disabled,title}:{label:string;on:boolean;onChange:(v:boolean)=>void;disabled:boolean;title?:string}) {
@@ -19,7 +21,7 @@ function VideoToggle({label,on,onChange,disabled,title}:{label:string;on:boolean
 }
 export function VideoEnhanceConfigPanel() {
   const node=useBoard(s=>{const n=s.nodes.find(n=>n.selected);return n?.type==='videoEnhance'&&!s.nodes.some(other=>other.selected&&other.id!==n.id)?n:undefined;});
-  const id=node?.id,host=useSettings(s=>s.settings.comfy.host),upd=useBoard(s=>s.updateData);
+  const id=node?.id,host=useSettings(s=>s.settings.comfy.host),upd=useBoard(s=>s.updateData),comfyLauncher=useComfyRuntime(s=>!!s.launcher);
   const input=useBoard(()=>id?collectUpstream(id).videos[0]:undefined);
   const [status,setStatus]=useState<SeedvrAvailability>(),[metadata,setMetadata]=useState<SeedvrVideoMetadata>();
   useEffect(()=>{
@@ -56,6 +58,8 @@ export function VideoEnhanceConfigPanel() {
           :<button className="btn primary" onClick={()=>void runFlow(id)}><IcUpscale size={15}/> 放大视频</button>}
       </div>
       <div className="gp-foot enh-engine-status" role="status">
+        {/* 纯展示徽标：沿用面板已有的 SeedVR2 视频可用性检查结果，不另发探测 */}
+        {status?<ExternalDepBadge kind="comfyui" status={status.ok?'ready':status.reason==='offline'&&comfyLauncher?'stopped':'missing'} detail="SeedVR2 视频放大需要本机 ComfyUI（含 Python）与 SeedVR2 插件"/>:null}
         <span>{!status?<><IcLoading size={12}/> 正在检查本机 ComfyUI…</>:status.ok?parameterError??'ComfyUI 已连接 · 原帧率直通 · '+(plan?`跨批重叠 ${plan.temporalOverlap} 帧`:'SeedVR2'):status.message}</span>
         <span>批大小按 4n+1；先用短视频和 3B Q4。模型可能改动细节，完成后请预览核对。</span>
       </div>

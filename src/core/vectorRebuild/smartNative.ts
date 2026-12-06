@@ -58,6 +58,7 @@ return { bytes, sourceBytes, pixelSourceBytes, usedGuide, preset, autoNote, amFl
 export function invokeSmartVector(taskId: string, outPath: string, data: SmartVectorConfig, input: Awaited<ReturnType<typeof prepareSmartVectorInput>>, onEvent: unknown): Promise<SmartVectorResult> {
  return invoke('vectorize_image', {taskId, outPath, inputBytes: input.bytes, referenceBytes: input.usedGuide ? input.pixelSourceBytes ?? input.sourceBytes : null, onEvent, config: {
  preset: input.preset, colorMode: data.colorMode, hierarchical: data.hierarchical, colorPrecision: data.colorPrecision, filterSpeckle: data.filterSpeckle, pathPrecision: data.pathPrecision, geometry: data.geometry, quality: data.quality ?? 'balanced', flatColors: data.flatColors ?? 12, flatRatio: input.amFlat, edgeDensity: input.amEdge, jpegScore: input.amJpeg,
+ ...(data.simpleColors ? { preset: 'simple-colors', colorMode:'color', hierarchical:'cutout', colorPrecision:8, filterSpeckle:1, geometry:false, quality:'balanced' } : {}),
  }});
 }
 export function smartVectorReport(result: SmartVectorResult, autoNote = '', usedGuide = false) {

@@ -12,6 +12,7 @@ export type AgentPsdFile = PsdSaveReceipt & {
   id: string; title: string; width: number; height: number; layerCount: number; editableTextCount: number;
   fallbackText: string[]; checks: AgentQualityCheck[]; sourceNodeIds: string[]; sourceSignature: string;
   notices?: string[];
+  resolutionNote?: string;
   pendingVerification?: boolean;
   layerNames: string[]; preview: string; createdAt: number;
 };
@@ -75,7 +76,7 @@ export async function exportCanvasPsd(options: ExportOptions): Promise<AgentPsdF
     for (const batch of batches) {
       guard(); const layers = await collectCanvasPsdLayers(initial.nodes, batch, { title: batches.length === 1 ? options.title : undefined, fonts, boardId, assertCurrent: guard }); guard();
       const built = await buildVerifiedPsd(layers, fonts); guard();
-      const recordBase = { id: `psd_${uid(16)}`, title: layers.title, width: layers.width, height: layers.height, layerCount: built.layerCount, editableTextCount: built.editableTextCount, fallbackText: built.fallbackText, notices: layers.notices,
+      const recordBase = { id: `psd_${uid(16)}`, title: layers.title, width: layers.width, height: layers.height, layerCount: built.layerCount, editableTextCount: built.editableTextCount, fallbackText: built.fallbackText, notices: layers.notices, resolutionNote: layers.resolutionNote,
         sourceNodeIds: layers.nodeIds, sourceSignature: sourceSignature(initial.nodes, layers.nodeIds), layerNames: built.manifest.layers.map(l => l.name), preview: '', createdAt: Date.now() };
       const saved = await savePsdExport({ bytes: built.bytes, title: layers.title, width: layers.width, height: layers.height, onWritten(receipt) {
         const file: AgentPsdFile = { ...receipt, ...recordBase, pendingVerification: true, checks: [...built.checks, { rule: 'psd-saved', passed: false, evidence: '文件已写入，本次导出检查尚未完成' }] };

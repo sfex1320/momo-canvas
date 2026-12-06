@@ -1,5 +1,6 @@
 import { assertAgentDerivedFactorTarget } from './agentRuntime/derivedTask';
 import { getAgentDerivedCapability } from './agentRuntime/derivedCapabilities/index';
+import { agentFingerprint } from './agentRuntime/fingerprint';
 import { paidImageRequestOptions } from "./canvasTask/paidImageRequest";
 import { runCanvasDerivedTask } from "./canvasTask/derivedRunner";
 import {trackRunCommand} from './runControl';
@@ -13,14 +14,17 @@ import { mergeScenePrompt,sceneOutputImages } from './sceneComposite/prompt';
  * 节点运行引擎：收集上游 → 调用对应服务 → 结果写回节点 + 收录资产库
  */
 import { NODE_LABEL, outPortType, useBoard } from "./stores/boardStore";
+import { creativeInstructions } from "./workbenchCreative";
 import { useSettings, resolveModelCard } from "./stores/settingsStore";
 import { modelKey } from "./modelKeys";
 import { useComfy } from "./stores/comfyStore";
 import { pushError, toast, useUi } from "./stores/uiStore";
 import { useAssets } from "./stores/assetStore";
+import { estimateNodeSize, findNodePlacement } from "./nodePlacement";
+import { visibleProjectAssets } from "./workspaceProjects";
 import { usePromptHist } from "./stores/promptHistStore";
 import { chatStream, chatOnce, chatPromptResult, OPTIMIZE_SYSTEM } from "./services/llm";
-import { brandPrompt } from "./stores/designStore";
+import { brandPrompt, useDesign } from "./stores/designStore";
 import { generateImage } from "./imageGeneration";
 import { requireImageCount } from "./imageCount";
 import { agentImageRequestAssetId } from "./services/imageRequestDispatch";
@@ -30,7 +34,8 @@ import { generateAudio } from "./services/audioGen";
 import { readAgentMediaFacts, hashAgentMediaBytes } from './agentRuntime/derivedMedia';
 import { webSearch, searchContext } from "./services/webSearch";
 import { runComfyTemplate, effectiveParams, resolveComfyVariantId, freeComfyMemory } from "./services/comfy";
-import { loadComfyRuntime, useComfyRuntime } from "./comfyRuntime";
+import { loadComfyRuntime, showUnavailableRuntime, useComfyRuntime } from "./comfyRuntime";
+import { isWebCloudApp } from "../platform/env";
 import { comfyOutputRoots } from "./comfyOutput";
 import { autoSaveImage } from "./services/imageSaver";
 import { chatCaps, familyMaxCount, familyMaxRef, gptSize, imageFamily, nearestAspect, parseRatio } from "./modelMeta";
@@ -38,25 +43,29 @@ import { videoFamily, videoMeta } from "./videoMeta";
 import { describeVideoInputCapability, prepareStrictVideoInputs } from "./videoInputPreflight";
 import {prepareVideoReferenceImages} from './videoReferenceInputs';
 import {resolveCustomProto} from './services/customProto';
-import { imageDims, imageSizeNotice } from "./imageInfo";
+import { imageDims } from "./imageInfo";
+import type { imagePixelBytes } from './imagePixels';
+import type { SeedvrResult } from './enhanceSeedvr';
 import { isAutoImageSize, resolveImageSize } from './imageAutoSize';
 import { buildAnglePrompt, buildRelightPrompt } from "./cameraLight";
 import { charAnalysisSystem, DELIV_LABEL, DELIV_VARIATIONS } from "./charPresets";
 import { ecomAnalysisSystem, h5AnalysisSystem, parseEcomAnalysis } from "./ecomPresets";
 import { stitchVertical } from "./stitchCanvas";
 import { creativityPhrase } from "./editPrompts";
-import { errMsg, isTauri, parseJsonLoose, uid } from "./utils";
+import { dataUrlToBytes, errMsg, isTauri, parseJsonLoose, uid } from "./utils";
 import { abortNode, acquireSlot, beginTask, endTask, isAbortError, taskSignal } from "./runControl";
 import { runGenWithFallback } from "./retry";
 import { CanvasRunnerPolicy, canvasNodeFlight, type CanvasTaskNodeResult } from "./canvasTask/runnerPolicy";
 import { renderAgentTextCandidate } from "./canvasTask/textContract";
 import type { AgentProviderJob } from "./types";
+import { isEnhanceEngineRetired } from "./types";
 import { budgetGate } from "./capability/budget";
 import { isMockCard } from "./mockProviderPolicy";
 import { useUsage } from "./stores/usageStore";
 import { estimateCost } from "./pricing";
 import { buildEnhanceModelRequest, nodeMainImage } from "./nodeEdit";
 import { renderToMp4, type RenderClipPlan, type RenderPlan } from "./directorRender";
+import { blendUpscaledWithOriginalRgba, resolveLocalUpscaleParams } from './upscaleModes';
 import { enhanceTargetLong, estimateEnhanceResources } from "./enhanceEstimate";
 import { assetUrl, fetchBytes, assetsDir,assetToDataUrl,localAssetPath } from "./services/assetFiles";
 import { notifyDone } from "./sound";
@@ -163,7 +172,8 @@ function nodeOutput(
       break;
     }
     case "prompt": {
-      const t = ((d as PromptData).text ?? "").trim();
+      const prompt = d as PromptData;
+      const t = [prompt.text?.trim(), ...(prompt.appliedSkills ?? []).map(skill => skill.instruction)].filter(Boolean).join("\n\n");
       if (t) texts.push(t);
       break;
     }
@@ -319,7 +329,9 @@ function nodeOutput(
     }
     case "director": {
       // 导演台成片：有 outputUrl 时输出视频，否则不向下游传值
-      const u = (d as DirectorData).outputUrl;
+      const director = d as DirectorData;
+      if (director.entry === "previz" && director.cover) images.push(director.cover);
+      const u = director.outputUrl;
       if (u) videos.push(u);
       break;
     }
@@ -357,6 +369,17 @@ export function orderedInEdges(
 
 /** 只读现有节点的真实完整输出，复用同一输出规则；不建立临时节点或触发执行。 */
 export function readCanvasNodeOutput(nodeId:string):ReturnType<typeof collectUpstream>{const source=useBoard.getState().nodes.find(n=>n.id===nodeId);if(!source)throw Error('原输入来源节点不存在');return source.data.ignored?{texts:[],images:[],videos:[],audios:[]}:nodeOutput(source,new Set());}
+function storyboardShotReference(sourceHandle: string, data: StoryboardData) {
+  const id = data.shots?.[Number(sourceHandle.slice(5))]?.referenceAssetId;
+  if (!id) return;
+  const { activeId, boards, archived, projects, nodes } = useBoard.getState();
+  const project = projects[boards[activeId]?.meta.projectId ?? ""];
+  const item = useAssets.getState().items.find(asset => asset.kind === "image" && asset.id === id);
+  if (item && project && visibleProjectAssets([item], project, boards, archived, activeId, nodes).length) {
+    return { src: assetUrl(item.path), label: item.name, assetId: item.id };
+  }
+}
+
 export function collectUpstream(
   nodeId: string,
   visited = new Set<string>(),
@@ -375,12 +398,14 @@ export function collectUpstream(
     const src = nodes.find((n) => n.id === e.source);
     if (!src) continue;
     if ((src.data as Record<string, unknown>).ignored) continue;
-    // 分镜单镜端口：只输出该镜的提示词
+    // 单镜端口携带对应镜头的文本及项目参考图。
     if (src.type === "storyboard" && e.sourceHandle?.startsWith("shot-")) {
       const g = src.data as StoryboardData;
       const sh = g.shots?.[Number(e.sourceHandle.slice(5))];
       const t = sh?.prompt?.trim();
       if (t) texts.push(sh?.line?.trim() ? t + "\n对白台词：「" + sh.line.trim() + "」" : t);
+      const ref = storyboardShotReference(e.sourceHandle, g);
+      if (ref) images.push(ref.src);
       continue;
     }
     const o = nodeOutput(src, visited);
@@ -419,6 +444,15 @@ export function collectUpstreamParts(nodeId: string): UpstreamPart[] {
   for (const e of orderedInEdges(nodeId, nodes, edges)) {
     const src = nodes.find((n) => n.id === e.source);
     if (!src || (src.data as Record<string, unknown>).ignored) continue;
+    if (src.type === "storyboard" && e.sourceHandle?.startsWith("shot-")) {
+      const data = src.data as StoryboardData;
+      const shot = data.shots?.[Number(e.sourceHandle.slice(5))];
+      const text = shot?.prompt?.trim();
+      const ref = storyboardShotReference(e.sourceHandle, data);
+      if (text) push(nodeTitle(src), src.id, { texts: [shot?.line?.trim() ? text + "\n对白台词：「" + shot.line.trim() + "」" : text], images: [] });
+      if (ref) push(ref.label, src.id, { texts: [], images: [ref.src] });
+      continue;
+    }
     if (src.type === "group") {
       const members = nodes
         .filter((n) => n.parentId === src.id && !(n.data as Record<string, unknown>).ignored)
@@ -467,7 +501,8 @@ function upstreamSig(id: string): string {
         .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
       for (const m of members) parts.push(`${m.id}:${(m.data as Record<string, unknown>).rev ?? 0}`);
     } else if (src.type === "storyboard" && e.sourceHandle?.startsWith("shot-")) {
-      parts.push(`${src.id}:${e.sourceHandle}:${(src.data as Record<string, unknown>).rev ?? 0}`);
+      const ref = storyboardShotReference(e.sourceHandle, src.data as StoryboardData);
+      parts.push(`${src.id}:${e.sourceHandle}:${src.data.rev ?? 0}${ref ? `:${ref.assetId}` : ""}`);
     } else {
       parts.push(`${src.id}:${(src.data as Record<string, unknown>).rev ?? 0}:${e.targetHandle ?? ""}`);
     }
@@ -479,9 +514,21 @@ function upstreamSig(id: string): string {
  *  upstreamSig 只编码上游 → 改本节点参数不会被感知 → 会给出旧结果（文档 §10.2 缓存键隐患）。
  *  sigOf = upstreamSig + selfSig，让 hasFreshOutput/isNodeDirty 在参数变更时也判脏 → 重算。
  *  无自身参数的节点返回空串，行为与原先完全一致。 */
+const skinMaskSignatures = new WeakMap<NonNullable<EnhanceLocalData['skinTextureMask']>, string>();
+function skinMaskSignature(mask: EnhanceLocalData['skinTextureMask']) {
+  if (!mask) return null;
+  let signature = skinMaskSignatures.get(mask);
+  if (!signature) { signature = agentFingerprint(mask); skinMaskSignatures.set(mask, signature); }
+  return signature;
+}
+
 function selfSig(id: string): string {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return "";
+  if (node.type === "imageGen" || node.type === "videoGen") {
+    const notes = creativeInstructions((node.data as ImageGenData | VideoGenData).creativeContext, node.type === "videoGen");
+    return notes.length ? `^self:creative:${JSON.stringify(notes)}` : "";
+  }
   if (node.type === 'imageEdit') { const c = getAgentDerivedCapability(String(node.data.agentCapability ?? node.type))!; return '^self:edit:' + JSON.stringify(c.fields.filter(k => !(node.data.factor !== undefined && k === 'target')).map(k => [k,node.data[k]])); }
   if (node.type === 'sceneComposite') return '^self:' + sceneSignature(normalizeScene(node.data));
   if (node.type === 'videoEnhance') {
@@ -496,7 +543,12 @@ function selfSig(id: string): string {
       : tObj.mode === "print"
         ? `print:${tObj.wMm}×${tObj.hMm}@${tObj.dpi}`
         : `c${tObj.longEdge ?? 0}`;
-    return `^self:${d.preset ?? ""}:${t}:${d.modelId ?? ""}:${d.tileSize ?? 0}:${d.outputFormat ?? "png"}:${d.contentMode ?? "auto"}:${d.detailStrength ?? 0}:${d.dejpeg ?? "auto"}:${d.faceRestore ?? ""}:${d.bitDepth ?? 8}`;
+    // 旧方式保持持久化签名原样，仅为 VOSR 追加后缀，避免旧画布成品被误判待更新。
+    const skin = d.engine === 'vosr' && ((d.skinTexture ?? 'off') !== 'off' || d.skinTextureStrength !== undefined || d.skinTextureMask)
+      ? `:skin:${JSON.stringify([d.skinTexture ?? 'off', d.skinTextureStrength ?? null, skinMaskSignature(d.skinTextureMask)])}` : '';
+    const detailed = (d.engine ?? 'local') === 'local' && node.data.upscaleSemanticMode === 'detailed';
+    const semantic = detailed ? `:detailed:${resolveLocalUpscaleParams({ upscaleSemanticMode: 'detailed', detailStrength: d.detailStrength }).detailStrength}` : '';
+    return `^self:${d.preset ?? ""}:${t}:${d.modelId ?? ""}:${d.tileSize ?? 0}:${d.outputFormat ?? "png"}:${d.contentMode ?? "auto"}:${d.detailStrength ?? 0}:${d.dejpeg ?? "auto"}:${d.faceRestore ?? ""}:${d.bitDepth ?? 8}${d.engine === "vosr" ? ":vosr" + skin : ""}${semantic}`;
   }
   if (node.type === "vectorize") {
     const d = node.data as VectorizeData;
@@ -711,8 +763,11 @@ export function collectImageRefsFor(nodeId: string): { src: string; label: strin
       pushCharCard(src);
       continue;
     }
-    // 分镜 shot- 子端口只输出文本，不是图源
-    if (src.type === "storyboard" && e.sourceHandle?.startsWith("shot-")) continue;
+    if (src.type === "storyboard" && e.sourceHandle?.startsWith("shot-")) {
+      const ref = storyboardShotReference(e.sourceHandle, src.data as StoryboardData);
+      if (ref) out.push(ref);
+      continue;
+    }
     if (src.type === "group") {
       // 组：成员按画布位置依次取图（仅图类型成员），与 collectUpstream 同序
       const members = nodes
@@ -823,34 +878,61 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
   if (!node) return;
   const data = node.data as ImageGenData;
   if (data.status === "running") return;
+  const sourceBoardId = useBoard.getState().activeId;
+  const workbenchManual = !policy?.strict && !policy?.assertCurrent;
+  if (workbenchManual && data.workbenchRemote?.boardId === sourceBoardId && data.workbenchRemote.nodeId === id) {
+    toast("已有生成记录，请在结果区查询原任务", "info");
+    return;
+  }
+  if (workbenchManual && data.workbenchDelivery?.boardId === sourceBoardId && data.workbenchDelivery.nodeId === id && !data.workbenchDelivery.delivered) {
+    toast("已有成品待入库，请在结果区继续入库", "info");
+    return;
+  }
   const { texts, images } = collectUpstream(id);
   const sizeDirectives = texts.filter(isSizeDirective);
   const promptTexts = texts.filter((t) => !isSizeDirective(t));
   const rawPrompt = rawImagePrompt(id, data, promptTexts);
-  const prompt = data.imageOperation==="edit"?rawPrompt:rawPrompt ? brandPrompt(useBoard.getState().activeId,rawPrompt) : "";
-  if (!prompt && !images.length) {
+  const basePrompt = data.imageOperation==="edit"?rawPrompt:rawPrompt ? brandPrompt(useBoard.getState().activeId,rawPrompt) : "";
+  if (!basePrompt && !images.length) {
     toast("请输入提示词，或连接一个提示词/对话节点", "err");
     return;
   }
+  const prompt = [basePrompt, ...creativeInstructions(data.creativeContext, false)].filter(Boolean).join("\n");
   upd(id, { status: "running", error: undefined, progress:undefined });
   const requestAssets: import("./types").AssetItem[] = [];
   const requestAssetIds = new Map<string, string[]>();
+  let visualDesign: import("./types").AssetGenMeta["visualDesign"];
+  if (workbenchManual) {
+    const { nodes, edges } = useBoard.getState();
+    const presets = orderedInEdges(id, nodes, edges).flatMap(edge => {
+      const source = nodes.find(candidate => candidate.id === edge.source && candidate.type === "stylePreset" && !candidate.data.ignored);
+      const preset = source?.data as (StylePresetData & { workbenchPresetVersion?: number }) | undefined;
+      return preset?.selected?.length ? [{ category: preset.category, values: [...preset.selected], version: preset.workbenchPresetVersion }] : [];
+    });
+    const brand = data.imageOperation !== "edit" && rawPrompt ? useDesign.getState().brands[sourceBoardId] : undefined;
+    for (const context of data.creativeContext?.presets ?? []) presets.push({ category: context.category, values: [context.instruction], version: 1 });
+    if (presets.length || brand?.enabled) visualDesign = { presets, brand: brand?.enabled ? structuredClone(brand) : undefined };
+  }
   let requestLedgerUsed = false;
   let primaryCard: ModelCard | null = null;
   const t0 = Date.now();
   try {
+    const { imageRequestNotice } = await import('./imageInfo');
     if (policy?.strict && data.lang === "en" && data.imageOperation !== "edit") throw Error("自主任务不执行隐式翻译，请使用显式文本翻译节点并把生成节点语言设为中文/原文");
     const card = resolveModelCard("image", data.modelId);
     primaryCard = card;
     const { gptImage26Features, grsaiGptRoute } = await import('./modelMeta');
     const { filterGptImageOptions, gptImageOutputOptions } = await import('./gptImageOptions');
     const routedCard = grsaiGptRoute(card);
+    const trackOriginal = workbenchManual && routedCard.protocol === "openai" && (data.parallel ?? 1) === 1;
+    const sourceRevision = Number(node.data.rev ?? 0);
+    const sourceInputs = trackOriginal ? upstreamSig(id) : undefined;
     const { request: imageOptions, notice: imageOptionsNotice } = filterGptImageOptions(routedCard, {
       outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, gifSize: data.gifSize, svgModel: data.svgModel, svgReasoning: data.svgReasoning, complexity: data.complexity,
     });
     gptImageOutputOptions(routedCard, { ...imageOptions, background: data.background, n: data.count, refImages: images });
     if (imageOptions.outputFormat === 'svg' && (data.parallel ?? 1) !== 1) throw Error('SVG 每次只支持 1 张，请把数量和并行都设为 1');
-    const singleImageSubmit = policy?.strict || gptImage26Features(routedCard).gif && (imageOptions.outputFormat === 'gif' || imageOptions.outputFormat === 'svg');
+    const singleImageSubmit = trackOriginal || policy?.strict || gptImage26Features(routedCard).gif && (imageOptions.outputFormat === 'gif' || imageOptions.outputFormat === 'svg');
     if(data.imageOperation==="edit" && !images.length)throw Error("编辑需要原图，请连接要修改的图片");
     // 创意度与画面描述一起翻译，英文模式不会在末尾混入中文。
     const cv = images.length && data.imageOperation!=="edit" ? creativityPhrase(data.creativity) : null;
@@ -889,7 +971,14 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       }
       const parallel = Math.max(1, Math.min(3, Math.round(data.parallel ?? 1)));
       if(c.protocol==="codex"&&(parallel>1||data.count>1))throw Error("Codex 会员通道请设置单路、每次 1 张，避免重复扣用额度");
+      const signal = taskSignal(id);
+      const original = trackOriginal ? (await import("./workbenchImageRecovery")).originalImageRequest(sourceBoardId, id, c, prompt, sourceRevision, visualDesign, () => {
+        assertRunnerWrite(id);
+        signal?.throwIfAborted();
+        if (useBoard.getState().activeId !== sourceBoardId || sourceInputs !== upstreamSig(id)) throw Error("原项目或参考素材已变化，未发送生成请求");
+      }) : undefined;
       const req: import("./services/imageGen").ImageGenReq = {
+        ...original,
         background: data.background,
         gridPresetId: data.gridPresetId,
         ...requestImageOptions,
@@ -904,11 +993,13 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         n: policy?.strict ? requireImageCount(c, data.count, useSettings.getState().settings.customProtocols?.find(p => `custom:${p.id}` === c.protocol)) : Math.max(1, Math.min(data.count ?? 1, familyMaxCount(family))),
         refImages: images.length ? images : undefined,
         aspect,
+        selectedAspect: data.aspect,
+        selectedResolution: data.resolution,
         resolution: family === "banana" ? data.resolution : undefined,
         quality: family === "gpt" ? data.quality : undefined,
         seed: data.seed,
         negative: data.negative?.trim() || undefined,
-        signal: taskSignal(id),
+        signal,
       };
       gptImageOutputOptions(grsaiGptRoute(c), req);
       await policy?.submit();
@@ -940,13 +1031,13 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       }
       const settled = await Promise.allSettled(Array.from({ length: parallel }, async () => {
         const requestStart = performance.now();
-        let requestSpec: Pick<import('./types').ImageResultDiagnostic, 'requestedSize' | 'requestedResolution'> = {};
+        let requestSpec: import('./types').ImageRequestSpec = { selectedAspect: data.aspect, selectedResolution: data.resolution };
         let timing: import('./types').ImageRequestTiming | undefined;
         const resultNotices = new Set<string>();
         for (const notice of [imageOptionsNotice, requestImageNotice]) if (notice) resultNotices.add(notice);
         const results = await generateImage(c, {
           ...req,
-          onRequestSpec: spec => { requestSpec = spec; },
+          onRequestSpec: spec => { requestSpec = { ...requestSpec, ...spec }; },
           onTiming: value => { timing = value; },
           onResultNotice: notice => { resultNotices.add(notice); },
         });
@@ -959,7 +1050,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
             data.background === "transparent" ? Promise.all([import('./imageAlpha'), import('./imageAlphaRules')]).then(([m, rules]) => m.imageAlpha(src, rules.IMAGE_OPAQUE_ALPHA)) : null,
           ]);
           return {
-            ...requestSpec, actual, notice: [...resultNotices, svg && !actual ? '矢量，无固定像素尺寸' : imageSizeNotice(requestSpec.requestedSize, actual, requestSpec.requestedResolution)].filter(Boolean).join('；') || undefined,
+            ...requestSpec, actual, notice: [...resultNotices, svg && !actual ? '矢量，无固定像素尺寸' : imageRequestNotice(requestSpec, actual)].filter(Boolean).join('；') || undefined,
             ...(data.background === "transparent" ? { alpha: { requested: true, transparentFraction: alpha?.transparentFraction ?? null } } : {}),
           };
         }));
@@ -983,7 +1074,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
     const { settled, results, diagnostics, codexOriginals, codexBoardId } = batch;
     policy?.assertCurrent?.();
     // 转换和矢量尺寸说明留在结果上；只有实际尺寸偏差进入错误中心。
-    for (const notice of new Set(diagnostics.map(d => imageSizeNotice(d.requestedSize, d.actual, d.requestedResolution)).filter((s): s is string => Boolean(s)))) {
+    for (const notice of new Set(diagnostics.map(d => imageRequestNotice(d, d.actual)).filter((s): s is string => Boolean(s)))) {
       pushError("生成尺寸核验", `${usedCard.name} · ${usedCard.model}：${notice}`);
     }
     // 部分失败：保留已成功结果，但失败原因要能查（进报错中心，不是一句裸 toast 就没了）
@@ -1008,15 +1099,11 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         background: data.background,
         outputFormat: data.outputFormat, gifFrameCount: data.gifFrameCount, gifFrameMs: data.gifFrameMs, gifSize: data.gifSize, svgModel: data.svgModel, svgReasoning: data.svgReasoning, complexity: data.complexity,
         resultDiagnostics: diagnostics, resultTestModel: isMockCard(usedCard),
+        ...(visualDesign ? { visualDesign } : {}),
       },
       results,
     });
-    upd(id, { status: "done", results, picked: 0, resultDiagnostics: diagnostics, resultTestModel: isMockCard(usedCard) });
-    usePromptHist.getState().record(prompt);
-    for (const src of results) {
-      useUi.getState().addGallery({ kind: "image", src, prompt, model: usedCard.model, nodeId: id });
-    }
-    const collections = requestLedgerUsed ? requestAssets.map(asset => Promise.resolve(asset)) : collectToLibrary("image", results, {
+    const collectionMeta = {
       codexOriginals,
       prompt,
       model: usedCard.name,
@@ -1024,7 +1111,7 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
       boardId: policy?.boardId??codexBoardId,
       durationMs: Date.now() - t0,
       gen: {
-        nodeKind: "imageGen",
+        nodeKind: "imageGen" as const,
         prompt: (data.prompt ?? "").trim() || prompt,
         modelId: modelKey(usedCard.id, usedCard.model),
         size: data.size,
@@ -1038,9 +1125,23 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
         creativity: data.creativity,
         seed: data.seed,
         negative: data.negative?.trim() || undefined,
+        ...(visualDesign ? { visualDesign } : {}),
       },
-    });
-    if (policy) {
+    };
+    const workbench = workbenchManual && !requestLedgerUsed && !codexOriginals
+      ? await import("./workbenchImageDelivery") : undefined;
+    const workbenchDelivery = await workbench?.imageDeliveryReceipt(sourceBoardId, id, results, { ...collectionMeta, testModel: isMockCard(usedCard) || undefined });
+    upd(id, { status: "done", results, picked: 0, progress: undefined, resultDiagnostics: diagnostics, resultTestModel: isMockCard(usedCard),
+      ...(workbenchDelivery ? { workbenchDelivery, workbenchRemote: undefined, visualDesign: undefined } : {}) });
+    usePromptHist.getState().record(prompt);
+    for (const src of results) {
+      useUi.getState().addGallery({ kind: "image", src, prompt, model: usedCard.model, nodeId: id });
+    }
+    const collections = requestLedgerUsed ? requestAssets.map(asset => Promise.resolve(asset))
+      : workbench ? [] : collectToLibrary("image", results, collectionMeta);
+    if (workbench) void workbench.finishWorkbenchImageDelivery(sourceBoardId, id)
+      .catch(() => toast("成品已返回。可在结果区继续入库。", "info"));
+    if (policy && !workbench) {
       const saved = await Promise.all(collections);
       policy.assertCurrent?.();
       policy.outputs = saved.map((asset, i) => asset && isTauri ? assetUrl(asset.path) : results[i]);
@@ -1051,14 +1152,18 @@ export async function runImageGen(id: string, policy?: CanvasRunnerPolicy) {
     if (policy) policy.completed = true;
   } catch (e) {
     if (policy) policy.error = e;
+    if (workbenchManual && primaryCard) {
+      const { isDefiniteImageRequestRejection } = await import("./imageRequestOutcome");
+      if (isDefiniteImageRequestRejection(e)) upd(id, { workbenchRemote: undefined });
+    }
     // 用户主动停止：不算错误，恢复待机（也不进报错中心响铃）
     if (isAbortError(e)) {
-      upd(id, { status: "idle", error: undefined });
+      upd(id, { status: "idle", error: undefined, progress: undefined });
       toast("已停止生成", "info");
       return;
     }
     if (primaryCard) useUsage.getState().record(primaryCard, { ok: false, durMs: Date.now() - t0 });
-    upd(id, { status: "error", error: errMsg(e) });
+    upd(id, { status: "error", error: errMsg(e), progress: undefined });
     pushError("生成图像", errMsg(e));
   }
 }
@@ -1131,7 +1236,7 @@ function enhanceModelDetail(stage: EnhanceModelStage, width: number, height: num
     `绘画模型：${stage.card.name} · ${stage.card.model}；增强侧重：${stage.plan.focusLabel}`,
     `请求尺寸：${stage.requestText}；此比例模型上限长边 ${stage.plan.maxLongEdge}`,
     `实际返回尺寸：${stage.returned.w}×${stage.returned.h}；最终输出：${width > 0 && height > 0 ? `${width}×${height}` : '未生成最终结果'}`,
-    `接续本地放大：${localMs !== undefined ? '是（免费，海报·文化墙保真管线）' : stage.localStarted !== undefined ? '已开始但未完成（免费）' : '否'}`,
+    `接续本地放大：${localMs !== undefined ? '是（免费，LocalSR Photo S）' : stage.localStarted !== undefined ? '已开始但未完成（免费）' : '否'}`,
     `各段耗时：模型重绘 ${(stage.modelMs / 1000).toFixed(2)} 秒${localMs === undefined ? '' : `；本地放大 ${(localMs / 1000).toFixed(2)} 秒`}`,
     '计费次数：1（绘画模型一次；本地处理免费）',
     '保真分只评估本地放大段（相对模型输出），不代表与原图的一致性',
@@ -1145,12 +1250,124 @@ function checkEnhanceSafety(estimate: ReturnType<typeof estimateEnhanceResources
   }
 }
 
+/** VOSR 独立保存本次归属；失败只更新状态，保留上一张成品及其报告。 */
+async function runEnhanceVosrNode(id:string,data:EnhanceLocalData,input:string,targetLong:number,policy?:CanvasRunnerPolicy) {
+  const boardId=useBoard.getState().activeId,frozen=sigOf(id),ownerSignal=taskSignal(id),controller=new AbortController();
+  const signal=controller.signal,started=performance.now();
+  let removed=false,externalGuardFailed=false;
+  const originalNode=()=>{const state=useBoard.getState();return (state.activeId===boardId?state.nodes:state.boards[boardId]?.nodes)?.find(n=>n.id===id&&n.type==='enhanceLocal');};
+  const ownsNode=()=>useBoard.getState().activeId===boardId&&sigOf(id)===frozen&&collectUpstream(id).images[0]===input&&taskSignal(id)===ownerSignal&&
+    useBoard.getState().nodes.some(n=>n.id===id&&n.type==='enhanceLocal');
+  const assertCurrent=()=>{
+    signal.throwIfAborted();assertRunnerWrite(id);
+    try{policy?.assertCurrent?.();}catch(error){externalGuardFailed=true;controller.abort(error);throw error;}
+    if(!ownsNode())throw new DOMException('原画布、节点或源图已变化，停止 VOSR 超分','AbortError');
+  };
+  const abort=()=>controller.abort(ownerSignal?.reason);
+  if(ownerSignal?.aborted)abort();else ownerSignal?.addEventListener('abort',abort,{once:true});
+  const unwatch=useBoard.subscribe(()=>{if(!originalNode())removed=true;if(!ownsNode())controller.abort(new DOMException('原画布、节点或源图已变化','AbortError'));});
+  try {
+    assertCurrent();upd(id,{status:'running',error:undefined,progress:'检查本机 VOSR 超分…',progressPct:undefined});
+    await releaseLocalGpuIfOccupied('VOSR 超分');assertCurrent();
+    const {runVosrUpscale}=await import('./enhanceVosr');assertCurrent();
+    const result=await runVosrUpscale(input,targetLong,{host:useSettings.getState().settings.comfy.host},{signal,assertCurrent,
+      onProgress:p=>{assertCurrent();upd(id,{progress:p.message,progressPct:p.percent});}});
+    assertCurrent();
+    if(!result.ok){
+      if(result.reason==='cancelled')throw new DOMException(result.message,'AbortError');
+      if(result.reason==='unavailable') {
+        await showUnavailableRuntime('comfyCore', vosrRuntimeReason);
+        assertCurrent();
+      }
+      throw Error(result.message);
+    }
+    let finalSrc=result.src,skinTextureResult:EnhanceLocalData['skinTextureResult'],skinSummary='',skinDetail='',skinMs=0;
+    if((data.skinTexture??'off')!=='off'){
+      const skinStarted=performance.now();
+      const {runEnhanceSkinTexture,skinTextureSummary,skinTextureDetail}=await import('./enhanceSkinTexture');assertCurrent();
+      const skin=await runEnhanceSkinTexture(result.src,input,result.width,result.height,data,{signal,assertCurrent,
+        onProgress:(message,percent)=>{assertCurrent();upd(id,{progress:message,progressPct:percent});}});assertCurrent();
+      finalSrc=skin.src;skinTextureResult=skin.facts;skinSummary=skinTextureSummary(skin.facts);skinDetail=skinTextureDetail(skin.facts);
+      skinMs=performance.now()-skinStarted;
+    }
+    const t=data.target as {mode?:string;dpi?:number};
+    const output=await storeEnhanceOutput(finalSrc,data.outputFormat,typeof t==='object'&&t.mode==='print'?t.dpi??300:72,signal);assertCurrent();
+    const elapsedMs=performance.now()-started;
+    const labels={checking:'检查',preparing:'准备',uploading:'上传',queued:'排队',upscaling:'模型执行',decoding:'回传解码',aligning:'尺寸与 Alpha 对齐',done:'完成'};
+    const formatNote=data.outputFormat==='jpeg'?'JPEG · 8 位，不保留 Alpha'
+      :data.outputFormat==='tiff'?'TIFF · 8 位 RGB，不保留 Alpha（白底合成）':'PNG · 8 位，保留原图 Alpha';
+    const detail=['方式：VOSR 超分（本机 ComfyUI）',`模型倍率：${result.modelScale}×`,
+      `模型输出：${result.modelSize.width}×${result.modelSize.height}；目标：${result.width}×${result.height}`,
+      `重采样：${result.resampled?'是（面积平均缩小 / 双线性放大，无振铃）':'否'}`,
+      `Alpha：${result.transparent?'使用原图缩放合回，全透明像素 RGB 清零':'原图不透明，输出保持不透明'}`,
+      `输出容器：${formatNote}；模型采样为 8 位`,...result.notices,'各阶段耗时：',
+      ...result.stageTimings.map(row=>`  ${labels[row.stage]}：${(row.ms/1000).toFixed(2)} 秒`),
+      `格式保存与入库准备：${(Math.max(0,elapsedMs-result.durationMs-skinMs)/1000).toFixed(2)} 秒`,
+      ...(skinDetail?[skinDetail,`皮肤步骤（含输入准备与局部预览）：${(skinMs/1000).toFixed(2)} 秒`]:[]),`总耗时：${(elapsedMs/1000).toFixed(1)} 秒`].join('\n');
+    // 入库过程同样检查所有权；只有完整结果成功保存后才替换节点旧成品。
+    await Promise.all(collectToLibrary('image',[output.dataUrl],{prompt:`VOSR 超分 ${result.width}×${result.height}`,
+      model:skinTextureResult?.applied?`VOSR 2.0 + FaceUpDAT 皮肤质感（${skinTextureResult.tier==='light'?'轻':'中'}）`:'VOSR 2.0',nodeId:id,durationMs:elapsedMs},()=>({assertCurrent})));assertCurrent();
+    upd(id,{status:'done',result:output.url,resultW:result.width,resultH:result.height,resultEngine:'vosr',elapsedMs,
+      progress:undefined,progressPct:100,productionReady:true,skinTextureResult,
+      report:`VOSR 超分 · ${result.modelScale}×${skinSummary?' · '+skinSummary:''} · ${(elapsedMs/1000).toFixed(1)} 秒`,reportDetail:detail,
+      resultTestModel:undefined,blockedReason:undefined,detectedContentType:undefined,modelLocalUsed:undefined,
+      fidelityScore:undefined,sourceConsistencyMae:undefined,correctedBlockRatio:undefined,rejectedCandidateRatio:undefined,
+      qualityGate:undefined,qualityMessage:undefined,timedOut:undefined,tiles:undefined,tileSizeUsed:undefined,
+      estimatedVramMb:undefined,analysisMapPath:undefined,vectorGuidePath:undefined,hybridMaskPreview:undefined,hybridUsedLocal:undefined});
+    notifyDone('VOSR 超分');
+  }catch(error){
+    if(policy)policy.error=error;
+    if(externalGuardFailed||!ownsNode()){
+      // 停止采用迟到成品后，仅清理仍属于本任务的原节点运行态，不碰新画布或重建节点。
+      if(!removed&&taskSignal(id)===ownerSignal&&originalNode()?.data.status==='running'){
+        try{useBoard.getState().updateData(id,{status:'idle',progress:undefined,progressPct:undefined},{result:true,boardId});}catch{/* 原画布已删除或归档时无需再清理。 */}
+      }
+      return;
+    }
+    if(signal.aborted||isAbortError(error)){upd(id,{status:'idle',error:undefined,progress:undefined,progressPct:undefined});return;}
+    upd(id,{status:'error',error:errMsg(error),progress:undefined,progressPct:undefined});pushError('VOSR 超分',errMsg(error));
+  }finally{unwatch();ownerSignal?.removeEventListener('abort',abort);}
+}
+
+/** 桌面与云版的本机放大共用双三次对齐和直通道 PNG 编码。 */
+async function blendLocalUpscalePng(
+  source: string, upscaled: string, size: { width: number; height: number },
+  ratio: number, assertCurrent: () => void,
+) {
+  const { readImagePixels } = await import('./imagePixels');
+  const { encodeTexturePng } = await import('./maskedTexturePng');
+  assertCurrent();
+  const original = await readImagePixels(source);
+  assertCurrent();
+  const sr = await readImagePixels(upscaled);
+  assertCurrent();
+  if (sr.width !== size.width || sr.height !== size.height) throw Error('回融前的超分图片尺寸与引擎返回值不一致');
+  const png = await encodeTexturePng(blendUpscaledWithOriginalRgba(sr, original, ratio));
+  assertCurrent();
+  return png;
+}
+
+const vosrRuntimeReason = "「VOSR 2.0 超分」需要 ComfyUI 后台引擎";
+const gpuRuntimeReason = "「本地 GPU 超分」需要先就绪本地超分引擎";
+
 export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
   const node = useBoard.getState().nodes.find((n) => n.id === id);
   if (!node) return;
   let data = node.data as EnhanceLocalData;
   if (data.status === "running") return;
-  if (!isTauri && data.engine !== 'model') { toast("超清放大仅桌面版支持", "err"); return; }
+  if (isEnhanceEngineRetired(data.engine)) { toast('此方式已下架，请先选择新的放大方式', 'err'); return; }
+  const detailed = (data.engine ?? 'local') === 'local' && node.data.upscaleSemanticMode === 'detailed';
+  const cloudDetail = detailed && !isTauri && isWebCloudApp;
+  if (!isTauri && data.engine !== 'model' && !cloudDetail) {
+    const engine = data.engine ?? 'local';
+    if (engine === 'vosr' || (isWebCloudApp && engine === 'local')) {
+      const reason = engine === 'vosr' ? vosrRuntimeReason : gpuRuntimeReason;
+      if (policy) policy.error = Error(reason);
+      upd(id, { status: 'error', error: reason });
+      await showUnavailableRuntime(engine === 'vosr' ? 'comfyCore' : 'localBridge', reason);
+    } else toast("超清放大仅桌面版支持", "err");
+    return;
+  }
   const { images } = collectUpstream(id);
   const input = images[0];
   if (!input) { toast("请把一张图片连到「超清放大」节点的左侧入口", "err"); return; }
@@ -1160,6 +1377,7 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
     toast("目标尺寸无效，请检查像素尺寸或印刷尺寸与 DPI", "err");
     return;
   }
+  if(data.engine==='vosr')return runEnhanceVosrNode(id,data,input,targetLong,policy);
   upd(id, {
     status: "running", error: undefined, progress: "准备中…", progressPct: 0, result: undefined, resultTestModel: undefined, report: undefined,
     reportDetail: undefined, detectedContentType: undefined, blockedReason: undefined,
@@ -1167,25 +1385,106 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
     estimatedVramMb: undefined, analysisMapPath: undefined, vectorGuidePath: undefined,
     fidelityScore: undefined, sourceConsistencyMae: undefined, correctedBlockRatio: undefined,
     rejectedCandidateRatio: undefined, qualityGate: undefined, productionReady: undefined,
-    qualityMessage: undefined, timedOut: undefined, resultEngine: undefined, modelLocalUsed: undefined, hybridMaskPreview: undefined, hybridUsedLocal: undefined,
+    qualityMessage: undefined, timedOut: undefined, resultEngine: undefined, modelLocalUsed: undefined, hybridMaskPreview: undefined, hybridUsedLocal: undefined, skinTextureResult: undefined,
   });
   let automaticTimeout = false;
   const started = performance.now(), signal = taskSignal(id);
-  let seedvrFallback: import('./enhanceSeedvr').SeedvrResult | undefined;
+  const assertCurrent = () => { signal?.throwIfAborted(); policy?.assertCurrent?.(); };
+  let seedvrFallback: SeedvrResult | undefined;
   let redraw: EnhanceModelStage | undefined;
   let localInput = input;
   try {
     const enhance = useSettings.getState().settings.enhance;
     let inputSize = await imageDims(input);
+    let nativeInput: Awaited<ReturnType<typeof imagePixelBytes>> | undefined;
+    if (!inputSize && isTauri && (data.engine ?? 'local') === 'local') {
+      signal?.throwIfAborted();
+      const { localTiffSourceHint, localTiffDimensions } = await import('./localEnhanceInput');
+      if (await localTiffSourceHint(input, signal)) {
+        nativeInput = await (await import('./imagePixels')).imagePixelBytes(input, signal);
+        inputSize = localTiffDimensions(nativeInput.bytes);
+      }
+    }
     if (!inputSize) throw new Error("无法读取输入图片尺寸，请换用有效的 PNG、JPEG、WebP 或 TIFF 图片");
     signal?.throwIfAborted();
     const engine = data.engine ?? 'local';
-    const hybridFormat = data.outputFormat;
-    // 分区的中间图为无损 8 位 PNG，最终再按所选格式编码。
-    if (engine === 'hybrid') data = { ...data, outputFormat: 'png', bitDepth: 8 };
     const scale = targetLong / Math.max(inputSize.w, inputSize.h);
     const target = { width: Math.max(1, Math.round(inputSize.w * scale)), height: Math.max(1, Math.round(inputSize.h * scale)) };
     const dpi = typeof data.target !== 'string' && tObj.mode === 'print' ? tObj.dpi ?? 300 : 72;
+    if (cloudDetail) {
+      if (scale <= 1) throw Error('云版本机放大的目标尺寸必须大于原图');
+      if (data.outputFormat === 'tiff' || data.bitDepth === 16) throw Error('云版本机放大支持 8 位 PNG 和 JPEG，请调整输出格式');
+      const { requireCloudSpace } = await import('../platform/cloudSession');
+      const { resolveCloudAssetUrl, uploadCloudAsset } = await import('../platform/files');
+      const { getLocalBridgeStatus, requestTransferAndRun } = await import('../platform/localBridgeClient');
+      const space = requireCloudSpace();
+      const assertCloudCurrent = () => {
+        assertCurrent();
+        if (requireCloudSpace() !== space) throw Error('工作空间已切换，请重新运行');
+      };
+      const bridgeStatus = await getLocalBridgeStatus();
+      assertCloudCurrent();
+      if (bridgeStatus === 'offline') {
+        await showUnavailableRuntime('localBridge', gpuRuntimeReason);
+        throw Error(gpuRuntimeReason);
+      }
+      if (bridgeStatus !== 'paired') throw Error('请先输入本机算力引擎显示的六位配对码');
+      const canonical = resolveCloudAssetUrl(input);
+      const workspacePrefix = `/api/workspace/${encodeURIComponent(space)}/assets/`;
+      let source = canonical;
+      if (source && !new URL(source, location.href).pathname.startsWith(workspacePrefix)) {
+        throw Error('素材属于其他工作空间');
+      }
+      if (!source) {
+        const { imagePixelBytes } = await import('./imagePixels');
+        const { bytes, mime } = await imagePixelBytes(input, signal);
+        assertCloudCurrent();
+        source = await uploadCloudAsset(new Blob([new Uint8Array(bytes)], { type: mime }), 'upscale-input', space);
+      }
+      assertCloudCurrent();
+      const { blendOriginalRatio: ratio } = resolveLocalUpscaleParams({ upscaleSemanticMode: 'detailed', detailStrength: data.detailStrength });
+      upd(id, { progress: '本机算力桥放大中…', progressPct: undefined });
+      const sourceId = source.slice(source.lastIndexOf('/') + 1);
+      const receipt = await requestTransferAndRun(space, sourceId, 'local_upscale', {
+        targetLongEdge: Math.max(target.width, target.height),
+        format: ratio > 0.001 ? 'png' : data.outputFormat ?? 'png',
+      });
+      assertCloudCurrent();
+      const resultPath = workspacePrefix + receipt.assetId;
+      let url = assetUrl(resultPath);
+      let blendedDataUrl: string | undefined;
+      let resultSize = { w: target.width, h: target.height };
+      if (ratio > 0.001) {
+        upd(id, { progress: '双三次对齐并回融原图…', progressPct: 95 });
+        blendedDataUrl = await blendLocalUpscalePng(source, url, target, ratio, assertCloudCurrent);
+        if (data.outputFormat === 'jpeg') {
+          const { convertImage } = await import('./utils');
+          blendedDataUrl = await convertImage(blendedDataUrl, 'jpeg');
+        }
+        assertCloudCurrent();
+        const mime = data.outputFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+        const finalAsset = await uploadCloudAsset(
+          new Blob([new Uint8Array(dataUrlToBytes(blendedDataUrl))], { type: mime }),
+          data.outputFormat === 'jpeg' ? 'upscaled.jpg' : 'upscaled.png',
+          space,
+        );
+        assertCloudCurrent();
+        url = assetUrl(finalAsset);
+      } else {
+        const measured = await imageDims(url);
+        assertCloudCurrent();
+        if (!measured || measured.w !== target.width || measured.h !== target.height) throw Error('本机算力桥返回的图片尺寸与目标不一致');
+        resultSize = measured;
+      }
+      const elapsedMs = performance.now() - started;
+      const report = ratio > 0.001 ? `更多细节 · 原图回融 ${Math.round(ratio * 100)}%` : '更多细节 · 本机放大';
+      upd(id, { status: 'done', result: url, resultW: resultSize.w, resultH: resultSize.h,
+        elapsedMs, progress: undefined, progressPct: 100, resultEngine: 'local', report });
+      collectToLibrary('image', [blendedDataUrl ?? url], { prompt: report, model: '本机放大', nodeId: id, durationMs: elapsedMs },
+        () => ({ assertCurrent: assertCloudCurrent }));
+      notifyDone('超清放大');
+      return;
+    }
     if (engine === 'model') {
       const card = resolveModelCard('image', data.imageModelId);
       if (data.imageModelId && data.imageModelId !== (data.imageModelId.includes('::') ? modelKey(card.id, card.model) : card.id)) {
@@ -1319,94 +1618,30 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
     const estimate = estimateEnhanceResources(inputSize.w, inputSize.h, data, enhance.tileOverlap);
     // 16K 横竖图仍可运行；只拦截会让最终像素缓冲和融合工作集失控的异常自定义/印刷尺寸。
     checkEnhanceSafety(estimate);
-    const { bytes, converted: inputConversion } = await (await import('./imagePixels')).imagePixelBytes(localInput, signal, stage => upd(id, { progress: stage }));
-    const { resolveLocalModel, modelStatus, modelFilePath } = await import("./localModelRegistry");
-    // 四档路由：默认优先保真。海报/人像先走单主模型，只有用户手动增加细节或印刷精修才启用第二模型。
-    const ROUTE: Record<string, { main: string; detail?: string }> = {
-      fast: { main: "nomosuni-span-multijpg-fp32" },
-      balanced: { main: "nomoswebphoto-esrgan-fp32", detail: "ultrasharpv2-lite-fp32" },
-      portrait: { main: "nomoswebphoto-realplksr-fp32", detail: "ultrasharpv2-lite-fp32" },
-      // 专业档默认仍走单主模型 + 确定性多算法保真链；第二神经模型只在手动开启时运行。
-      professional: { main: "nomoswebphoto-esrgan-fp32", detail: "ultrasharpv2-lite-fp32" },
-    };
-    const route = ROUTE[data.preset] ?? ROUTE.balanced;
-    const main = await resolveLocalModel(route.main);
-    let detailPath: string | undefined;
-    let detailWeight = 0;
-    let detailNote = "";
-    const requestedDetail = data.detailStrength === 45 ? 0 : data.detailStrength;
-    const targetRatio = targetLong / Math.max(inputSize.w, inputSize.h);
-    // UltraSharp V2 公开权重为非商业许可：不能作为生产档的静默默认依赖。
-    // 仅在用户明确把细节强度调到 >0 时启用；默认生产链由主模型 + 硬边结构保护完成。
-    const manualDetail = requestedDetail > 0;
-    const allowDetail = manualDetail && Boolean(route.detail) && targetRatio <= 8;
-    if (route.detail && allowDetail) {
-      const cm = data.contentMode ?? "auto";
-      const ds = requestedDetail;
-      // DAT2 耗时高且可能制造纹理，仅在用户明确选择插画并手动增强时启用。
-      const useManualDat2 = manualDetail && data.preset === "professional" && cm === "illustration";
-      const detail = await resolveLocalModel(useManualDat2 ? "ultrasharpv2-dat2-fp32" : route.detail);
-      detailPath = detail.path;
-      detailNote = ` · 手动细节:${detail.model.displayName}（${detail.model.license}，不可作为商业内置模型）`;
-      // [海报·文化墙, 专业印刷]，按内容类型（文档 §4.6 初始参数；平滑区会被内容掩膜再压到 0）
-      const W: Record<string, [number, number]> = {
-        // DAT2 的高频贡献显著强于 Lite，专业档不能沿用“档位越高权重越大”的直觉。
-        // 这些保守初值再叠加 Rust 侧逐像素质量守卫，优先避免渐变网纹、文字双边和皮肤砂纸化。
-        auto: [0.14, 0.14], photo: [0.1, 0.1], illustration: [0.22, 0.22], poster: [0.18, 0.18], portrait: [0.08, 0.08],
-      };
-      const [b, p] = W[cm] ?? W.auto;
-      // 细节强度 >0 = 手动覆盖融合权重（封顶 0.8 防塑料感）；0 = 自动查表。
-      // 旧数据的占位默认是 45（当时无 UI、从未生效）→ 视同 0=自动，保持老画布行为不变
-      const manualCap = data.preset === "professional" ? 0.45 : 0.65;
-      const autoWeight = data.preset === "professional" ? p : b;
-      // 负数是 Rust 管线内部约定：绝对值为基准，结合本次真实内容分析再调权；显式内容模式/手动强度保持正数。
-      detailWeight = manualDetail ? Math.min(ds / 100, manualCap) : cm === "auto" ? -autoWeight : autoWeight;
-    } else if (route.detail) {
-      detailNote = targetRatio > 8
-        ? " · 目标超过源图 8×，已关闭细节模型以避免文字/皮肤伪纹理"
-        : " · 生产保真：单主模型 + 文字/几何硬边保护（细节模型仅手动开启）";
-    }
+    const { bytes, mime: inputMime, converted: inputConversion } = nativeInput ?? await (await import('./imagePixels')).imagePixelBytes(localInput, signal, stage => upd(id, { progress: stage }));
+    const { resolveLocalModel } = await import("./localModelRegistry");
+    const main = await resolveLocalModel("localsr-photo-s").catch(async error => {
+      if (engine === 'local' && !signal?.aborted) await showUnavailableRuntime('gpuUpscale', gpuRuntimeReason);
+      throw error;
+    });
     const outDir = await assetsDir();
     const { join } = await import("@tauri-apps/api/path");
     const ext = data.outputFormat === "tiff" ? "tif" : data.outputFormat === "jpeg" ? "jpg" : "png";
     const outPath = await join(outDir, `${Date.now()}_${uid(6)}.${ext}`);
-    // 去压缩预处理（批次2）：auto=按 jpegScore 自动 / on=强制 / off=关闭；模型缺失仅降级不阻断
-    let dejpgPath: string | undefined;
-    if ((data.dejpeg ?? "auto") !== "off") {
-      dejpgPath = await resolveLocalModel("dejpg-realplksr-1x").then((r) => r.path).catch(() => undefined);
-    }
-    // 人脸分支（人像档，文档 §11）：SCRFD 检测 + FaceUpDAT 中脸增强；GFPGAN/CodeFormer 为可选模型——
-    // 只在已在位时传路径（不触发 ~350MB 的静默下载），未下载时 Rust 侧记日志降级
-    let faceDetectPath: string | undefined;
-    let faceUpscalePath: string | undefined;
-    let faceRestorePath: string | undefined;
-    if (data.preset === "portrait") {
-      faceDetectPath = await resolveLocalModel("scrfd-2.5g").then((r) => r.path).catch(() => undefined);
-      const fr = data.faceRestore ?? "identity";
-      if (fr === "faceup") {
-        faceUpscalePath = await resolveLocalModel("faceupdat-4x-fp32").then((r) => r.path).catch(() => undefined);
-      }
-      if (fr === "gfpgan" || fr === "codeformer") {
-        const optId = fr === "gfpgan" ? "gfpgan-v1.4" : "codeformer";
-        const st = await modelStatus(optId);
-        if (st.downloaded) faceRestorePath = (await modelFilePath(optId)) ?? undefined;
-      }
-    }
+    const ratio = detailed && targetLong > Math.max(inputSize.w, inputSize.h)
+      ? resolveLocalUpscaleParams({ upscaleSemanticMode: 'detailed', detailStrength: data.detailStrength }).blendOriginalRatio
+      : 0;
+    const blendOutput = ratio > 0.001;
+    const rawSrPath = blendOutput ? await join(outDir, `${Date.now()}_${uid(6)}_sr.png`) : outPath;
+    const temporaryPaths = blendOutput ? [rawSrPath] : [];
     const cfg = {
       scale: main.model.scale,
       tileSize: estimate.tileSize,
-      // 专业印刷档 overlap 48（文档 §21.3），其余档用全局设置（默认 32）
-      tileOverlap: data.preset === "professional" ? 48 : enhance.tileOverlap,
+      tileOverlap: enhance.tileOverlap,
       targetLongEdge: targetLong,
-      detailModelPath: detailPath,
-      detailWeight,
-      dejpeg: data.dejpeg ?? "auto",
-      dejpegModelPath: dejpgPath,
+      detailWeight: 0,
+      dejpeg: "off",
       bitDepth: data.bitDepth ?? 8,
-      faceDetectModelPath: faceDetectPath,
-      faceUpscaleModelPath: faceUpscalePath,
-      faceRestore: data.faceRestore ?? "identity",
-      faceRestoreModelPath: faceRestorePath,
       outputFormat: data.outputFormat,
       outputDpi: typeof data.target !== "string" && tObj.mode === "print" ? tObj.dpi ?? 300 : 72,
       emitAssets: true,
@@ -1440,11 +1675,58 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
         pipeline: string; quality: { contentType: string; jpegScore: number; edgeDensity: number; hardEdgeRatio: number; flatRatio: number; noise: number; blur: number } | null;
         fidelity: { sourceMaeBefore: number; sourceMaeAfter: number; correctedBlockRatio: number; candidateRejectedRatio: number; maxCorrection: number; score: number } | null;
         analysisPath: string | null; vectorGuidePath: string | null; faceReport: string | null;
-      }>("enhance_upscale", { taskId: id, inputBytes: bytes, outPath, modelPath: main.path, config: cfg, onEvent });
+      }>("enhance_upscale", { taskId: id, inputBytes: bytes, outPath: rawSrPath, modelPath: main.path,
+        config: blendOutput ? { ...cfg, outputFormat: "png", bitDepth: 8 } : cfg, onEvent }).catch(async error => {
+        if (engine === 'local' && !signal?.aborted && /加载模型失败|onnxruntime.*(?:dll|not found)|directml.*(?:dll|不可用|not found)|command.*enhance_upscale.*not found/i.test(errMsg(error))) {
+          await showUnavailableRuntime('gpuUpscale', gpuRuntimeReason);
+        }
+        throw error;
+      });
       signal?.throwIfAborted();
       // 本地推理已结束；后续分区使用自己的取消信号，不再受原生看门狗影响。
       window.clearTimeout(watchdog);
-      const url = assetUrl(result.outPath);
+      let finalPath = result.outPath;
+      if (blendOutput) {
+        assertCurrent();
+        upd(id, { progress: '双三次对齐并回融原图…', progressPct: 95 });
+        const quietEvent = new Channel<SrEvent>();
+        const saveAtSourceSize = (inputBytes: Uint8Array, path: string, longEdge: number, format: typeof cfg.outputFormat, bitDepth: number) =>
+          invoke<{ outPath: string; width: number; height: number }>('enhance_upscale', {
+            taskId: id, inputBytes, outPath: path, modelPath: main.path, onEvent: quietEvent,
+            config: { ...cfg, scale: 1, targetLongEdge: longEdge, outputFormat: format, bitDepth, emitAssets: false },
+          });
+
+        let source = localInput;
+        let sourceUrl: string | undefined;
+        try {
+          if (nativeInput) {
+            // WebView 无法解码 TIFF，原生编码器在原尺寸转换，供回融取样。
+            const sourcePng = await join(outDir, `${Date.now()}_${uid(6)}_source.png`);
+            temporaryPaths.push(sourcePng);
+            assertCurrent();
+            const converted = await saveAtSourceSize(bytes, sourcePng, Math.max(inputSize.w, inputSize.h), 'png', 8);
+            source = assetUrl(converted.outPath);
+          } else {
+            source = sourceUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: inputMime }));
+          }
+          const png = await blendLocalUpscalePng(source, assetUrl(result.outPath), result, ratio, assertCurrent);
+          const merged = dataUrlToBytes(png);
+          temporaryPaths.push(outPath);
+          if ((cfg.outputFormat ?? 'png') === 'png' && cfg.bitDepth === 8) {
+            const { writeFile } = await import('@tauri-apps/plugin-fs');
+            assertCurrent();
+            await writeFile(outPath, merged);
+          } else {
+            assertCurrent();
+            await saveAtSourceSize(merged, outPath, Math.max(result.width, result.height), cfg.outputFormat ?? 'png', cfg.bitDepth);
+          }
+          assertCurrent();
+          finalPath = outPath;
+        } finally {
+          if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        }
+      }
+      const url = assetUrl(finalPath);
       const q = result.quality;
       // 目标不大于源图时 Rust 只做面积平均缩放，不产生 fidelity；这条路径按 100 分通过。
       let fidelityScore: number | undefined = result.fidelity ? Math.round(result.fidelity.score * 100) : 100;
@@ -1457,7 +1739,7 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
         ? `生产门禁通过（保真 ${fidelityScore}）`
         : qualityGate === "warning"
           ? `保真 ${fidelityScore}：需要人工检查文字、Logo 和细线，结果未自动入库`
-          : `保真 ${fidelityScore}：未通过生产门禁，建议改用单主模型/降低细节强度后重跑`;
+          : `保真 ${fidelityScore}：未通过生产门禁，建议对照原图检查文字和边缘`;
       const contentLabels = { photo: "照片", illustration: "插画", poster: "海报" };
       const detectedContentType = q && (q.contentType === "photo" || q.contentType === "illustration" || q.contentType === "poster") ? q.contentType : undefined;
       const qLine = q ? ` · 类型:${detectedContentType ? contentLabels[detectedContentType] : q.contentType} 边缘:${Math.round(q.edgeDensity * 100)}% 硬边:${Math.round(q.hardEdgeRatio * 100)}% 色块:${Math.round(q.flatRatio * 100)}% 压缩:${Math.round(q.jpegScore * 100)}%` : "";
@@ -1469,10 +1751,15 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
       const resizeOnly = /未跑超分|未运行模型|仅.*缩放/.test(result.pipeline);
       const summary = [
         ...(/回退|降级/.test(result.pipeline) || steps.some((step) => /回退|降级/.test(step)) ? ["已回退"] : []),
+        ...(applied.some((step) => /规则条纹抑制/.test(step)) ? ["抑纹"] : []),
+        ...(applied.some((step) => /结构保护去噪/.test(step)) ? ["结构去噪"] : []),
         ...(applied.some((step) => /去纹理/.test(step)) ? ["去纹理"] : []),
+        ...(applied.some((step) => /防色带/.test(step)) ? ["防色带"] : []),
         ...(applied.some((step) => /防振铃|硬边.*钳制/.test(step)) ? ["防振铃"] : []),
       ];
       if (!summary.length) summary.push(resizeOnly ? "仅缩放" : "本地处理");
+      if (blendOutput) summary.unshift(`原图回融 ${Math.round(ratio * 100)}%`);
+      const elapsedMs = seedvrFallback || redraw || blendOutput ? performance.now() - started : result.elapsedMs;
       const inputMatch = result.pipeline.match(/模型输入(?:为原图)?[\s：:]*(\d+)\s*[×xX*]\s*(\d+)/);
       const modelInput = result.modelInput?.every((n) => Number.isFinite(n) && n > 0) ? result.modelInput : inputMatch ? [Number(inputMatch[1]), Number(inputMatch[2])] : undefined;
       const modelInputText = resizeOnly ? "未运行模型（仅缩放）" : modelInput ? modelInput.join("×") : "未提供";
@@ -1482,66 +1769,44 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
       const jpegState = cfg.dejpeg === "off" ? "未执行（已关闭）" : resizeOnly ? "未执行（仅缩放）"
         : jpegSteps.length ? (jpegSteps.some((step) => notApplied.test(step)) ? jpegSteps.join("；") : "已执行")
           : result.steps ? "未执行（本次步骤未包含去 JPEG）" : "旧引擎未报告执行状态";
-      const faceState = result.faceReport || (resizeOnly ? "未执行（仅缩放）" : data.preset !== "portrait" ? "未启用（仅人像档开启）" : "未报告人脸处理结果，请核对人脸区域");
+      const faceState = result.faceReport;
       let reportDetail = [
         ...(inputConversion ? [inputConversion] : []),
         ...(redraw ? [enhanceModelDetail(redraw, result.width, result.height, result.elapsedMs)] : []),
         ...(seedvrFallback ? ['SeedVR2 输出空白，已改用本地放大', enhanceSeedvrDetail(seedvrFallback, data.seedvrDitModel)] : []),
-        '方式：本地放大',
+        `方式：本地放大 · ${main.model.displayName}`,
         `处理步骤：\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n") || "  未提供"}`,
         `各步耗时：\n${timingText}`,
         `模型输入：${modelInputText}`,
         `内容判断：${detectedContentType ? contentLabels[detectedContentType] : "未提供"}`,
         `去 JPEG：${jpegState}`,
-        `人脸处理：${faceState}`,
-        `完整管线：${result.pipeline}${detailNote}`,
-        `${qualityMessage} · ${result.backend} · Tile ${result.tileSizeUsed}×${result.tiles} · 显存估算${result.estimatedVramMb}MB · 总耗时 ${(result.elapsedMs / 1000).toFixed(1)} 秒 · ${result.width}×${result.height}${qLine}${assetLine}`,
+        ...(faceState ? [`人脸处理：${faceState}`] : []),
+        `完整管线：${result.pipeline}`,
+        ...(blendOutput ? [`更多细节 · 双三次对齐后回融原图 ${Math.round(ratio * 100)}%（保真分为回融前的引擎测量）`] : []),
+        `${qualityMessage} · ${result.backend} · Tile ${result.tileSizeUsed}×${result.tiles} · 显存估算${result.estimatedVramMb}MB · 总耗时 ${(elapsedMs / 1000).toFixed(1)} 秒 · ${result.width}×${result.height}${qLine}${assetLine}`,
       ].join("\n");
-      let finalUrl = url, hybrid: import('./enhanceHybrid').HybridResult | undefined;
-      let hybridOutput: Awaited<ReturnType<typeof storeEnhanceOutput>> | undefined, hybridMaskPreview: string | undefined;
-      if (engine === 'hybrid') {
-        const { hybridUpscale } = await import('./enhanceHybrid');
-        const { readImagePixels, pixelsPng } = await import('./imagePixels');
-        upd(id, { progress: '本地放大完成 → 分区与矢量回渲', progressPct: undefined });
-        const source = await readImagePixels(input, { signal }), local = await readImagePixels(url, { signal });
-        signal?.throwIfAborted();
-        hybrid = await hybridUpscale({ width: source.width, height: source.height, rgba: source.data },
-          { width: local.width, height: local.height, rgba: local.data }, { colorCount: data.vectorColorCount }, {
-            signal, onProgress: message => { if (!signal?.aborted) upd(id, { progress: message, progressPct: undefined }); },
-            createPixelWorker: () => new Worker(new URL('./enhanceHybrid.ts', import.meta.url), { type: 'module', name: 'momo-enhance-hybrid' }),
-          });
-        signal?.throwIfAborted();
-        hybridMaskPreview = await pixelsPng({ width: hybrid.maskPreview.width, height: hybrid.maskPreview.height, data: hybrid.maskPreview.rgba });
-        const png = hybrid.usedLocal ? url : await pixelsPng({ width: hybrid.pixels.width, height: hybrid.pixels.height, data: hybrid.pixels.rgba });
-        if (!hybrid.usedLocal || hybridFormat !== 'png') { hybridOutput = await storeEnhanceOutput(png, hybridFormat, dpi, signal); finalUrl = hybridOutput.url; }
-        signal?.throwIfAborted();
-        if (!hybrid.usedLocal) {
-          fidelityScore = undefined;
-          qualityGate = 'passed'; productionReady = true; qualityMessage = '分区放大全图回评与接缝检查通过';
-        }
-        reportDetail = `${hybrid.reportDetail}\n本地像素分支（其保真分只评估本地结果）：\n${reportDetail}\n最终门禁：${qualityMessage}`;
-      }
       upd(id, {
-        status: "done", result: finalUrl, resultW: result.width, resultH: result.height,
-        elapsedMs: seedvrFallback || redraw || hybrid ? performance.now() - started : result.elapsedMs, tiles: result.tiles, tileSizeUsed: result.tileSizeUsed, estimatedVramMb: result.estimatedVramMb, progress: undefined, progressPct: 100,
+        status: "done", result: url, resultW: result.width, resultH: result.height,
+        elapsedMs, tiles: result.tiles, tileSizeUsed: result.tileSizeUsed, estimatedVramMb: result.estimatedVramMb, progress: undefined, progressPct: 100,
         fidelityScore,
-        sourceConsistencyMae: hybrid && !hybrid.usedLocal ? hybrid.metrics.fidelity!.maeRGB / 255 : result.fidelity?.sourceMaeAfter,
+        sourceConsistencyMae: result.fidelity?.sourceMaeAfter,
         correctedBlockRatio: result.fidelity?.correctedBlockRatio,
         rejectedCandidateRatio: result.fidelity?.candidateRejectedRatio,
         qualityGate, productionReady, qualityMessage, timedOut: false, resultEngine: engine, modelLocalUsed: !!redraw, resultTestModel: !!redraw && isMockCard(redraw.card),
-        hybridMaskPreview, hybridUsedLocal: hybrid?.usedLocal,
         analysisMapPath: result.analysisPath ?? undefined,
         vectorGuidePath: result.vectorGuidePath ?? undefined,
         detectedContentType,
-        report: hybrid ? hybrid.report : redraw ? `模型重绘→本地 · ${redraw.card.model} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : seedvrFallback ? `已改用本地${seedvrFallback.warmup.suspected ? ' · 含预热' : ''} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : `${summary.slice(0, 2).join(" · ")} · ${(result.elapsedMs / 1000).toFixed(1)} 秒`,
+        report: redraw ? `模型重绘→本地 · ${redraw.card.model} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : seedvrFallback ? `已改用本地${seedvrFallback.warmup.suspected ? ' · 含预热' : ''} · ${((performance.now() - started) / 1000).toFixed(1)} 秒` : `${summary.slice(0, 2).join(" · ")} · ${(elapsedMs / 1000).toFixed(1)} 秒`,
         reportDetail,
       });
+      if (blendOutput) temporaryPaths.pop(); // 成品已交付，清理只处理临时文件。
       // 只有通过生产门禁的结果自动入库；警告/失败结果仍保留在节点，可预览或人工确认后保存。
       if (productionReady) {
         try {
           const { assetToDataUrl } = await import("./services/assetFiles");
-          const dataUrl = hybridOutput?.dataUrl ?? await assetToDataUrl(result.outPath);
-          collectToLibrary("image", [dataUrl], { prompt: `${hybrid ? '分区放大' : redraw ? '模型重绘 → 本地放大' : '超清放大'} ${result.width}×${result.height}`, model: redraw ? `${redraw.card.model} → ${main.model.displayName}` : main.model.displayName, testModel: redraw && isMockCard(redraw.card) ? true : undefined, nodeId: id, durationMs: redraw || hybrid ? performance.now() - started : result.elapsedMs });
+          const dataUrl = await assetToDataUrl(finalPath);
+          if (blendOutput) assertCurrent();
+          collectToLibrary("image", [dataUrl], { prompt: `${redraw ? '模型重绘 → 本地放大' : '超清放大'} ${result.width}×${result.height}`, model: redraw ? `${redraw.card.model} → ${main.model.displayName}` : main.model.displayName, testModel: redraw && isMockCard(redraw.card) ? true : undefined, nodeId: id, durationMs: elapsedMs }, blendOutput ? () => ({ assertCurrent }) : undefined);
         } catch (e) {
           console.warn("[超清放大] 资产库收录失败", e);
         }
@@ -1553,13 +1818,17 @@ export async function runEnhanceLocal(id: string, policy?: CanvasRunnerPolicy) {
     } finally {
       window.clearTimeout(watchdog);
       signal?.removeEventListener("abort", onCancel);
+      if (temporaryPaths.length) {
+        const { remove } = await import("@tauri-apps/plugin-fs");
+        await Promise.allSettled(temporaryPaths.map(path => remove(path)));
+      }
     }
   } catch (e) {
     if (policy) policy.error = e;
     if (redraw) upd(id, { report: `模型已重绘 · ${isAbortError(e) ? '已停止' : '后续失败'}`,
       reportDetail: enhanceModelDetail(redraw, 0, 0, undefined, [`${isAbortError(e) ? '后续处理已停止' : '后续处理未完成'}：${errMsg(e)}；模型已成功调用一次，不会自动重试。`]) });
     if (automaticTimeout) {
-      const msg = "超清放大超过动态安全时限，已在 Tile 边界自动停止。请改用更小 Tile、较低目标尺寸，或关闭手动细节模型后重试。";
+      const msg = "超清放大超过动态安全时限，已在 Tile 边界自动停止。请减小分块或目标尺寸后重试。";
       upd(id, { status: "error", error: msg, progress: undefined, progressPct: undefined, timedOut: true, productionReady: false, qualityGate: "failed", qualityMessage: msg });
       pushError("超清放大 · 超时保护", msg);
       return;
@@ -1756,11 +2025,12 @@ export async function runVideoGen(id: string, policy?: CanvasRunnerPolicy) {
   const data = node.data as VideoGenData;
   if (data.status === "running") return;
   const { texts, images, videos, audios } = collectUpstream(id);
-  const prompt = (data.prompt ?? "").trim() || texts.join("\n");
-  if (!prompt && !images.length) {
+  const basePrompt = (data.prompt ?? "").trim() || texts.join("\n");
+  if (!basePrompt && !images.length) {
     toast("请输入视频描述，或连接提示词/图片节点", "err");
     return;
   }
+  const prompt = [basePrompt, ...creativeInstructions(data.creativeContext, true)].filter(Boolean).join("\n");
   if (!policy?.strict) upd(id, { status: "running", error: undefined, progress: "提交任务…", resultUrl: undefined, resultUrls: undefined, picked: 0 });
   let primaryCard: ModelCard | null = null;
   const t0 = Date.now();
@@ -2346,7 +2616,7 @@ export async function llmTextTransform(
   text: string,
   image?: string,
 ): Promise<string> {
-  return trackRunCommand('提示词工具',{nodeId:useBoard.getState().nodes.find(n=>n.selected)?.id,boardId:useBoard.getState().activeId,reopen:()=>useUi.getState().setAgentOpen(true)},async()=>{
+  return trackRunCommand('提示词工具',{nodeId:useBoard.getState().nodes.find(n=>n.selected)?.id,boardId:useBoard.getState().activeId},async()=>{
   const card = resolveModelCard("chat");
   const caption = isCaptionOp(op);
   const system =
@@ -3164,7 +3434,7 @@ ${story.slice(0, 24000)}`,
 }
 
 /** 一键铺节点：每个分镜建一个生成节点并连到对应单镜端口 */
-export function spawnShotNodes(id: string, kind: "imageGen" | "videoGen") {
+export function spawnShotNodes(id: string, kind: "imageGen" | "videoGen", options?: { index?: number; reuse?: boolean }) {
   const s = useBoard.getState();
   const node = s.nodes.find((n) => n.id === id);
   if (!node) return;
@@ -3178,14 +3448,21 @@ export function spawnShotNodes(id: string, kind: "imageGen" | "videoGen") {
   const baseY = node.position.y + (parent?.position.y ?? 0);
   // 分镜节点上游接入的图片（角色卡/角色图）同步连给每个生成节点 → 全片角色/风格一致
   const refEdges = s.edges.filter((ed) => ed.target === id && srcOutType(ed, s.nodes) === "image");
+  const byId = new Map(s.nodes.map(item => [item.id, item]));
+  const existing = new Set(s.edges.filter(edge => edge.source === id && byId.get(edge.target)?.type === kind).map(edge => edge.sourceHandle));
+  let created = 0;
   data.shots.forEach((_, i) => {
+    if ((options?.index != null && options.index !== i) || (options?.reuse && existing.has(`shot-${i}`))) return;
     const bs = useBoard.getState();
-    const nid = bs.addNode(kind, { x: baseX, y: baseY + i * (kind === "videoGen" ? 300 : 330) });
+    const anchor = { x: baseX + (options?.reuse && kind === "videoGen" ? 410 : 0), y: baseY + i * (kind === "videoGen" ? 300 : 330) };
+    const position = options?.reuse ? findNodePlacement({ nodes: bs.nodes, anchor, size: estimateNodeSize({ type: kind }), direction: "down" }) : anchor;
+    const nid = bs.addNode(kind, position);
     bs.connectNodes(id, nid, "in", `shot-${i}`);
     for (const re of refEdges) bs.connectNodes(re.source, nid, "in", re.sourceHandle ?? "out");
+    created++;
   });
   toast(
-    `已按 ${data.shots.length} 个分镜铺好${kind === "videoGen" ? "生成视频" : "生成图像"}节点${refEdges.length ? "（角色参考图已连给每一镜）" : ""}`,
+    created ? `已创建 ${created} 个${kind === "videoGen" ? "视频" : "生图"}节点` : "镜头已有对应的生成节点",
     "ok",
   );
 }

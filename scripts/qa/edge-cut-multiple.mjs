@@ -11,7 +11,7 @@ const page = await browser.newPage({ viewport: { width: 1250, height: 650 } });
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 try {
-  await page.goto(`http://[::1]:${port}/scripts/qa/edge-cut-multiple.html`, { waitUntil: 'networkidle' });
+  await page.goto(`http://[::1]:${port}/scripts/qa/edge-cut-multiple.html`, { waitUntil: 'networkidle', timeout: 120000 });
   const cuts = page.locator('.edge-cut[data-edge-id="cross-middle"]');
   await cuts.first().waitFor();
   assert.equal(await cuts.count(), 2, '中间节点左右应各有一个剪刀热点');

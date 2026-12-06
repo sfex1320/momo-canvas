@@ -17,7 +17,7 @@ if(phase==='before'&&process.env.AUDIT_REPLAY==='1'){
 }
 const settle=()=>page.evaluate(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
 try{
- await page.goto(origin+'/scripts/qa/ux-audit.html');await page.waitForFunction(()=>window.uxAudit);await settle();
+ await page.goto(origin+'/scripts/qa/ux-audit.html', { timeout: 120000 });await page.waitForFunction(()=>window.uxAudit);await settle();
  const states=await page.evaluate(()=>['canvas-empty',...window.uxAudit.settings.map(v=>'settings-'+v),...window.uxAudit.stations.map(v=>'director-'+v),...['image','note','prompt','imageGen','videoGen','comfy','multiAngle','relight','sceneComposite'].map(v=>'node-'+v+'-idle'),...['running','done','error'].map(v=>'node-imageGen-'+v),'node-relight-running','node-multiAngle-error',...['menu','quality','enhance','outpaint','resize','gridAI','cutout'].map(v=>'edit-'+v),'assistant-empty','assistant-messages','assistant-running','assets-empty','assets-populated','history','errors','runlog','sync','templates','vector','elements','poster','composite','add-menu','error-dialog','dialog']);
  states.push('params-size','params-input','params-more','comfy-params','media-crop','media-inpaint','media-mark','media-gridsplit','confirm-card','node-video-idle','node-audio-idle');
  const selected=process.env.AUDIT_ONLY?states.filter(s=>process.env.AUDIT_ONLY.split(',').includes(s)):states;

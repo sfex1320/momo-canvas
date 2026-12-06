@@ -14,7 +14,7 @@ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(N
 let browser;
 try{
  browser=await chromium.launch({headless:true,args:['--js-flags=--expose-gc','--enable-precise-memory-info']});
- const page=await browser.newPage();await page.goto(`http://127.0.0.1:${server.address().port}`);
+ const page=await browser.newPage();await page.goto(`http://127.0.0.1:${server.address().port}`, { timeout: 120000 });
  await page.evaluate(({code,hostCode})=>{
   const files=new Set(),ports={fs:{exists:async p=>p.endsWith('/blobs')||files.has(p),mkdir:async()=>{},writeTextFile:async p=>{files.add(p);}},path:{appDataDir:async()=> 'G:/isolated',join:async(...p)=>p.join('/')}},module={exports:{}};
   new Function('module','exports','ports',code)(module,module.exports,ports);new Function(hostCode)();

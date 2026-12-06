@@ -47,7 +47,11 @@ try {
   assert.equal(JSON.parse(configs.zcode).mcpServers.momo.headers.Authorization,'Bearer test-token');
   assert.ok(configs.codex.includes('\nurl = '));assert.ok(!configs.codex.includes('\\n'));
   const instruction=m.localMcpSetupPrompt(q.info);
-  for(const text of ['enhanceLocal','vectorize','seedvr','付费方式需在 MOMO 内手动运行','momo_workspace'])assert.ok(instruction.includes(text),`连接指令缺少 ${text}`);
+  for(const text of ['enhanceLocal','vectorize','videoEnhance','视频放大需本机 ComfyUI/SeedVR2','付费方式需在 MOMO 内手动运行','momo_workspace'])assert.ok(instruction.includes(text),`连接指令缺少 ${text}`);
+  const engines = /放大支持 ([^（]+)（/u.exec(instruction);
+  assert.ok(engines, '连接指令须明确列出图片放大方式');
+  assert.deepEqual(engines[1].split('、'), ['local', 'vosr', 'vector', 'hybrid'], '列出当前免费图片方式，保留实验分区方式');
+  assert.ok(!/\bseedvr\b/iu.test(instruction.replace('ComfyUI/SeedVR2', '')), '图片方式不可宣传已下架的 seedvr');
   q.enabled=false;await m.refreshLocalMcp();assert.equal(m.useLocalMcpRuntime.getState().state,'off');
   console.log('通过：真实MCP工作者的过期调用拒绝、complete=false停止批次/取消任务、正常往返、配置换行和关闭清理。');
 } finally {await rm(dir,{recursive:true,force:true});delete globalThis.__mcpRuntimeQa;}

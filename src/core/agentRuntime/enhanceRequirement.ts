@@ -6,7 +6,7 @@ export type AgentEnhanceRequirement = {
   label: string;
   longEdge?: number;
   factor?: number;
-  engine?: 'local';
+  engine?: 'local' | 'vosr';
   inputNodeIds?: readonly string[];
 };
 
@@ -45,6 +45,13 @@ function targetsOtherMedia(text: string, actionIndex?: number): boolean {
   return !!media && otherMedia.test(media[0]);
 }
 
+function requestedEngine(text: string): AgentEnhanceRequirement['engine'] {
+  const positive = (pattern: RegExp) => [...text.matchAll(pattern)].some(match => !negated(text.slice(0, match.index).split(/[，,]+/u).pop() ?? ''));
+  // “VOSR 本地超分”指本机 ComfyUI 方式，不能误改成 local 算法。
+  if (positive(/\bVOSR(?:\s*2(?:\.0)?)?\b/giu)) return 'vosr';
+  if (positive(/本地\s*(?:放大|超分|高清增强)|(?:只(?:能)?(?:用|使用)|仅(?:用|使用))\s*本地/gu)) return 'local';
+}
+
 /** 只解析用户原话和已登记要求；任务自身goal、摘要及模型假设都不能生成用户约束。 */
 export function agentEnhanceRequirements(userText: string | undefined, requirementTexts: readonly string[] = [], imageNodeIds: readonly string[] = []): AgentEnhanceRequirement[] {
   const requirements: AgentEnhanceRequirement[] = [];
@@ -52,17 +59,21 @@ export function agentEnhanceRequirements(userText: string | undefined, requireme
     const normalized = normalize(original);
     for (const sentence of normalized.split(/[；;。!！?？\n]+/u)) {
       let currentAction = false, currentSource: readonly string[] | undefined;
-      const localOnly = [...sentence.matchAll(/本地\s*(?:放大|超分|高清增强)|(?:只(?:能)?(?:用|使用)|仅(?:用|使用))\s*本地/gu)].some(local => !negated(sentence.slice(0, local.index).split(/[，,]+/u).pop() ?? ''));
+      // 旧“只用本地”的整句约束保持；VOSR 仅沿本子句/同一来源承接。
+      const sentenceEngine = requestedEngine(sentence);
+      let engine: AgentEnhanceRequirement['engine'] = sentenceEngine === 'local' ? 'local' : undefined;
       for (const clause of sentence.split(/[，,]+/u)) {
         const match = action.exec(clause), scoped = sourceIds(clause, imageNodeIds);
+        if (scoped && currentSource && (scoped.length !== currentSource.length || scoped.some(id => !currentSource!.includes(id)))) engine = sentenceEngine === 'local' ? 'local' : undefined;
         if (scoped) currentSource = scoped;
-        if (targetsOtherMedia(clause, match?.index)) { currentAction = false; currentSource = undefined; continue; }
+        engine = requestedEngine(clause) ?? engine;
+        if (targetsOtherMedia(clause, match?.index)) { currentAction = false; currentSource = undefined; engine = sentenceEngine === 'local' ? 'local' : undefined; continue; }
         if (match) currentAction = !negated(clause.slice(0, match.index));
         else if (image.test(clause) && !/(?:长边|最长边|目标|输出)/u.test(clause)) currentAction = false;
         if (!currentAction) continue;
         const append = (index: number, requirement: Omit<AgentEnhanceRequirement, 'sourceText' | 'inputNodeIds'>) => {
           if (negated(clause.slice(match?.index ?? 0, index))) return;
-          requirements.push({ ...requirement, sourceText: clause.trim(), ...(localOnly ? { engine: 'local' as const } : {}), ...(currentSource ? { inputNodeIds: currentSource } : imageNodeIds.length === 1 ? { inputNodeIds: imageNodeIds } : {}) });
+          requirements.push({ ...requirement, sourceText: clause.trim(), ...(engine ? { engine } : {}), ...(currentSource ? { inputNodeIds: currentSource } : imageNodeIds.length === 1 ? { inputNodeIds: imageNodeIds } : {}) });
         };
         for (const target of clause.matchAll(/(?<![\d.])(16|8|4)\s*k\b/giu)) {
           const index = target.index!;
@@ -86,7 +97,9 @@ export function agentEnhanceRequirements(userText: string | undefined, requireme
 export function assertAgentEnhanceRequirement(data: Record<string, unknown>, source: ImageSize | undefined, requirements: readonly AgentEnhanceRequirement[], inputNodeId?: string): void {
   for (const requirement of requirements) {
     if (requirement.inputNodeIds && (!inputNodeId || !requirement.inputNodeIds.includes(inputNodeId))) continue;
-    if (requirement.engine && (data.engine ?? 'local') !== requirement.engine) throw Error(`用户要求只用本地放大到 ${requirement.label}，请用 engine:"local"；不能换用矢量放大、SeedVR2或付费模型`);
+    if (requirement.engine && (data.engine ?? 'local') !== requirement.engine) throw Error(requirement.engine === 'vosr'
+      ? `用户要求使用 VOSR 2.0 放大到 ${requirement.label}，请用 engine:"vosr"；不能换用其他方式`
+      : `用户要求只用本地放大到 ${requirement.label}，请用 engine:"local"；不能换用矢量放大、VOSR、SeedVR2或付费模型`);
     const size = validSize(source) ? source : undefined;
     const preset = requirement.longEdge === 3840 ? '4k' : requirement.longEdge === 7680 ? '8k' : requirement.longEdge === 15360 ? '16k' : undefined;
     const correction = requirement.factor !== undefined ? `请用 factor:${requirement.factor} 或换算后达到要求的 target` : preset ? `请用 target:"${preset}"` : `请用 target:{longEdge:${requirement.longEdge}}`;

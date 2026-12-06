@@ -12,7 +12,7 @@ const check=async(name,fn)=>{try{await fn();passed++;console.log('PASS '+name);}
 async function bundle(contents,mocks={},dev=true){
  const result=await build({stdin:{contents,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,loader:{'.md':'text'},logLevel:'silent',define:{'import.meta.env.DEV':String(dev)},plugins:[{name:'禁网桩',setup(b){
   b.onResolve({filter:/.*/},a=>{const name=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[name])return{path:name,namespace:'stub'};});
-  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'ts'}));
+  b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:process.cwd()}));
  }}]});
  const mod={exports:{}};new Function('module','exports','require',result.outputFiles[0].text)(mod,mod.exports,require);return mod.exports;
 }
@@ -62,14 +62,19 @@ try{
   const [plan,host,local,goal,supervisor,continuation]=await Promise.all(['plan','goalSupervisorHost','localExecutionScope','goalPlan','goalSupervisor','goalContinuationWindow'].map(n=>parse('src/core/agentRuntime/'+n+'.ts')));
   const review=await parse('src/core/agentRuntime/content.ts');
   // 抽取真实声明避免加载Store、文件服务和运行器；夹具无localExecutionScope，不触发其它本地权限路径。
+  const localScope = `import {agentFingerprint as fp} from './src/core/agentRuntime/fingerprint.ts';
+   ${declarations(local,['object','id','same','own','fileName','localKinds','proveAgentLocalImageTemplate','agentLocalExecutionKindAllowed','agentLocalExecutionHasImageProof','projectAgentLocalExecutionTaskSchema'])}`;
   const api=await bundle(`import {AGENT_IMAGE_MAX_COUNT} from './src/core/imageCount.ts';
  import {AGENT_IMAGE_OUTPUT_FIELDS,agentImageOutputFieldSchema,validateAgentImageOutputData} from './src/core/agentRuntime/imageOutputOptions.ts';
  import {AGENT_DERIVED_FIELDS,agentDerivedFieldSchema,isAgentDerivedKind,validateAgentDerivedData,validateAgentDerivedSources,assertAgentSeedvrAvailable,resolveAgentEnhanceTarget} from './src/core/agentRuntime/derivedTask.ts';
- import {getAgentDerivedCapability,agentDerivedOutputKind,isAgentPaidImageTask} from './src/core/agentRuntime/derivedCapabilities/index.ts';
-   ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','object','keys','str','list','validateAgentPlan'])}
-   ${declarations(local,['localKinds','agentLocalExecutionKindAllowed','projectAgentLocalExecutionTaskSchema'])}
-   ${declarations(goal,['clauses','negative','agentGoalProhibitedKinds','assertAgentGoalTaskScope','text','freezeAgentGoalManifest'])}
-   ${declarations(host,['futureGoalKindAllowed','agentGoalFutureTaskSchema','continuationArgsSchema','continuationDecisionSchema'])}
+ import {getAgentDerivedCapability} from './src/core/agentRuntime/derivedCapabilities/index.ts';
+ import {agentGoalTaskScope} from './src/core/agentRuntime/goalTaskScope.ts';
+ import {agentGoalProhibitedKinds,agentGoalRunProhibitedKinds} from './src/core/agentRuntime/goalMediaScope.ts';
+ import {projectAgentLocalExecutionTaskSchema} from './src/core/agentRuntime/localExecutionScope.ts';
+ import {isExactReuseRequirement} from './src/core/agentRuntime/reusedAssetEvidence.ts';
+   ${declarations(plan,['AGENT_ROLES','AGENT_FIELDS','agentPlanJsonSchema','agentGoalFutureTaskSchema','object','keys','str','list','validateAgentPlan'])}
+   ${declarations(goal,['text','freezeAgentGoalManifest'])}
+   ${declarations(host,['continuationArgsSchema','continuationDecisionSchema'])}
    ${declarations(continuation,['need','same','windowLayoutTools','agentGoalContinuationStage'])}
    import {agentFingerprint as fp} from './src/core/agentRuntime/fingerprint.ts';
    ${declarations(supervisor,['assertDistinctAgentGoalOptions','parseDecision'])}
@@ -78,7 +83,7 @@ try{
    export {validateOriginalPosterSpec} from './src/core/poster/originalPosterSchema.ts';
    ${declarations(review,['AGENT_TEXT_REVIEW_SCHEMA','agentTextReviewQuotes','agentTextReviewRules','agentTextReviewSchema'])}
    export {parseDecision,continuationDecisionSchema};
-   export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema.ts';`);
+   export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema.ts';`,{localExecutionScope:localScope});
   const fixturePath=(process.cwd()+'/work/agent-runs/20261103-codex-runtime/fixtures/codex-run-unlanded-append.json');
   const fixtureBytes=await fs.readFile(fixturePath),fixture=JSON.parse(fixtureBytes),run=freeze(fixture.run);
   const skillIds=['test-skill'],contextIds=['context-image'],tools=[{id:'canvas.arrange'}];

@@ -8,25 +8,18 @@
  *  - Skill 栈（多 Skill 串联、阶段排序、冲突检测）—— 首版单 Skill 执行
  *  - 结构化输出解析（PosterPlan / DirectorPlan）—— 首版只支持 text 输出
  *  - 预览差异 UI —— 复用现有「直接替换」链路，预览留到后续
- *  - 参考资料文件读取 —— references 暂不注入
+ * 参考资料在执行前按需读取，主索引不加载参考正文；模式选择与预算见 skillSystem。
  */
 import type { MomoSkill } from "./skillTypes";
-import { llmTextTransform } from "./runner";
 
-/** 把变量值注入 Skill 指令，拼成最终 system prompt */
+export { buildSkillSystemDetailed, compatibilitySkillWarning, SKILL_REFERENCE_BUDGET_CHARS } from "./skillSystem";
+export { prepareSkillReferences } from "./skillReferences";
+import { buildSkillSystemDetailed } from "./skillSystem";
+import { prepareSkillReferences } from "./skillReferences";
+
+/** 同步入口兼容旧调用方；执行前 await prepareSkillReferences 后共享资料缓存。 */
 export function buildSkillSystem(skill: MomoSkill, values: Record<string, string | number | boolean>): string {
-  let sys = skill.instructions;
-  // 把变量以「键: 值」形式追加到指令末尾，供模型参考
-  const filled = skill.variables
-    .filter((v) => {
-      const val = values[v.key];
-      return val !== undefined && val !== "" && !(v.type === "select" && val === "自动");
-    })
-    .map((v) => `${v.label}（${v.key}）：${values[v.key]}`);
-  if (filled.length) {
-    sys += `\n\n【本次参数】\n${filled.join("\n")}`;
-  }
-  return sys;
+  return buildSkillSystemDetailed(skill,values).system;
 }
 
 /** 从 Skill 的变量定义生成默认值表（导入后 / 选择后初始化用） */
@@ -57,7 +50,8 @@ export async function runSkill(
     // 非 text 输出的 Skill（poster-plan / director-plan）需要结构化解析，首版不支持
     throw new Error(`Skill「${skill.name}」的输出类型为 ${skill.output}，当前版本只支持文本输出 Skill`);
   }
-  const system = buildSkillSystem(skill, values);
+  const system = buildSkillSystem(await prepareSkillReferences(skill), values);
+  const { llmTextTransform } = await import('./runner');
   // isCaptionOp 判断：如果 Skill 指令里包含「分析图片/反推」且提供了 image，走 image 分支
   const isCaption = /分析.*图|反推|描述.*图|看图/.test(skill.instructions) && !!image;
   return llmTextTransform("custom", system, isCaption ? "请分析这张图片。" : text, isCaption ? image : undefined);

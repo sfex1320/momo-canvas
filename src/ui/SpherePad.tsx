@@ -162,13 +162,23 @@ export function SpherePad({
 
   return (
     <div className="sphere-control nodrag nopan nokey" data-node-interactive>
-    <div className="sp-status"><span>{mode === "light" ? "光源方位" : "相机机位"}</span><b className={`sp-side${front ? "" : " back"}`} aria-live="polite">{front ? "前面" : mode === "light" ? "背面 · 逆光" : "背面 · 拍摄背影"}</b></div>
+    <div className="sp-status"><span>{mode === "light" ? "光源方位" : "相机机位"}</span><b className={`sp-side${front ? "" : " back"}`}>{front ? "正面半球" : mode === "light" ? "背面 · 逆光" : "背面半球"}</b></div>
     <svg
       ref={ref}
       className={`sphere-pad nodrag nopan ${dimmed ? "dim" : ""}`}
       viewBox="-120 -120 240 240"
       style={{ cursor: dragging ? "grabbing" : "grab", touchAction: "none" }}
       aria-label={mode === "light" ? "拖动调整光源方位" : "拖动调整相机机位"}
+      tabIndex={0}
+      onKeyDown={e => {
+        const offsets: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+        const delta = offsets[e.key];
+        if (!delta) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const step = e.shiftKey ? 1 : 5;
+        onChange(((az + delta[0] * step + 540) % 360) - 180, Math.max(-limitEl, Math.min(limitEl, el + delta[1] * step)));
+      }}
       data-dragging={dragging || undefined}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -231,6 +241,14 @@ export function SpherePad({
         ) : null}
       </g>
       <circle r={CORE} className="sp-core-ring" />
+      {!thumb && <g className="sp-subject-guide" pointerEvents="none">
+        <path d="M-24 25 V15 Q-24 4 0 3 Q24 4 24 15 V25Z" /><circle cy={-11} r={12} />
+        <path className="sp-target-ticks" d="M-29 -30h10m-10 0v10m58-10h-10m10 0v10m-58 38h10m-10 0v-10m58 10h-10m10 0v-10" />
+      </g>}
+      <g className="sp-compass" pointerEvents="none" textAnchor="middle">
+        <text y={-R - 8}>上</text><text y={R + 13}>下</text>
+        <text x={-R - 11} y={4}>左</text><text x={R + 11} y={4}>右</text>
+      </g>
       {/* 轮廓光 / 逆光：画面边缘亮圈 */}
       {showRim ? <circle r={CORE - 1} fill="none" stroke={glowColor} strokeWidth={3.2} opacity={rim ? 0.65 : 0.45} filter={`url(#spBlur${uid})`} /> : null}
 
@@ -253,7 +271,7 @@ export function SpherePad({
       })}
       {mark}
     </svg>
-    <div className="sp-hemispheres"><button type="button" className={`chip${front ? " on" : ""}`} onClick={() => !front && onChange(oppositeAz, el)}>前面</button><button type="button" className={`chip${front ? "" : " on"}`} onClick={() => front && onChange(oppositeAz, el)}>背面</button><span>标记跟手 · Shift 精调</span></div>
+    <div className="sp-hemispheres"><button type="button" className={`chip${front ? " on" : ""}`} onClick={() => !front && onChange(oppositeAz, el)}>前面</button><button type="button" className={`chip${front ? "" : " on"}`} onClick={() => front && onChange(oppositeAz, el)}>背面</button><span>水平 {Math.round(az)}° · 俯仰 {Math.round(el)}°</span></div>
     </div>
   );
 }

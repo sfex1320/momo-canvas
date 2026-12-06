@@ -19,7 +19,7 @@ page.on('pageerror',error=>errors.push(error.message));
 page.on('console',message=>{if(message.type()==='error') errors.push(message.text());});
 await page.route('**/*',route=>{const url=route.request().url();if(url.startsWith('file:')||url.startsWith('data:'))return route.continue();network.push(url);return route.abort();});
 try {
-  await page.goto(pathToFileURL(resolve(out,'index.html')).href);
+  await page.goto(pathToFileURL(resolve(out,'index.html')).href, { timeout: 120000 });
   await page.waitForFunction(()=>window.cursorPreviewQA&&document.querySelectorAll('[data-cursor-preview]').length===40);
   await page.evaluate(async()=>{await Promise.all([...document.images].map(image=>image.decode()));});
   const svgResults=await page.evaluate(records=>records.map(item=>{

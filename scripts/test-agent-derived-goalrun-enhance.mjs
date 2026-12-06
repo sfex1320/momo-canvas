@@ -17,6 +17,53 @@ const badData = { preset: 'balanced', contentMode: 'illustration', engine: 'loca
 const completed = data => ({ status: 'done', result: 'G:/fixture/upscale.png', resultW: 849, resultH: 849, productionReady: true, qualityGate: 'passed', report: '仅缩放 · 0.3 秒', ...data });
 const actual = { width: 849, height: 849, sourceWidth: 849, sourceHeight: 849 };
 const passes = checks => checks.every(q => q.passed || q.severity === 'warning');
+await check('VOSR进入规划清单且必须先核实本机可用性', () => {
+  const capability = api.getAgentDerivedCapability('enhanceLocal');
+  assert(capability.engines.includes('vosr'));
+  assert.deepEqual(capability.requirements({ engine: 'vosr' }), ['vosr']);
+  assert(api.agentDerivedFieldSchema('enhanceLocal', 'engine').enum.includes('vosr'));
+  const plan = validate({ target: '4k', engine: 'vosr' });
+  assert.throws(() => api.validateAgentPlanResources(plan, resources), /VOSR.*尚未核实/);
+  assert.throws(() => api.validateAgentPlanResources(plan, { ...resources, vosr: { available: false, reason: '缺少 VOSR 插件' } }), /缺少 VOSR 插件/);
+  assert.doesNotThrow(() => api.validateAgentPlanResources(plan, { ...resources, vosr: { available: true } }));
+});
+await check('VOSR交付核对实际方式，其他方式的同尺寸结果不能冒充', () => {
+  const data = completed({ target: '4k', engine: 'vosr', resultEngine: 'vosr', resultW: 3840, resultH: 3840, qualityGate: undefined, report: 'VOSR 2.0 · 4×' });
+  const facts = { ...actual, width: 3840, height: 3840 };
+  assert(passes(api.agentDerivedOutputChecks('enhanceLocal', data, facts)));
+  const capability = api.getAgentDerivedCapability('enhanceLocal');
+  assert(capability.requiredChecksFor(data).includes('derived-vosr-route'));
+  for (const resultEngine of [undefined, 'local', 'seedvr']) {
+    const checks = api.agentDerivedOutputChecks('enhanceLocal', { ...data, resultEngine }, facts);
+    assert.equal(checks.find(q => q.rule === 'derived-vosr-route')?.passed, false);
+    assert(!passes(checks));
+  }
+});
+await check('皮肤质感仅VOSR允许，强度必须为0到1的有限数值', () => {
+  for (const skinTexture of ['off', 'light', 'medium']) for (const skinTextureStrength of [undefined, 0, 0.35, 1]) {
+    const data = { target: '4k', engine: 'vosr', skinTexture, ...(skinTextureStrength === undefined ? {} : { skinTextureStrength }) };
+    assert.doesNotThrow(() => validate(data));
+  }
+  for (const engine of [undefined, 'local', 'vector', 'model']) for (const data of [{ skinTexture: 'off' }, { skinTexture: 'light' }, { skinTextureStrength: 0.8 }])
+    assert.throws(() => validate({ target: '4k', engine, ...data }), /皮肤质感.*VOSR/);
+  for (const skinTextureStrength of [-0.1, 1.01, NaN, Infinity, '0.8', null])
+    assert.throws(() => validate({ target: '4k', engine: 'vosr', skinTextureStrength }), /skinTextureStrength/);
+  assert.throws(() => validate({ target: '4k', engine: 'vosr', skinTexture: 'strong' }), /skinTexture/);
+});
+await check('请求质感但未应用时如实记录警告，保留VOSR完整交付', () => {
+  const base = completed({ target: '4k', engine: 'vosr', skinTexture: 'medium', resultEngine: 'vosr', resultW: 3840, resultH: 3840, qualityGate: undefined, report: 'VOSR 2.0 · 4×' });
+  const facts = { ...actual, width: 3840, height: 3840 };
+  for (const [reason, message] of [['no-face', '未检测到人脸'], ['empty-mask', '皮肤蒙版为空'], ['misaligned', '原图与底图未对齐'], ['zero-strength', '强度为 0'], ['error', '本机模型读取失败']]) {
+    const checks = api.agentDerivedOutputChecks('enhanceLocal', { ...base, skinTextureResult: { tier: 'medium', applied: false, reason, message, faceCount: 0, skinPixels: 0 } }, facts);
+    const texture = checks.find(q => q.rule === 'derived-skin-texture');
+    assert(texture); assert.equal(texture.severity, 'warning'); assert.match(texture.evidence, /未应用/); assert(texture.evidence.includes(message)); assert(passes(checks));
+  }
+  const applied = api.agentDerivedOutputChecks('enhanceLocal', { ...base, skinTextureResult: { tier: 'medium', applied: true, reason: 'applied', message: '已应用', faceCount: 2, skinPixels: 1800 } }, facts).find(q => q.rule === 'derived-skin-texture');
+  assert.equal(applied.passed, true); assert.match(applied.evidence, /已应用/); assert.match(applied.evidence, /2/); assert.match(applied.evidence, /1800/);
+  const absent = api.agentDerivedOutputChecks('enhanceLocal', base, facts).find(q => q.rule === 'derived-skin-texture');
+  assert.equal(absent.severity, 'warning'); assert.match(absent.evidence, /未记录/);
+  assert(!api.agentDerivedOutputChecks('enhanceLocal', { ...base, skinTexture: 'off' }, facts).some(q => q.rule === 'derived-skin-texture'));
+});
 await check('真实factor:1在规划时拒绝，错误指出4K修正写法', () => assert.throws(() => validate(badData), /放大倍率必须大于\s*1.*target\s*[:=]\s*["']?4k/i));
 for (const factor of [-1, 0, 0.5, 1, NaN, Infinity, '2']) await check(`非法倍率${String(factor)}不通过`, () => assert.throws(() => validate({ factor, engine: 'local' }), /放大倍率必须大于\s*1/));
 await check('合法target:4k通过实际规划资源校验并得到3840', () => { const plan = api.validateAgentPlanResources(validate(validData), resources); assert.equal(plan.tasks[0].data.target, '4k'); assert.deepEqual(api.resolveAgentEnhanceTarget(plan.tasks[0].data, source), { target: '4k', longEdge: 3840, width: 3840, height: 3840 }); });

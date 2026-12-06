@@ -791,6 +791,10 @@ export type ImageData = {
     lines?: Array<{ text: string; x: number; y: number; width: number }>; captionStyle?: 'default' | 'cartoon'; fontFallback?: boolean;
     color?: string; strokeColor?: string; strokeWidth?: number; bold?: boolean };
   reportDetail?: string;
+  /** 本地背景重建的模型与实际评估；可选字段兼容旧画布，像素仍以 src 为真源。 */
+  backgroundRepair?: import('./backgroundRepairLegacy').BackgroundRepairInfo;
+  /** 本地模糊锐化输出；原图保持不变。 */
+  blurSharpen?: { schemaVersion: 1; sourceNodeId: string; mode: 'blur' | 'sharpen'; radius: number; amount: number; local: boolean; elapsedMs: number; radiusPx: number; featherPx: number };
   stickerSplit?: StickerSplitInfo;
   lastEditReport?: LastEditReport;
   /** 首次多步骤委托的上传来源；原图片字节/批次身份随节点保存，不代表模型生成。 */
@@ -886,11 +890,16 @@ export type VideoEnhanceData = {
   reportDetail?: string;
 };
 
+export type AppliedPromptSkill = { id: string; name: string; version: string; instruction: string };
+
 export type PromptData = {
   status: RunStatus;
   error?: string;
   text: string;
   optimizing?: boolean;
+  editorWidth?: number;
+  editorHeight?: number;
+  appliedSkills?: AppliedPromptSkill[];
 };
 
 export type ChatData = {
@@ -917,13 +926,23 @@ export type ImageRequestTiming = {
   attempts?: number;
   retryReason?: string;
   responseBytes?: number;
+  /** Largest streamed JSON response, as observed by the webview after HTTP headers. */
+  largestBody?: { bytes: number; chunks: number; firstChunkMs: number; maxGapMs: number; streamMs: number; parseMs: number };
   postMs?: number;
   totalMs?: number;
 };
 
-/** 随一次结果保存，不跟随用户随后修改的参数。 */
-export type ImageResultDiagnostic = {
+/** 用户所选与实际请求分开冻结；旧 requested 字段仍表示适配器采用的值。 */
+export type ImageRequestSpec = {
   requestedSize?: string; requestedResolution?: string;
+  requestedAspect?: string;
+  selectedAspect?: string; selectedResolution?: string;
+  requestSpecKnown?: boolean;
+  protocolId?: string; protocolName?: string;
+  fixedParameters?: ('aspect' | 'resolution')[];
+};
+/** 随一次结果保存，不跟随用户随后修改的参数。 */
+export type ImageResultDiagnostic = ImageRequestSpec & {
   actual: { w: number; h: number } | null;
   notice?: string;
   timing?: ImageRequestTiming;
@@ -934,6 +953,20 @@ export type PromptOutputDiagnostic = {
 };
 
 export type ImageGenData = {
+  creativeContext?: import("./workbenchCreative").CreativeContextData;
+  workbenchRemote?: WorkbenchImageRemote;
+  workbenchDelivery?: {
+    id: string;
+    boardId: string;
+    nodeId: string;
+    outputs: string[];
+    prompt: string;
+    model: string;
+    gen?: AssetGenMeta;
+    testModel?: true;
+    durationMs?: number;
+    delivered?: true;
+  };
   /** 当前结果来自本机测试服务商；独立保存，不随之后选模变化。 */
   resultTestModel?: boolean;
   /** 最新一条修改，与完整提示词分开保存；提示词留空时继续使用上游正文。 */
@@ -1014,15 +1047,37 @@ export type ImageGenData = {
   history?: GenHistoryEntry[];
 };
 
+export type WorkbenchImageRemote = {
+  id: string;
+  boardId: string;
+  nodeId: string;
+  prompt: string;
+  modelLabel: string;
+  modelKey: string;
+  inputRevision: number;
+  visualDesign?: AssetGenMeta["visualDesign"];
+} & (
+  | { platform: "nas"; space: string }
+  | { platform: "desktop"; job?: DirectorRemoteProviderJob }
+);
+
 /** 放大方式唯一清单，节点面板与批量入口共用；纯元数据，不依赖 store/UI。 */
 export const ENHANCE_ENGINES = [
   { value: 'local', label: '本地放大', desc: '默认 · 保留文字、色块与原图结构', icon: 'upscale', desktopOnly: true },
-  { value: 'seedvr', label: 'SeedVR2 增强', desc: '通过本机 ComfyUI 运行，细节最好，需要显卡', icon: 'sparkles', desktopOnly: true },
+  { value: 'vosr', label: 'VOSR 超分', desc: '通过本机 ComfyUI 运行，保留透明，需要显卡、VOSR 插件与权重', icon: 'superResolution', desktopOnly: true },
+  { value: 'seedvr', label: 'SeedVR2 增强', desc: '通过本机 ComfyUI 运行，细节最好，需要显卡', icon: 'sparkles', desktopOnly: true, retired: true },
   { value: 'vector', label: '矢量放大', desc: '线稿、平面色块；照片和复杂渐变会被拦下', icon: 'vector', desktopOnly: true },
-  { value: 'hybrid', label: '分区放大（实验）', desc: '照片与渐变用像素，文字与平面色块用矢量；质量守门不过会退回本地放大，目前多数海报会退回', icon: 'layers', desktopOnly: true },
-  { value: 'model', label: '模型重绘（付费）', desc: '用绘画模型重画细节，按次计费；会改动细节，适合想要更精致的效果', icon: 'brush', desktopOnly: false },
+  { value: 'hybrid', label: '分区放大（实验）', desc: '照片与渐变用像素，文字与平面色块用矢量；质量守门不过会退回本地放大，目前多数海报会退回', icon: 'layers', desktopOnly: true, retired: true },
+  { value: 'model', label: '模型重绘', desc: '用绘画模型重画细节，按次计费；会改动细节，适合想要更精致的效果', icon: 'brush', desktopOnly: false },
 ] as const;
 export type EnhanceEngine = typeof ENHANCE_ENGINES[number]['value'];
+
+/** 只控制图片新入口和重新执行；历史参数、签名、成品与视频能力不迁移。 */
+export const isEnhanceEngineRetired = (value: unknown): boolean => ENHANCE_ENGINES.some(engine => engine.value === value && 'retired' in engine && engine.retired);
+export function assertEnhanceEngineActive(value: unknown): void {
+  const retired = ENHANCE_ENGINES.find(engine => engine.value === value && 'retired' in engine && engine.retired);
+  if (retired) throw Error(retired.label + '已下架，请改用本地放大（local）');
+}
 
 /** 超清放大（本地 DirectML 超分）节点数据 — 非破坏：输出是新资产，原图不动 */
 export type EnhanceLocalData = {
@@ -1030,6 +1085,25 @@ export type EnhanceLocalData = {
   resultTestModel?: boolean;
   /** 缺省沿用本地放大；参数仅存节点，不改全局设置。 */
   engine?: EnhanceEngine;
+  /** 仅 VOSR：缺省关闭；轻/中档只向皮肤区域补充有限亮度细纹。 */
+  skinTexture?: 'off' | 'light' | 'medium';
+  /** 0–1；留空使用档位默认强度，0 明确跳过。 */
+  skinTextureStrength?: number;
+  /** 原图坐标的白色选区 PNG，绑定原图；运行时缩放到底图尺寸。 */
+  skinTextureMask?: { src: string; source: string; width: number; height: number };
+  /** 本次结果快照；切换待运行参数后仍展示实际处理情况。 */
+  skinTextureResult?: {
+    tier: 'light' | 'medium'; applied: boolean;
+    reason: import('./skinTextureLocal').SkinTextureReason | 'error'; message: string;
+    faceCount: number; skinPixels: number; lumaHfRmsBefore: number; lumaHfRmsAfter: number;
+    model: string; amount: number; textureGain: number; residualCap: number;
+    timings: import('./skinTextureLocal').SkinTextureTimings;
+    /** 原生失败未返回统计时为 false；不能把内部零初值显示成实测。 */
+    metricsAvailable?: boolean;
+    observedMs?: number;
+    preview?: { before: string; after: string; rect: { x: number; y: number; w: number; h: number } };
+    previewMessage?: string;
+  };
   /** 模型重绘的绘画模型；空值跟随全局 image 默认，不与本地 modelId 混用。 */
   imageModelId?: string;
   /** 模型重绘侧重，缺省沿用细节纹理。 */
@@ -1171,6 +1245,7 @@ export type GenHistoryEntry = {
 export type ApimartFrameUploadAudit={role:'first_frame'|'last_frame';sourceSHA256:string;bytes:number;mime:string;responseSHA256:string;createdAt?:number;uploadedAt:number;urlSHA256?:string;outcome:'validated'|'rejected';httpStatus:number;requestFilename:string;responseFilename?:string};
 export type ApimartFrameUploadReport={schemaVersion:1;slot:number;startedAt:number;state:'uploading'|'prepared'|'dispatched'|'provider-known'|'complete'|'stopped';entries:ApimartFrameUploadAudit[];preparedProof?:DirectorRemotePreparedProof;providerJob?:DirectorRemoteProviderJob};
 export type VideoGenData = {
+  creativeContext?: import("./workbenchCreative").CreativeContextData;
   /** 当前结果来自本机测试服务商；独立保存，不随之后选模变化。 */
   resultTestModel?: boolean;
   /** 最新一条修改，不覆盖留空提示词的上游正文。 */
@@ -1211,6 +1286,11 @@ export type VideoGenData = {
 
 /** 分镜：故事/剧本 → 完善 → 按风格与定调拆分镜（带时间轴），每镜独立输出口接生成节点 */
 export type StoryShot = { img?: string;
+  /** 编辑器分配的稳定身份，移动镜头时与内容一起移动。旧镜头可在原位补齐。 */
+  id?: string;
+  durationSec?: number;
+  referenceAssetId?: string;
+  videoAssetId?: string;
   /** 时间段标注，如 "0-5秒" */
   time: string;
   /** 该镜的生图/生视频提示词（已织入风格与定调） */
@@ -1331,6 +1411,10 @@ export type GroupLayoutMode = 'auto' | 'row' | 'column' | 'grid';
 
 /** 组（主节点）：把区域内节点打包，按位置顺序聚合成员的文本/图片输出 */
 export type GroupData = {
+  /** 用于素材管理的文件夹组，复用普通组的成员、连线和模板能力。 */
+  folderGroup?: boolean;
+  membersHidden?: boolean;
+  positionLocked?: boolean;
   stickerPack?: boolean;
   stickerSplit?: StickerSplitInfo;
   posterJob?: PosterJob;
@@ -1846,6 +1930,7 @@ export type HotkeyAction =
   | "search"
   | "spotlight"
   | "align"
+  | "smartArrange"
   // 标题栏功能：与右上角那排按钮一一对应
   | "agent"
   | "charLib"
@@ -1917,6 +2002,7 @@ export const HOTKEY_LABEL: Record<HotkeyAction, string> = {
   search: "画布内搜索节点",
   spotlight: "快速添加（搜索节点/模板）",
   align: "对齐所选节点（多选按主轴对齐，单选吸到网格）",
+  smartArrange: "智能排列所选节点",
   zen: "沉浸模式",
   agent: "打开/关闭创作助手",
   charLib: "旧角色预设（已停用）",
@@ -2001,6 +2087,7 @@ export const DEFAULT_HOTKEYS: Record<HotkeyAction, string> = {
   search: "ctrl+f",
   spotlight: "ctrl+k",
   align: "a",
+  smartArrange: "ctrl+alt+a",
   // 标题栏功能（默认全走 Ctrl+Shift，避免和画布单键/浏览器快捷键打架）
   agent: "ctrl+shift+a",
   charLib: "",
@@ -2150,6 +2237,9 @@ export type Budget = {
   confirmOverCost: number;
 };
 
+/** 协议规格迁移备份仅保留脱敏请求体，不保存鉴权头或账户凭据。 */
+export type ProtocolBackup = { protocolId: string; createdAt: number; reason: "grsai-image-spec-v1"; body: string; restoredAt?: number };
+
 export type Settings = {
   /** 首次启动向导；老配置由 normalize 迁移，跳过后不自动打扰。 */
   onboarding?: { doneAt?: number; version: 1; skipped?: boolean };
@@ -2172,6 +2262,7 @@ export type Settings = {
   shortcuts: ShortcutItem[];
   /** 生成协议（内置预设自动绑定；.momoflow 分享包也可能携带） */
   customProtocols: CustomProtocol[];
+  protocolBackups?: ProtocolBackup[];
   /** 重试与备用模型（稳定性：中转站 429/5xx/网络抖动不再让工作流白跑） */
   retry: RetryCfg;
   /** 预算护栏（超阈值确认 / 超日预算阻断） */
@@ -2199,13 +2290,14 @@ export const DEFAULT_SETTINGS: Settings = {
   search: { provider: "tavily", apiKey: "", baseUrl: "", maxResults: 5 },
   save: { dir: "", format: "png", pattern: "{date}_{time}_{model}", autoSave: false, embedMeta: true },
   comfy: { host: "http://127.0.0.1:8188", syncV2Enabled: true },
-  theme: "dark",
+  theme: "black",
   cursorStyle: "system",
   gpuBoost: true,
   sound: { enabled: true, speak: false, volume: 0.6 },
   hotkeys: DEFAULT_HOTKEYS,
   shortcuts: [],
   customProtocols: [],
+  protocolBackups: [],
   // submitMax 默认 0：生成类重试有重复扣费风险，需用户显式开；幂等 GET 默认重试 2 次无此问题
   retry: { idempotentMax: 2, submitMax: 0, backoffBaseMs: 500, backoffMaxMs: 8000, fallbackImage: "", fallbackVideo: "", fallbackAudio: "" },
   budget: { dailyCap: 0, perRunCap: 0, confirmOverCost: 0 },
@@ -2257,12 +2349,15 @@ export type EagleRemoteItem = {
 /** v1（单套配置）旧结构，用于迁移 */
 export type LegacySettingsV1 = {
   chat?: { baseUrl: string; apiKey: string; model: string };
-  image?: { baseUrl: string; apiKey: string; model: string; size?: string };
+  image?: { baseUrl: string; apiKey: string; model: string; size?: string; protocol?: ProtocolId };
   video?: { baseUrl: string; apiKey: string; model: string; style?: string };
   search?: SearchCfg;
   save?: SaveCfg;
   comfy?: ComfyCfg;
   theme?: ThemeName;
+  /** 少量早期导入包已附带声明式图片协议；迁移时保留其绑定及脱敏备份。 */
+  customProtocols?: CustomProtocol[];
+  protocolBackups?: ProtocolBackup[];
 };
 
 /* ---------------- ComfyUI 模板（v2：支持子工作流分支） ---------------- */
@@ -2577,9 +2672,11 @@ export type ImportResult = {
 export type BoardMeta = {
   id: string;
   name: string;
+  projectId?: string;
   updatedAt: number;
   /** 上次的视图位置/缩放（重开软件或切回画布时恢复） */
   viewport?: { x: number; y: number; zoom: number };
+  hiddenProjectAssets?: string[];
 };
 
 /* ---------------- 生成记录（会话内时间线） ---------------- */
@@ -2599,6 +2696,10 @@ export type AssetKind = "image" | "video" | "audio" | "pdf" | "vector" | "other"
 
 /** 生成参数快照：画布生成物收录时随资产落盘，「Remix」可据此还原一个配置好的生成节点 */
 export type AssetGenMeta = {
+  visualDesign?: {
+    presets: { category: string; values: string[]; version?: number }[];
+    brand?: BrandKit;
+  };
   /** 还原成哪种节点 */
   nodeKind: "imageGen" | "videoGen";
   /** 发给模型的最终提示词 */
@@ -2626,6 +2727,9 @@ export type AssetGenMeta = {
 };
 
 export type AssetItem = {
+  directorySource?: { relativePath: string; sha256: string; bindingId?: string };
+  /** Explicit library revision. Existing nodes keep their original media. */
+  previousVersionId?: string;
   /** 测试结果来源，派生及重新拖入画布时继续保留。 */
   testModel?: true;
   /** 只读取回原Codex图片时的实际原输出身份，不代表新模型调用。 */
@@ -2753,6 +2857,8 @@ export type McpServerCfg = {
   enabled: boolean;
   /** 附加请求头（远程 MCP 的鉴权，如 { Authorization: "Bearer xxx" }） */
   headers?: Record<string, string>;
+  /** Compatibility profile for an opted-in tool host on this PC. */
+  localHost?: "browser" | "windows" | "blender" | "resolve";
 };
 
 /** 资产 ↔ Eagle 项目 的绑定状态机 */
@@ -2802,6 +2908,8 @@ export type AssetFolder = { id: string; name: string };
 /** 画布上的导演台节点 data（极简：只存项目引用 + 摘要字段） */
 export type DirectorData = {
   status: RunStatus;
+  entry?: "previz" | "edit";
+  storyboardSourceNodeId?: string;
   error?: string;
   /** 关联的导演项目 id（directorStore 里的 DirectorProject.id） */
   projectId?: string;
@@ -2862,6 +2970,8 @@ export type DirectorShot = {
 
 /** 生成片段（一次视频模型任务，方案 §5） */
 export type DirectorSegment = {
+  /** 从故事板交给剪辑时的镜头身份，用来补交片段并保留剪辑决定。 */
+  storyboardShotId?: string;
   bibleConstraint?: { state: "pending" | "save-unconfirmed"; inputFingerprint: string; at: number };
   agentStoryboard?: AgentStoryboardSegmentSource;
   id: string;
@@ -3072,6 +3182,8 @@ export type SegmentVideoSpec = VideoSpecValues & {
 
 /** 项目统一默认规格（未识别出分段值时的兜底） */
 export type VideoSpecDefaults = {
+  /** 用户确认的新项目画幅或帧率，旧交付沿用原签名。 */
+  linkedOutput?: true;
   resolution?: VideoResolution;
   fps?: number;
   /** 仅作为未识别出分段时长时的默认值 */
@@ -3180,6 +3292,8 @@ export type DirectorAudioKind = "dialogue" | "narration" | "sfx" | "ambient" | "
 
 /** 音频绑定（绑定到镜头/场景/剧情事件，方案 §23.5） */
 export type DirectorAudioTrack = {
+  /** 自动按台词排布后保存的起点，单位为裁剪后片段内秒数。 */
+  dialogueOffsetSec?: number;
   id: string;
   kind: DirectorAudioKind;
   /** 绑定的片段 id（dialogue/narration/sfx）；ambient/music 绑定场景，可为空 */
@@ -3315,6 +3429,8 @@ export type DirectorProject = {
   deliveries?: DirectorDelivery[];
   /** 3D 站位实体（持久化，方案 §23.7） */
   threedEntities?: PrevizEntity[];
+  /** 白模摄影棚保存的整片或单片段工程，按工程键隔离。 */
+  previsDrafts?: Record<string, Record<string, unknown>>;
   /** 项目级 Skill 绑定（作用于所有 Segment，方案 §17.8；3.0 带引擎路由 scope/modelPattern） */
   skillBindings?: SkillBinding[];
   /* —— 导演台 2.0（方案 §16.4 V2 扩展，全部可选，v1 项目经 directorMigration 升级 —— */
@@ -3392,7 +3508,8 @@ export type PrevizEntity = {
 };
 
 export type PrevizKeyframe = { time: number; pos: [number, number, number]; rotDeg: [number, number, number]; scale3: [number, number, number] };
-export type BrandKit = { name: string; colors: string[]; fonts: string; rules: string; forbidden: string; logoAssetIds: string[]; enabled: boolean };
+export type BrandKit = { name: string; colors: string[]; fonts: string; rules: string; forbidden: string; logoAssetIds: string[]; enabled: boolean;
+  creativePresets?: import("./workbenchCreative").CreativePreset[] };
 export type ArtboardSpec = { widthMm: number; heightMm: number; dpi: number; bleedMm: number; safeMm: number; scale: number; background: string };
 
 /* ---------------- 导演台 2.0（V2 扩展类型，方案 §16.4） ---------------- */
@@ -3490,7 +3607,10 @@ export type PostTitleCard = {
 };
 
 /** 字幕（SUB 轨；导出 SRT 或烧录进 MP4） */
+export type PostSubtitleStyle = {fontPercent:number;position:"bottom"|"top"};
 export type PostSubtitle = {
+  /** 自动台词的稳定出处。修订文字或时间后仍能识别同一条。 */
+  sourceKey?: string;
   id: string;
   startSec: number;
   endSec: number;
@@ -3503,6 +3623,9 @@ export type PostTimelineData = {
   clipOverrides: Record<string, PostClipOverride>;
   titleCards: PostTitleCard[];
   subtitles: PostSubtitle[];
+  subtitleStyle?: PostSubtitleStyle;
+  /** 人工编辑过字幕轨，即使删光也不回退为旧音轨自动字幕。 */
+  subtitlesAuthored?: boolean;
   /** 画幅适配：包含（黑边）/ 裁切 / 模糊填充 */
   fit: "contain" | "cover" | "blur";
 };
@@ -4270,8 +4393,32 @@ export type AgentFilmPostPlan = {
 /* ---------- 图片编辑 · 矢量重建（VEC-03~05，契约 CONTRACT.md 首轮接口） ---------- */
 
 /** 智能矢量复用旧节点参数；vtracer-baseline 仅保留历史读取，不再提供新建入口。 */
-export type SmartVectorConfig = Pick<VectorizeData, "preset" | "flatColors" | "exportWidthMm" | "exportScale" | "colorMode" | "hierarchical" | "colorPrecision" | "filterSpeckle" | "pathPrecision" | "geometry" | "quality">;
-export type VectorRebuildEngine = "smart-vector" | "structured-redraw" | "inkvec-constrained" | "inkvec-quality" | "vtracer-baseline";
+export type SmartVectorConfig = Pick<VectorizeData, "preset" | "flatColors" | "exportWidthMm" | "exportScale" | "colorMode" | "hierarchical" | "colorPrecision" | "filterSpeckle" | "pathPrecision" | "geometry" | "quality"> & {
+  simpleColors?: boolean; removeBackground?: boolean; groupColors?: boolean;
+};
+export type VectorRebuildEngine = "fine-vector" | "unlimited-svg" | "llm-svg" | "source-svg" | "smart-vector" | "structured-redraw" | "inkvec-constrained" | "inkvec-quality" | "vtracer-baseline";
+export type LlmSvgConfig = {
+  modelId?: string;
+  maxRounds: 1 | 2 | 3;
+  thinking: boolean;
+  gridGuide: boolean;
+  paletteGuide: boolean;
+  preserveTextAsPaths: boolean;
+  brief?: string;
+};
+export type LlmSvgRoundReport = {
+  round: number;
+  rmse: number;
+  edgeIou: number;
+  alphaIou: number;
+  elementCount: number;
+  byteLength: number;
+  elapsedMs: number;
+  selected: boolean;
+  repaired?: boolean;
+  note?: string;
+};
+export type VectorRebuildConfig = VectorRebuildDraft["config"];
 /** 由程序绑定的图像来源；原图和参考图各自保留真实字节哈希与尺寸。 */
 export type VectorStructureSource = { hash: string; width: number; height: number };
 /** 局部结构观察草稿；框与保留说明不构成蒙版、保护区或身份/几何证书。 */
@@ -4302,7 +4449,7 @@ export type VectorGeneratedReference = {
   requestedScale: 2; coordinateConvention: "pixel-corner";
   sourceToReference: number[]; referenceToSource: number[];
   alpha: "resampled";
-  models: { upscale: "nomosuni-span-multijpg-fp32"; dejpeg: "dejpg-realplksr-1x"; verification: "path-present-only" };
+  models: { upscale: "localsr-photo-s" | "nomosuni-span-multijpg-fp32"; dejpeg: "dejpg-realplksr-1x"; verification: "path-present-only" };
   config: { scale: 4; tileSize: 256; tileOverlap: 32; targetLongEdge: number; detailWeight: 0; dejpeg: "on"; bitDepth: 8; faceRestore: "identity"; outputFormat: "png"; outputDpi: 72; emitAssets: false };
   dejpeg: { requested: true; observedSuccess: boolean; successEvent?: string };
 };
@@ -4401,7 +4548,29 @@ export type VectorReferenceRedrawEditor = {
   /** 原测点所针对的具体母版，换几何/版本后保留旧绑定，直到显式核对再绑定。 */
   geometryBindings?: Record<string, { sha256: string; version: string }>;
 };
-export type VectorRebuildCandidate = { smartReport?: { productionReady?: boolean; qualityScore?: number; report: string; reportDetail: string }; structured?: import("./vectorRebuild/structuredCandidate").StructuredCandidate; referenceInput?: { reference: VectorGeneratedReference; paletteColors: number }; outlineSvg?: string; textRecovery?: VectorTextPlan; id: string; engine: VectorRebuildEngine | "reference-calibrated"; referenceRedraw?: { calibration: VectorReferenceRedrawPlan | VectorProjectiveRedrawPlan; reference: VectorRebuildReference; reports: unknown[] }; engineVersion: string; svg: string; preview: string; /** 创建候选时的PNG字节哈希；旧稿无此值须重建后应用 */ previewHash?: string; width: number; height: number; elapsedMs: number; objects: VectorRebuildObject[]; /** 共享边界权威文档，由原生worker逐项验证；不从SVG反推 */ document?: Record<string, unknown>; parameters?: VectorRebuildDraft["config"]; protectedRegions?: VectorRebuildRegion[]; operation?: "trace" | "refit"; parentCandidateId?: string; createdAt?: number; objectsTruncated: boolean; quality: VectorRebuildQuality };
+export type FineVectorConfig = {
+  backend: "inkvec" | "potrace";
+  lowResPreprocess: "auto" | "on" | "off";
+  cornerStyle: "sharp" | "balanced" | "smooth";
+  minArea: number;
+  maxDim: number;
+  maxColors: number;
+  colorMerge: number;
+  noBackground?: boolean;
+  threshold?: number | null;
+  invert?: boolean;
+  turdsize?: number;
+  customInkvecPath?: string;
+  customPotracePath?: string;
+};
+
+export type VectorRebuildCandidate = {
+  llmSvgReport?: { model: string; thinking: boolean; rounds: LlmSvgRoundReport[]; brief?: string };
+  baseSvg?: string;
+  textLayer?: import("./vectorRebuild/structured/text").StructuredTextLayer;
+  productionParts?: import("./vectorRebuild/svgGrouping").ProductionPartGroup[];
+  unlimitedWarnings?: string[];
+  smartReport?: { productionReady?: boolean; qualityScore?: number; report: string; reportDetail: string }; structured?: import("./vectorRebuild/structuredCandidate").StructuredCandidate; referenceInput?: { reference: VectorGeneratedReference; paletteColors: number }; outlineSvg?: string; textRecovery?: VectorTextPlan; id: string; engine: VectorRebuildEngine | "reference-calibrated" | "svg-background"; referenceRedraw?: { calibration: VectorReferenceRedrawPlan | VectorProjectiveRedrawPlan; reference: VectorRebuildReference; reports: unknown[] }; engineVersion: string; svg: string; preview: string; /** 创建候选时的PNG字节哈希；旧稿无此值须重建后应用 */ previewHash?: string; width: number; height: number; elapsedMs: number; objects: VectorRebuildObject[]; /** 共享边界权威文档，由原生worker逐项验证；不从SVG反推 */ document?: Record<string, unknown>; parameters?: VectorRebuildDraft["config"]; protectedRegions?: VectorRebuildRegion[]; operation?: "trace" | "refit"; parentCandidateId?: string; createdAt?: number; objectsTruncated: boolean; quality: VectorRebuildQuality };
 /** 矢量重建草稿：存 node.data.vectorRebuild（result:true 写回，不增 rev），不触碰 poster/quick 元素草稿 */
 export type VectorProjectiveFailureDiagnostic = {
   schemaVersion: 1; kind: "projective-calibration-failure"; notCandidate: true;
@@ -4431,7 +4600,13 @@ export type VectorRebuildDraft = {
   source: { src: string; hash: string; width: number; height: number; revision: number };
   /** 当前节点承载图守卫；应用后跟随预览更新，source始终保留原图 */
   host?: { src: string; hash: string; width: number; height: number; revision: number };
-  config: { structureOptimize?: 'auto'|'off'; partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked'; computeDevice?: 'auto' | 'gpu' | 'cpu'; smartBaseline?: true; smart?: SmartVectorConfig; outputBackground?: "preserve" | string; engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
+  config: {
+    fine?: FineVectorConfig;
+    llmSvg?: LlmSvgConfig;
+    unlimited?: import("./comfyUnlimitedSvg").UnlimitedSvgConfig;
+    textMode?: "trace" | "font";
+    textDraft?: import("./vectorRebuild/structured/text").StructuredTextDraft;
+    structureOptimize?: 'auto'|'off'; partEngine?: 'local'|'vision'|'geometry'; partVisionModelId?: string; colorCount?: number; gradient?: 'off'|'auto'; layering?: 'cutout'|'stacked'; computeDevice?: 'auto' | 'gpu' | 'cpu'; smartBaseline?: true; smart?: SmartVectorConfig; outputBackground?: "preserve" | string; engine: VectorRebuildEngine; protectDetails: boolean; tolerance: number; lockedPalette: string[]; flatColors?: number };
   execution: "idle" | "running" | "done" | "failed" | "canceled" | "interrupted";
   attachment: "draft" | "applied" | "stale";
   candidates: VectorRebuildCandidate[];

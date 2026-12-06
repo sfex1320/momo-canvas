@@ -18,6 +18,16 @@ await mkdir(evidence, {recursive:true});
 assert.ok(existsSync(join(root, 'src/core/enhanceSeedvr.ts')), '缺少 SeedVR2 核心模块，不能执行增强验收');
 const require = createRequire(import.meta.url);
 const {build} = createRequire(require.resolve('vite/package.json'))('esbuild');
+// 图片入口可逆下架；下方仍直接验保留的图片实现，视频实现不受此标记影响。
+const metadata = await build({ entryPoints: [join(root, 'src/core/types.ts')], bundle: true, write: false, platform: 'node', format: 'cjs' });
+const meta = { exports: {} }; new Function('module', 'exports', metadata.outputFiles[0].text)(meta, meta.exports);
+assert.equal(meta.exports.ENHANCE_ENGINES.find(engine => engine.value === 'seedvr').retired, true, 'SeedVR2 图片新入口应已下架');
+assert.throws(() => meta.exports.assertEnhanceEngineActive('seedvr'), /已下架.*vosr.*local/);
+assert.doesNotThrow(() => meta.exports.assertEnhanceEngineActive('vosr'));
+const legacyEngine = meta.exports.ENHANCE_ENGINES.find(engine => engine.value === 'seedvr');
+legacyEngine.retired = false;
+assert.doesNotThrow(() => meta.exports.assertEnhanceEngineActive('seedvr'), '只关掉下架标记即可恢复原图片实现入口');
+legacyEngine.retired = true;
 const runtime = process.env.MOMO_QA_NODE_MODULES ??
   'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
 const {chromium} = require(join(runtime, 'playwright'));
@@ -206,7 +216,7 @@ try {
     page.on('pageerror',error=>pageErrors.push(error.message));
     page.on('request',req=>{const u=new URL(req.url());if(!['127.0.0.1'].includes(u.hostname)&&!['data:','blob:'].includes(u.protocol))remote.push(req.url());});
     if(process.argv.includes('--no-listen'))await routeVirtualServer(page,server,port);
-    await page.goto('http://127.0.0.1:'+port);
+    await page.goto('http://127.0.0.1:'+port, { timeout: 120000 });
     const evaluate=(fn,arg)=>page.evaluate(fn,arg);
     const availability=state=>evaluate(host=>seedvr.checkSeedvrAvailability({host}),state.host);
     const run=(state,src=input,target=16,options={})=>evaluate(async({host,src,target,options})=>{

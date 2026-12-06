@@ -12,7 +12,6 @@ export function AddNodeMenu() {
   const menu = useUi((s) => s.addMenu);
   const setAddMenu = useUi((s) => s.setAddMenu);
   const addNode = useBoard((s) => s.addNode);
-  const connectNodes = useBoard((s) => s.connectNodes);
   const templates = useTemplates((s) => s.templates);
   const allTemplates = useTemplates((s) => s.all);
   // 每项右侧展示其快捷键（可设置），方便逐步记住
@@ -30,8 +29,10 @@ export function AddNodeMenu() {
   const top = Math.max(50, Math.min(menu.screenY, window.innerHeight - (items.length * 50 + 80)));
 
   const pick = (kind: (typeof items)[number]["kind"]) => {
-    const id = addNode(kind, { x: menu.flowX, y: menu.flowY });
-    if (menu.sourceNode) connectNodes(menu.sourceNode, id, "in");
+    const board = useBoard.getState();
+    if (menu.sourceBoardId && board.activeId !== menu.sourceBoardId) { setAddMenu(null); return; }
+    if (menu.sourceNode) board.addConnectedNode(kind, { x: menu.flowX, y: menu.flowY }, menu.sourceNode, 'source', undefined, menu.sourceNodes, menu.sourceBoardId);
+    else addNode(kind, { x: menu.flowX, y: menu.flowY });
     setAddMenu(null);
   };
 
@@ -40,7 +41,7 @@ export function AddNodeMenu() {
     <>
       <div style={{ position: "fixed", inset: 0, zIndex: 290 }} onMouseDown={() => setAddMenu(null)} />
       <div className="add-menu glass nowheel" style={{ left, top }}>
-        <div className="am-title">{menu.sourcePort ? "连接到新节点" : "添加节点"}</div>
+        <div className="am-title">{menu.sourceNodes && menu.sourceNodes.length >= 2 ? `连接 ${menu.sourceNodes.length} 个节点到新节点` : menu.sourceNode ? "连接到新节点" : "添加节点"}</div>
         {items.map((i) => {
           const showGroup = i.group !== lastGroup;
           lastGroup = i.group;

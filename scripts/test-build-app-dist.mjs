@@ -1,7 +1,7 @@
 /** G盘受控子命令回归：不运行真实模型、Tauri构建或collector。 */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
@@ -44,8 +44,20 @@ function fixture(mode) {
   emit(root, 'scripts/prepare-release-models.mjs', `import './prepare-release-models.cjs'`)
   emit(root, 'node_modules/@tauri-apps/cli/package.json', '{"type":"commonjs"}')
   emit(root, 'node_modules/@tauri-apps/cli/tauri.js', childCommon + `mark('build');put('CLI-ARGS.json',JSON.stringify(process.argv.slice(2)));if(mode==='build-fail')process.exit(8);if(mode!=='stale-installer'){put('src-tauri/target/release/bundle/nsis/MOMO-Canvas_0.7.0_x64-setup.exe','new-installer');if(mode!=='stale-sig')put('src-tauri/target/release/bundle/nsis/MOMO-Canvas_0.7.0_x64-setup.exe.sig','new-sig');put('src-tauri/target/release/bundle/nsis/MOMO-Canvas_9.9.9_x64-setup.exe','other-version');put('src-tauri/target/release/bundle/nsis/orphan_0.7.0.exe.sig','orphan');}if(mode==='fresh-main')put('src-tauri/target/release/momo-canvas.exe','MZ-new-main');`)
-  emit(root, 'scripts/collect-fixture.cjs', childCommon + `mark('collect');const args=process.argv.slice(2);if(args.length!==4||args[0]!=='--out-dir'||args[2]!=='--build-evidence')throw Error('显式collector参数合同');const out=args[1],evidence=JSON.parse(fs.readFileSync(args[3],'utf8'));if(fs.existsSync(out))throw Error('目标必须新建');for(const row of evidence.files){const b=fs.readFileSync(path.join(root,row.path));if(row.bytes!==b.length||row.sha256!==crypto.createHash('sha256').update(b).digest('hex'))throw Error('SHA门');}const binary=evidence.files.filter(r=>/\\.(exe|dll)$/i.test(r.path)&&!r.path.includes('/bundle/'));if(binary.length!==13)throw Error('13个PE缺项');put('COLLECTED.json',JSON.stringify({args,evidence,env:{TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR,CARGO_TARGET_DIR:process.env.CARGO_TARGET_DIR,ORT_CACHE_DIR:process.env.ORT_CACHE_DIR}}));fs.mkdirSync(out);`)
+  emit(root, 'scripts/collect-fixture.cjs', childCommon + `mark('collect');const args=process.argv.slice(2);if(args.length!==4||args[0]!=='--out-dir'||args[2]!=='--build-evidence')throw Error('显式collector参数合同');const out=args[1],evidence=JSON.parse(fs.readFileSync(args[3],'utf8'));if(fs.existsSync(out))throw Error('目标必须新建');for(const row of evidence.files){const b=fs.readFileSync(path.join(root,row.path));if(row.bytes!==b.length||row.sha256!==crypto.createHash('sha256').update(b).digest('hex'))throw Error('SHA门');}const binary=evidence.files.filter(r=>/\\.(exe|dll)$/i.test(r.path)&&!r.path.includes('/bundle/'));if(binary.length!==13)throw Error('13个PE缺项');put('COLLECTED.json',JSON.stringify({args,evidence,env:{TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR,CARGO_TARGET_DIR:process.env.CARGO_TARGET_DIR,ORT_CACHE_DIR:process.env.ORT_CACHE_DIR}}));const portable=path.join(out,'MOMO-Canvas_0.7.0_portable');put(path.join(portable,'MOMO-Canvas.exe'),mode==='bad-portable'?'MZ-tampered':fs.readFileSync('src-tauri/target/release/momo-canvas.exe'));put(path.join(portable,'portable.txt'),'portable');if(mode==='collect-fail')process.exit(9);`)
   emit(root, 'scripts/collect-app.mjs', `import './collect-fixture.cjs'`)
+  emit(root, 'scripts/sync-packaged-desktop-shortcut.ps1', `
+param([string]$Target, [string]$ExpectedSha256)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+Add-Content -LiteralPath 'sequence.log' -Value 'shortcut'
+if ($env:FIXTURE_MODE -eq 'shortcut-fail') { throw 'synthetic shortcut write failure' }
+$hasher = [Security.Cryptography.SHA256]::Create()
+try { $hash = [BitConverter]::ToString($hasher.ComputeHash([IO.File]::ReadAllBytes($Target))).Replace('-', '') }
+finally { $hasher.Dispose() }
+if ($hash -ne $ExpectedSha256) { throw 'shortcut target does not match the fresh build' }
+[pscustomobject]@{ status = 'updated'; path = Join-Path (Get-Location).Path 'fixture.lnk'; target = $Target } | ConvertTo-Json -Compress
+`)
   if (mode === 'bad-runtime') emit(root, pePaths[9], 'tampered')
   if (mode === 'forged-runtime-meta' || mode === 'forged-license-meta') {
     const metaPath = 'src-tauri/resources/runtime/prepared/runtime-extras.json'
@@ -71,7 +83,7 @@ for (const args of [['scripts/prepare-release-models.mjs'], ['node_modules/@taur
 assert.deepEqual(legacySteps.map(s => s.exit), [0, 0, 1])
 assert.match(legacySteps[2].stderr, /显式collector参数合同/)
 writeFileSync(join(evidence, 'LEGACY-CONTROL-RED.json'), JSON.stringify({ controlledChildrenOnly: true, steps: legacySteps }, null, 2))
-for (const mode of ['fresh-main', 'reuse-main', 'stale-installer', 'stale-sig', 'prepare-fail', 'build-fail', 'bad-runtime', 'bad-target', 'forged-runtime-meta', 'forged-license-meta']) {
+for (const mode of ['fresh-main', 'reuse-main', 'stale-installer', 'stale-sig', 'prepare-fail', 'build-fail', 'collect-fail', 'bad-portable', 'shortcut-fail', 'bad-runtime', 'bad-target', 'forged-runtime-meta', 'forged-license-meta']) {
   const root = fixture(mode)
   const canonicalBefore = hash(readFileSync(join(root, 'tools/vector/runtime-extras.lock.json')))
   const env = { ...process.env, FIXTURE_MODE: mode, TEMP: join(root, 'tmp'), TMP: join(root, 'tmp'), TMPDIR: join(root, 'tmp'), CARGO_TARGET_DIR: mode === 'bad-target' ? 'C:/forbidden-target' : join(root, 'src-tauri/target') }
@@ -80,11 +92,26 @@ for (const mode of ['fresh-main', 'reuse-main', 'stale-installer', 'stale-sig', 
   const success = ['fresh-main', 'reuse-main', 'stale-sig'].includes(mode) || (canonicalRed && forgery)
   assert.equal(r.status, success ? 0 : 1, mode + ': ' + r.stderr)
   const sequence = existsSync(join(root, 'sequence.log')) ? readFileSync(join(root, 'sequence.log'), 'utf8').trim().split('\n') : []
-  const expected = success ? ['prepare', 'build', 'collect'] : mode === 'prepare-fail' ? ['prepare'] : ['build-fail', 'stale-installer'].includes(mode) ? ['prepare', 'build'] : []
+  const expected = success || mode === 'shortcut-fail' ? ['prepare', 'build', 'collect', 'shortcut']
+    : ['collect-fail', 'bad-portable'].includes(mode) ? ['prepare', 'build', 'collect']
+    : mode === 'prepare-fail' ? ['prepare']
+    : ['build-fail', 'stale-installer'].includes(mode) ? ['prepare', 'build'] : []
   assert.deepEqual(sequence, expected, mode + '顺序/失败短路')
   assert.equal(hash(readFileSync(join(root, 'tools/vector/runtime-extras.lock.json'))), canonicalBefore, mode + ' canonical lock逐字未变')
   if (sequence.includes('build')) assert.deepEqual(JSON.parse(readFileSync(join(root, 'CLI-ARGS.json'), 'utf8')), ['build', '--config', JSON.stringify({ bundle: { useLocalToolsDir: true } })])
   assert.equal(readFileSync(join(root, 'APP/keep.txt'), 'utf8'), '用户旧APP保留')
+  if (sequence.includes('collect')) {
+    const outputRoot = join(root, 'work/app-dist')
+    const receipt = JSON.parse(readFileSync(join(outputRoot, readdirSync(outputRoot)[0], 'run-result.json'), 'utf8'))
+    if (success) {
+      assert.equal(receipt.desktopShortcut.status, 'updated')
+      assert.equal(receipt.desktopShortcut.target, join(receipt.output, 'MOMO-Canvas_0.7.0_portable', 'MOMO-Canvas.exe'))
+    }
+    if (mode === 'shortcut-fail') {
+      assert.equal(receipt.status, 'collected')
+      assert.equal(receipt.desktopShortcut.status, 'failed')
+    }
+  }
   if (success) {
     const got = JSON.parse(readFileSync(join(root, 'COLLECTED.json'), 'utf8'))
     assert.ok(got.args[1].startsWith(join(root, 'work/app-dist')))
@@ -93,7 +120,7 @@ for (const mode of ['fresh-main', 'reuse-main', 'stale-installer', 'stale-sig', 
     assert.deepEqual(selected, ['src-tauri/target/release/bundle/nsis/MOMO-Canvas_0.7.0_x64-setup.exe', ...(mode === 'stale-sig' ? [] : ['src-tauri/target/release/bundle/nsis/MOMO-Canvas_0.7.0_x64-setup.exe.sig'])])
     assert.equal(got.evidence.releaseBinaries.find(f => f.path.endsWith('momo-canvas.exe')).reused, mode !== 'fresh-main')
     for (const value of Object.values(got.env)) assert.match(value, /^[gG]:[\\/]/)
-  } else assert.equal(existsSync(join(root, 'COLLECTED.json')), false)
+  } else if (!sequence.includes('collect')) assert.equal(existsSync(join(root, 'COLLECTED.json')), false)
   rows.push({ mode, passed: true, exit: r.status, sequence, canonicalLockUnchanged: true, canonicalLockSHA256: canonicalBefore, collectorReached: sequence.includes('collect') })
 }
 writeFileSync(join(evidence, canonicalRed ? 'CANONICAL-RED.json' : 'TEST-RESULT.json'), JSON.stringify({ canonicalRed, controlledChildrenOnly: true, realBuild: false, realCollector: false, modelCalled: false, cases: rows }, null, 2))

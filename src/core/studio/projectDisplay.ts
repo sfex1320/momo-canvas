@@ -13,7 +13,7 @@ export function projectHasContent(p: DirectorProject): boolean {
     p.timeline.length || p.globalSlots.length || p.workspace || p.recipes.length ||
     Object.keys(p.imageStudio ?? {}).length || p.audioTracks?.length || p.postTimeline?.titleCards.length ||
     p.postTimeline?.subtitles.length || Object.keys(p.postTimeline?.clipOverrides ?? {}).length ||
-    p.threedEntities?.length || p.promptRecipes?.length || p.skillBindings?.length || p.exportAssetId ||
+    Object.keys(p.previsDrafts ?? {}).length || p.threedEntities?.length || p.promptRecipes?.length || p.skillBindings?.length || p.exportAssetId ||
     p.promptRevisions?.length || p.continuityCapsules?.length || p.qualityReports?.length || p.assetCatalogSource
   );
 }

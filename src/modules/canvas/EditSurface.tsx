@@ -10,6 +10,7 @@ import { brushLimit } from "../../core/maskCanvas";
 import { imageDims } from "../../core/imageInfo";
 import { isTextEditingElement } from "../../core/hotkeys";
 
+const BlurSharpenPreview = lazy(() => import('./BlurSharpenPreview').then(module => ({ default: module.BlurSharpenPreview })));
 const CaptionPreview = lazy(() => import('./CaptionPreview').then(module => ({ default: module.CaptionPreview })));
 
 type Rect01 = { x: number; y: number; w: number; h: number };
@@ -21,7 +22,7 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
   const maximumBrush = useRef(2048);
   useEffect(() => {
     let alive = true;
-    if (mode === "inpaint" || mode === "mark") void imageDims(src).then(d => { if (alive && d) maximumBrush.current = brushLimit(d); }).catch(() => {});
+    if (mode === "inpaint" || mode === "blurSharpen" || mode === "mark") void imageDims(src).then(d => { if (alive && d) maximumBrush.current = brushLimit(d); }).catch(() => {});
     return () => { alive = false; };
   }, [src, mode]);
 
@@ -34,9 +35,9 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
         if (mode === "caption" && document.querySelector(".pop-layer")) return;
         e.stopPropagation();
         useUi.getState().closeMediaEdit();
-      } else if ((mode === "inpaint" || mode === "mark") && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "[" || e.key === "]") && !(e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))) {
+      } else if ((mode === "inpaint" || mode === "blurSharpen" || mode === "mark") && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "[" || e.key === "]") && !(e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))) {
         const me = useUi.getState().mediaEdit;
-        if (!me || (mode === "inpaint" && (me.tool === "rect" || me.tool === "ellipse"))) return;
+        if (!me || ((mode === "inpaint" || mode === "blurSharpen") && (me.tool === "rect" || me.tool === "ellipse"))) return;
         e.preventDefault();e.stopPropagation();
         const step = Math.max(4, Math.round(me.brush * .1 / 4) * 4);
         useUi.getState().patchMediaEdit({ brush: Math.max(4, Math.min(maximumBrush.current, me.brush + (e.key === "]" ? step : -step))) });
@@ -53,6 +54,7 @@ export function EditSurface({ id, src, children }: { id: string; src: string; ch
   }, [mode]);
 
   if (!mode) return <>{children}</>;
+  if (mode === "blurSharpen") return <Suspense fallback={children}><BlurSharpenPreview id={id} src={src}>{children}</BlurSharpenPreview></Suspense>;
   if (mode === "caption") return <Suspense fallback={children}><CaptionPreview id={id} src={src}>{children}</CaptionPreview></Suspense>;
   return (
     <div className="es-wrap">
@@ -527,6 +529,17 @@ function CropOverlay() {
 /* ================= 局部重绘：蒙版涂抹 ================= */
 
 function MaskOverlay({ src }: { src: string }) {
+  const session = useUi(s => s.mediaEdit);
+  return <MaskPaintSurface src={src} tool={session?.tool ?? 'brush'} brush={session?.brush ?? 64}
+    undoTick={session?.undoTick ?? 0} clearTick={session?.clearTick ?? 0} initialMask={session?.mask}
+    onMaskChange={mask => useUi.getState().patchMediaEdit({ mask })} />;
+}
+
+/** 独立蒙版会话复用同一画笔，不打开局部重绘或改变旧工具条。 */
+export function MaskPaintSurface({ src, tool, brush, undoTick, clearTick, initialMask, onMaskChange }: {
+  src: string; tool: 'brush' | 'eraser' | 'rect' | 'ellipse'; brush: number;
+  undoTick: number; clearTick: number; initialMask?: string; onMaskChange: (mask: string | undefined) => void;
+}) {
   const viewRef = useRef<HTMLCanvasElement>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
   const undoStack = useRef<ImageData[]>([]);
@@ -544,10 +557,6 @@ function MaskOverlay({ src }: { src: string }) {
   const dimsRef = useRef<{ w: number; h: number }>({ w: 1, h: 1 });
   const [ready, setReady] = useState(false);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
-  const tool = useUi((s) => s.mediaEdit?.tool ?? "brush");
-  const brush = useUi((s) => s.mediaEdit?.brush ?? 64);
-  const undoTick = useUi((s) => s.mediaEdit?.undoTick ?? 0);
-  const clearTick = useUi((s) => s.mediaEdit?.clearTick ?? 0);
   const prevUndo = useRef(0);
   const prevClear = useRef(0);
 
@@ -593,7 +602,7 @@ function MaskOverlay({ src }: { src: string }) {
         break;
       }
     }
-    useUi.getState().patchMediaEdit({ mask: empty ? undefined : mask.toDataURL("image/png") });
+    onMaskChange(empty ? undefined : mask.toDataURL("image/png"));
   };
 
   // 初始化：按原图自然尺寸建离屏蒙版；失败重试进会话时恢复上次蒙版
@@ -611,7 +620,7 @@ function MaskOverlay({ src }: { src: string }) {
         view.width = d.w;
         view.height = d.h;
       }
-      const existing = useUi.getState().mediaEdit?.mask;
+      const existing = initialMask;
       if (existing) {
         const img = new Image();
         img.onload = () => {

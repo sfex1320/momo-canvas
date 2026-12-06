@@ -145,9 +145,7 @@ const portableDir = join(appDir, `${productName}_${version}_portable`)
 const modelManifest = JSON.parse(readFileSync(join(rootDir, 'scripts', 'production-models.json'), 'utf8'))
 // 超清模型逐个的中文备注（BUILD-NOTES.md 用；按文件名前缀匹配）
 const MODEL_NOTES = [
-  ['4xNomosWebPhoto_esrgan', '超清放大·照片模型（ESRGAN 架构 4 倍，质量取向，速度较慢）'],
-  ['4xNomosWebPhoto_RealPLKSR', '超清放大·照片模型（RealPLKSR 架构 4 倍，质量速度均衡，默认首选）'],
-  ['4xNomosUni_span_multijpg', '超清放大·通用模型（SPAN 架构 4 倍，体积最小，抗 JPG 压损）'],
+  ['4xLocalSRPhoto_', '自动放大 · LocalSR Photo S，4 倍'],
   ['1xDeJPG_realplksr_otf_60', 'JPG 画质修复模型（1 倍去压缩伪影，只修复不放大）'],
 ]
 const modelNote = fileName => MODEL_NOTES.find(([prefix]) => fileName.startsWith(prefix))?.[1] ?? '超清放大本地模型'

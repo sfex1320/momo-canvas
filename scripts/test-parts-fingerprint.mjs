@@ -18,6 +18,9 @@ for(const name of ['partsAssembly','partsText','partsTextLayout']){
   deps.set(`${name}.ts:${match[2]}`,match[1].split(',').map(s=>s.trim()).filter(s=>!s.startsWith('type ')).map(s=>s.split(/\s+as\s+/)[0]));
  }
 }
+// 新增的成品收录不属于纯指纹/迁移判断，仍以拒绝执行桩守门。
+deps.set('partsAssembly.ts:./localEditLandingAssets',['collectLocalEditLanding']);
+deps.set('partsAssembly.ts:./stores/uiStore',['pushError']);
 const entry=`export * from './src/core/quickElementRules';export {partsAssemblyFingerprint,partsAssemblyCurrent} from './src/core/partsAssembly';export {partTextState,partTextActive,partBitmapSrc,partTextCanUseResult} from './src/core/partsText';export {imageFingerprint as sceneImageFingerprint} from './src/core/sceneComposite/fingerprint';${existsSync('src/core/imageKey.ts')?"export * from './src/core/imageKey';":''}`;
 const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'pure-parts',setup(b){
  b.onResolve({filter:/.*/},a=>{const key=a.importer.split(/[\\/]/).at(-1)+':'+a.path;return deps.has(key)?{path:key,namespace:'pure-parts'}:undefined;});

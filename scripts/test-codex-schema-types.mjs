@@ -93,17 +93,14 @@ function wireValue(original, wire, value) {
 }
 
 try {
-  const local = await declarations('src/core/agentRuntime/localExecutionScope.ts', ['localKinds', 'agentLocalExecutionKindAllowed', 'projectAgentLocalExecutionTaskSchema']);
-  const goal = await declarations('src/core/agentRuntime/goalPlan.ts', ['clauses', 'negative', 'agentGoalProhibitedKinds', 'assertAgentGoalTaskScope']);
-  const host = await declarations('src/core/agentRuntime/goalSupervisorHost.ts', ['futureGoalKindAllowed', 'agentGoalFutureTaskSchema', 'continuationArgsSchema', 'continuationDecisionSchema']);
+  const host = await declarations('src/core/agentRuntime/goalSupervisorHost.ts', ['continuationArgsSchema', 'continuationDecisionSchema']);
   const continuation = await declarations('src/core/agentRuntime/goalContinuationWindow.ts', ['need', 'same', 'windowLayoutTools', 'agentGoalContinuationStage']);
   const api = await bundle(`export * from './src/core/services/codexOutputSchema';
-    import {agentPlanJsonSchema} from './src/core/agentRuntime/plan'; export {agentPlanJsonSchema};
-    import {agentDerivedOutputKind,getAgentDerivedCapability,isAgentPaidImageTask,AGENT_DERIVED_CAPABILITIES} from './src/core/agentRuntime/derivedCapabilities/index'; export {AGENT_DERIVED_CAPABILITIES};
-    import {isAgentDerivedKind} from './src/core/agentRuntime/derivedTask';
+    export {agentPlanJsonSchema,agentGoalFutureTaskSchema} from './src/core/agentRuntime/plan';
+    export {AGENT_DERIVED_CAPABILITIES} from './src/core/agentRuntime/derivedCapabilities/index';
     import {agentFingerprint as fp} from './src/core/agentRuntime/fingerprint';
     export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema';
-    ${local}\n${goal}\n${continuation}\n${host}\nexport {continuationDecisionSchema};`);
+    ${continuation}\n${host}\nexport {continuationDecisionSchema};`);
   await check('const 按 JSON 值补齐类型，整数与小数分开且不修改原 Schema', () => {
     for (const [value, type] of [['continue', 'string'], [1, 'integer'], [1.25, 'number'], [true, 'boolean'], [null, 'null'], [{ type: '业务字段' }, 'object'], [[1, 'a'], 'array']]) {
       const original = freeze({ const: value }), before = structuredClone(original), wire = api.sanitizeCodexOutputSchema(original);
@@ -242,6 +239,7 @@ try {
     parts: { resolution: '4K', quality: 'high', redraw: false, assemble: true, exportFormats: ['psd', 'zip'], outputScale: 2 },
     storyboard: { count: 4, shotSec: 3, resolution: '2K' }, ecomImage: { mode: 'product', sliceCount: 3, seed: 0, resolution: '2K' },
     charCard: { deliverables: ['turnaround', 'closeup'], style: 'clean', lang: 'zh' }, creativePreset: { presetId: 'ai-story4', scene: '猫走过草地', aspect: '16:9' },
+    svgDraw: { brief: '扁平风格咖啡杯图标，深蓝杯身白色杯把，三缕热气', size: '512x512', style: '扁平', palette: '深蓝、白色' }, psdExport: { title: '秋日海报分层' },
   };
   assert.deepEqual(Object.keys(dataSamples).sort(), Object.keys(api.AGENT_DERIVED_CAPABILITIES).sort(), '新派生能力必须补类型与往返样本');
   const plan = api.agentPlanJsonSchema(['skill'], ['source']);

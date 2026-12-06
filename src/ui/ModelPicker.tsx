@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { isMockModelKey } from "../core/mockProviderPolicy";
 import { describeModelSelection, flattenCard, modelKey, splitModelKey, providersOfRole } from "../core/stores/settingsStore";
+import { cloudModelLabel } from "../platform/cloudModelBridge";
 import { useSettings } from "../core/stores/settingsStore";
 import { useLocalGguf } from "../core/stores/localGgufStore";
 import { useLocalAsr } from "../core/stores/localAsrStore";
@@ -48,7 +49,7 @@ export function ModelPicker({
   const providers = providersOfRole(role);
 
   const entries = providers.flatMap((p) =>
-    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : p.id === "codex-membership" ? (m === "codex-chat" ? "Codex 对话" : "Codex 生图") : m, provider: p.name, variant: role === "image" ? gptImageVariant(m) : "", vision: role === "chat" && chatCaps(flattenCard(p, role, m)!).vision })),
+    (p.models[role]?.models ?? []).map((m) => ({ key: modelKey(p.id, m), model: cloudModelLabel(p, m) ?? (p.id === "local-asr" ? (asr?.models.find(v => v.id === m)?.name ?? m) : p.id === "codex-membership" ? (m === "codex-chat" ? "Codex 对话" : "Codex 生图") : m), provider: p.name, variant: role === "image" ? gptImageVariant(m) : "", vision: role === "chat" && chatCaps(flattenCard(p, role, m)!).vision })),
   );
   const def = describeModelSelection(role);
   const defVision = entries.find(e => e.key === def.key)?.vision;

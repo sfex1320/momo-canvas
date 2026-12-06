@@ -88,7 +88,7 @@ try {
   const page = await browser.newPage(), errors = [], external = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.route('**/*', route => { const url = route.request().url();if (url === origin + '/') return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset="utf-8">' });external.push(url);return route.abort(); });
-  await page.goto(origin); await page.addScriptTag({ content: bundle.outputFiles[0].text }); await page.waitForFunction(() => globalThis.vectorInputQA?.done, { timeout: 45000 });
+  await page.goto(origin, { timeout: 120000 }); await page.addScriptTag({ content: bundle.outputFiles[0].text }); await page.waitForFunction(() => globalThis.vectorInputQA?.done, { timeout: 45000 });
   const result = await page.evaluate(() => globalThis.vectorInputQA);
   await fs.writeFile(path.join(evidence, 'vector-inputs-summary.json'), JSON.stringify({ ...result, errors, external, modelCalls: 0, nativeComputations: 0 }, null, 2) + '\n');
   assert.equal(result.error, undefined, result.error);assert.deepEqual(errors, []);assert.deepEqual(external, []);

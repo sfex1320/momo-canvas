@@ -1,16 +1,31 @@
 import { create } from "zustand";
 import { loadJSON, saveJSON } from "../persist";
-import { pushError } from "./uiStore";
+import { isWebCloudApp } from "../../platform/env";
+import { bindCloudSnapshot, requireCloudSpace } from "../../platform/cloudSession";
 import type { BrandKit } from "../types";
 
 export const emptyBrand = (): BrandKit => ({ name: "", colors: [], fonts: "", rules: "", forbidden: "", logoAssetIds: [], enabled: false });
 let writes = Promise.resolve();
-export const useDesign = create<{ brands: Record<string, BrandKit>; init: () => Promise<void>; save: (boardId: string, kit: BrandKit) => void }>((set,get) => ({
+export const useDesign = create<{ brands: Record<string, BrandKit>; init: () => Promise<void>; save: (boardId: string, kit: BrandKit) => Promise<void> }>((set,get) => ({
   brands: {},
-  init: async () => { const brands = await loadJSON<Record<string,BrandKit>>("design-kits.json","v1"); if (brands && typeof brands==="object") set({brands:Object.fromEntries(Object.entries(brands).filter(([,b])=>b && Array.isArray(b.colors) && Array.isArray(b.logoAssetIds)).map(([id,b])=>[id,{...emptyBrand(),...b}]))}); },
-  save: (boardId,kit) => {
-    const brands = {...get().brands,[boardId]:kit}; set({brands});
-    writes = writes.catch(()=>{}).then(()=>saveJSON("design-kits.json","v1",brands)).catch(e=>pushError("品牌包保存",String(e)));
+  init: async () => {
+    const space = isWebCloudApp ? requireCloudSpace() : undefined;
+    const brands = await loadJSON<Record<string, BrandKit>>("design-kits.json", "v1");
+    if (space && requireCloudSpace() !== space) return;
+    const kits = Object.entries(brands ?? {}).filter(([, kit]) => kit && Array.isArray(kit.colors) && Array.isArray(kit.logoAssetIds));
+    set({ brands: Object.fromEntries(kits.map(([id, kit]) => [id, { ...emptyBrand(), ...kit }])) });
+  },
+  save: async (boardId, kit) => {
+    const previous = get().brands;
+    const brands = { ...previous, [boardId]: structuredClone(kit) };
+    if (isWebCloudApp) bindCloudSnapshot(brands, requireCloudSpace());
+    set({ brands });
+    const pending = writes.catch(() => {}).then(() => saveJSON("design-kits.json", "v1", brands, { throwOnError: true }));
+    writes = pending;
+    try { await pending; } catch (error) {
+      if (get().brands === brands) set({ brands: previous });
+      throw error;
+    }
   },
 }));
 

@@ -25,6 +25,7 @@ export type StreamCallbacks = {
 };
 
 type StreamOpts = StreamCallbacks & {
+  maxTokens?: number;
   /** 有状态后端的会话身份；无状态协议仍按完整消息历史续聊。 */
   conversationId?: string;
   system?: string;
@@ -176,7 +177,7 @@ async function streamAnthropic(card: ModelCard, msgs: ChatMsg[], opts: StreamOpt
     },
     body: JSON.stringify({
       model: card.model,
-      max_tokens: 8192,
+      max_tokens: opts.maxTokens ?? 8192,
       ...(opts.system ? { system: opts.system } : {}),
       messages: apiMsgs,
       stream: true,
@@ -263,8 +264,9 @@ async function streamGemini(card: ModelCard, msgs: ChatMsg[], opts: StreamOpts):
 export async function prepareVisionMessages(msgs: ChatMsg[]): Promise<ChatMsg[]> {
   return Promise.all(msgs.map(async m => m.images?.length
     ? { ...m, images: await Promise.all(m.images.map(async src => {
-      const prepared=await prepareImageReference(src,{enabled:false,maxEdge:1600,maxMP:0,maxMB:0});
-      return prepared!==src?prepared:shrinkForVision(src);
+      let rasterized = false;
+      const prepared = await prepareImageReference(src, { enabled: false, maxEdge: 1600, maxMP: 0, maxMB: 0 }, undefined, () => { rasterized = true; });
+      return rasterized ? prepared : shrinkForVision(prepared);
     })) }
     : m));
 }

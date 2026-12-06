@@ -10,6 +10,8 @@ import { useReactFlow } from "@xyflow/react";
 import { NODE_LABEL, useBoard } from "../../core/stores/boardStore";
 import { useTemplates } from "../../core/stores/templateStore";
 import { useUi } from "../../core/stores/uiStore";
+import { useAgent } from "../../core/stores/agentStore";
+import { absoluteNodePosition } from "../../core/groupLayout";
 import { NODE_CATALOG } from "./nodeCatalog";
 import { IcDownload, IcLayers, IcSearch, IcTrash, IcUpload } from "../../ui/icons";
 import { toast } from "../../core/stores/uiStore";
@@ -61,9 +63,7 @@ export const CanvasSearch = memo(function CanvasSearch() {
   const nodes = useBoardContentNodes(useBoard,open);
   const hits = useMemo(() => {
     const query = q.trim().toLowerCase();
-    const list = nodes.filter((n) => n.type !== "group");
-    if (!query) return [];
-    return list.filter((n) => nodeSearchText(n).includes(query)).slice(0, 12);
+    return nodes.filter(n => !n.hidden && (!query || nodeSearchText(n).includes(query))).slice(0, query ? 40 : 32);
   }, [q, nodes]);
 
   if (!open) return null;
@@ -71,15 +71,27 @@ export const CanvasSearch = memo(function CanvasSearch() {
   const jump = (n: AppNode) => {
     const s = useBoard.getState();
     n=s.nodes.find(node=>node.id===n.id)??n;
-    const parent = n.parentId ? s.nodes.find((x) => x.id === n.parentId) : undefined;
-    const ax = n.position.x + (parent?.position.x ?? 0) + (n.measured?.width ?? 260) / 2;
-    const ay = n.position.y + (parent?.position.y ?? 0) + (n.measured?.height ?? 140) / 2;
+    const position = absoluteNodePosition(s.nodes, n);
+    const ax = position.x + (n.measured?.width ?? 260) / 2;
+    const ay = position.y + (n.measured?.height ?? 140) / 2;
     void setCenter(ax, ay, { zoom: Math.max(getZoom(), 0.85), duration: 320 });
     // 选中即高亮
     s.onNodesChange([
       ...s.nodes.filter((x) => x.selected && x.id !== n.id).map((x) => ({ type: "select" as const, id: x.id, selected: false })),
       { type: "select" as const, id: n.id, selected: true },
     ]);
+  };
+
+  const nameOf = (node: AppNode) => String(node.data.name || NODE_LABEL[node.type as NodeKind] || node.type);
+  const save = (node: AppNode) => {
+    const board = useBoard.getState();
+    if (!board.nodes.some(item => item.id === node.id)) return;
+    const included = new Set([node.id]);
+    for (const item of board.nodes) if (item.parentId && included.has(item.parentId)) included.add(item.id);
+    useTemplates.getState().saveFrom(nameOf(node), board.nodes.filter(item => included.has(item.id)), board.edges);
+    toast(`已保存模板「${nameOf(node)}」`);
+    setOpen(false);
+    useUi.getState().setSpotlightOpen(true);
   };
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -114,26 +126,31 @@ export const CanvasSearch = memo(function CanvasSearch() {
           />
           <kbd>Esc</kbd>
         </div>
-        {q.trim() ? (
+        {hits.length ? (
           <div className="pal-list nowheel">
-            {hits.length ? (
-              hits.map((n, i) => (
-                <button
-                  key={n.id}
-                  className={`pal-item ${i === idx ? "on" : ""}`}
-                  onMouseEnter={() => setIdx(i)}
-                  onClick={() => jump(n)}
-                >
-                  <b>{NODE_LABEL[n.type as NodeKind] ?? n.type}</b>
-                  <span>{nodeSnippet(n) || "（无内容）"}</span>
-                </button>
-              ))
-            ) : (
-              <div className="pal-empty">没有匹配的节点</div>
-            )}
+            {hits.map((n, i) => <div key={n.id} className="pal-node-row" onMouseEnter={() => setIdx(i)}>
+              <button className={`pal-item ${i === idx ? "on" : ""}`} onClick={() => { jump(n); setOpen(false); }}>
+                <b>{nameOf(n)}</b>
+                <span>{nodeSnippet(n)}</span>
+              </button>
+              <div className="pal-node-actions">
+                <button className="btn sm" onClick={async () => {
+                  try { await navigator.clipboard.writeText(nameOf(n)); toast("已复制节点名称"); }
+                  catch { toast("无法访问剪贴板", "err"); }
+                }}>复制名称</button>
+                <button className="btn sm" onClick={() => {
+                  const assistant = useAgent.getState();
+                  const source = n.type === "prompt" && typeof n.data.text === "string" ? n.data.text.trim() : "";
+                  assistant.setDraft([assistant.draft.trimEnd(), source ? `【${nameOf(n)}】\n${source}` : nameOf(n)].filter(Boolean).join("\n\n"));
+                  useUi.getState().setAgentOpen(true);
+                  setOpen(false);
+                }}>加入助手</button>
+                <button className="btn sm" onClick={() => save(n)}>保存模板</button>
+              </div>
+            </div>)}
           </div>
         ) : (
-          <div className="pal-empty dim">输入关键词，↑↓ 选择，回车飞到该节点</div>
+          <div className="pal-empty">没有匹配的节点</div>
         )}
       </div>
     </div>
@@ -153,6 +170,7 @@ export function Spotlight({ onPick, onPickTemplate }: { onPick: (kind: NodeKind)
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -198,7 +216,7 @@ export function Spotlight({ onPick, onPickTemplate }: { onPick: (kind: NodeKind)
   };
 
   return (
-    <div className="palette-wrap" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+    <div className={`palette-wrap${dragging ? " is-dragging-template" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
       <div className="palette glass">
         <div className="pal-input">
           <IcSearch size={16} />
@@ -220,7 +238,16 @@ export function Spotlight({ onPick, onPickTemplate }: { onPick: (kind: NodeKind)
             items.map((it, iIdx) => {
               const key = it.type === "node" ? it.kind : it.tpl.id;
               return (
-                <button key={key} className={`pal-item ${iIdx === idx ? "on" : ""}`} onMouseEnter={() => setIdx(iIdx)} onClick={() => pick(it)}>
+                <button key={key} className={`pal-item ${iIdx === idx ? "on" : ""}`} onMouseEnter={() => setIdx(iIdx)} onClick={() => pick(it)}
+                  draggable={it.type === "tpl"} onDragStart={event => {
+                    if (it.type !== "tpl") return;
+                    event.dataTransfer.setData("momo/board-template", it.tpl.id);
+                    event.dataTransfer.effectAllowed = "copy";
+                    setDragging(true);
+                  }} onDragEnd={event => {
+                    setDragging(false);
+                    if (event.dataTransfer.dropEffect === "copy") setOpen(false);
+                  }}>
                   <span className="pal-ic">{it.type === "node" ? it.icon : <IcLayers size={16} />}</span>
                   <b>{it.type === "node" ? it.label : it.tpl.name}</b>
                   <span>

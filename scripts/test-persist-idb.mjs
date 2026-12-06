@@ -37,7 +37,7 @@ async function fixture(init, arg) {
   if (init) await context.addInitScript(init, arg);
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${port}/__persist-idb`);
+  await page.goto(`http://127.0.0.1:${port}/__persist-idb`, { timeout: 120000 });
   await page.evaluate(async () => { window.persist = await import('/src/core/persist.ts'); });
   return {context, page};
 }

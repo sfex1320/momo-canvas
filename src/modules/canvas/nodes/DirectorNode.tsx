@@ -8,17 +8,20 @@
  *
  * 详见《MOMO导演台节点-产品与技术方案.md》§6.1。
  */
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { NodeShell, PortIn, PortOut } from "../NodeShell";
-import { IcFilmFrame, IcLoading } from "../../../ui/icons";
+import { directorDropKind, acceptDirectorDrop } from '../../director/projectDrop';
+import { IcFilmFrame, IcLoading, IcMusic } from "../../../ui/icons";
 import { useBoard } from "../../../core/stores/boardStore";
 import {useBoardInputVersion} from '../../../core/stores/boardSelectors';
 import { useDirector, reconcileDirectorOutput } from "../../../core/stores/directorStore";
 import { useAssets } from "../../../core/stores/assetStore";
-import { useUi } from "../../../core/stores/uiStore";
+import { toast, useUi } from "../../../core/stores/uiStore";
 import { collectUpstream } from "../../../core/runner";
 import { syncRefSlots, hashDataUrl } from "../../../core/directorRefs";
+import { openStoryboardCutNode } from "../../../core/storyboardHandoff";
+import { errMsg } from "../../../core/utils";
 import { assetUrl } from "../../../core/services/assetFiles";
 import { Thumb } from "../../../ui/Thumb";
 import { VideoThumb } from "../../../ui/VideoThumb";
@@ -26,6 +29,10 @@ import type { DirectorData } from "../../../core/types";
 
 export const DirectorNode = memo(function DirectorNode({ id, data, selected }: NodeProps) {
   const d = data as DirectorData;
+  const previz = d.entry === "previz";
+  const editing = d.entry === "edit";
+  const [dropHot,setDropHot]=useState(false);
+  const [next,setNext]=useState<{projectId:string;type:"scripts"|"media"}>();
   const upd = useBoard((s) => s.updateData);
   const boardId = useBoard((s) => s.activeId);
   const inputVersion = useBoardInputVersion(useBoard,id);
@@ -38,10 +45,10 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
   // 新建节点时自动创建项目（projectId 为空触发一次）
   useEffect(() => {
     if (!d.projectId) {
-      const p = createProject(id, boardId, "未命名项目");
+      const p = createProject(id, boardId, previz ? "3D 预演" : "未命名项目");
       upd(id, { projectId: p.id });
     }
-  }, [d.projectId, id, boardId, createProject, upd]);
+  }, [d.projectId, id, boardId, createProject, upd, previz]);
 
   // 已保存的旧失效项目可能仍有成片指针；只核对本节点已证明的stale输出。
   useEffect(() => {
@@ -68,11 +75,20 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
     return ids
       .map((aid) => assets.find((a) => a.id === aid))
       .filter((a): a is NonNullable<typeof a> => !!a)
-      .map((a) => ({ id: a.id, src: assetUrl(a.thumb || a.path) }));
+      .map((a) => ({ id:a.id,name:a.name,kind:a.kind,src:(a.thumb||a.kind==="image")?assetUrl(a.thumb||a.path):undefined }));
   }, [project?.globalSlots, assets]);
 
   const enter = () => {
     if (d.projectId) {
+      if (editing) {
+        void openStoryboardCutNode(boardId, id).catch(error => toast(errMsg(error), "err"));
+        return;
+      }
+      if(next?.projectId===d.projectId && project){
+        const station=next.type==="scripts" || !project.scenes.some(sc=>sc.segments.length) ? "scripts" : "h3";
+        useDirector.getState().updateProject(project.id,{studioUi:{...project.studioUi,station}});
+        setNext(undefined);
+      }
       useUi.setState({ directorNodeId: id, directorProjectId: d.projectId });
       setDirectorOpen(true);
     }
@@ -90,26 +106,39 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
   return (
     <NodeShell
       id={id}
-      title="导演台"
+      title={previz ? "3D 预演" : editing ? "剪辑时间线" : "导演台"}
       icon={<IcFilmFrame size={17} />}
       status={d.status}
       error={d.error}
       selected={selected}
       width={360}
+      dropTarget={{
+        onDragOver(e){
+          if(!d.projectId||!directorDropKind(e.dataTransfer))return;
+          e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect="copy";setDropHot(true);
+        },
+        onDragLeave(e){if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDropHot(false);},
+        onDrop(e){
+          if(!d.projectId||!directorDropKind(e.dataTransfer))return;
+          e.preventDefault();e.stopPropagation();setDropHot(false);
+          const projectId=d.projectId;
+          void acceptDirectorDrop(projectId,e.dataTransfer).then(type=>{if(type)setNext({projectId,type});});
+        },
+      }}
     >
       <PortIn />
       <div className="mnode-body">
         <div className="gen-sum">
-          {project?.name ?? "未命名项目"}
+          {dropHot?"松手导入当前项目":project?.name ?? "未命名项目"}
           {project ? ` · ${fmtDuration(project.targetDurationSec)} · ${project.aspect}` : ""}
         </div>
 
         {/* 上游参考图条：序号即喂给模型的顺序（导演台「生成」页可调整顺序与接入点） */}
         {refThumbs.length ? (
-          <div className="dir-refs" title={`已接入 ${refThumbs.length} 张上游参考图 · 顺序即生成顺序（进入导演台可调整顺序与接入点）`}>
+          <div className="dir-refs" title={`已接入 ${refThumbs.length} 项项目参考 · 顺序即生成顺序（进入导演台可调整顺序与接入点）`}>
             {refThumbs.slice(0, 8).map((r, i) => (
-              <span key={r.id} className="dir-ref">
-                <img src={r.src} alt="" loading="lazy" />
+              <span key={r.id} className="dir-ref" title={r.name}>
+                {r.src?<img src={r.src} alt="" loading="lazy"/>:r.kind==="audio"?<IcMusic size={18}/>:<IcFilmFrame size={18}/>}
                 <i>{i + 1}</i>
               </span>
             ))}
@@ -124,8 +153,10 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
           ) : d.cover ? (
             <Thumb src={d.cover} />
           ) : null
+        ) : previz ? (
+          d.cover ? <Thumb src={d.cover} alt="3D 预演画面" /> : <div className="node-hint">布置角色与机位，截取构图参考</div>
         ) : (
-          <div className="node-hint">剧本到成片的一站式工作台</div>
+          <div className="node-hint">{editing ? "检查选片、裁切和预演" : "拖入剧本或素材，也可从资产库拖入参考"}</div>
         )}
 
         {d.progress ? (
@@ -136,10 +167,10 @@ export const DirectorNode = memo(function DirectorNode({ id, data, selected }: N
         ) : null}
 
         <button className="btn primary nodrag" onClick={enter} disabled={!d.projectId}>
-          <IcFilmFrame size={16} /> 进入导演台
+          <IcFilmFrame size={16} /> {previz ? "打开 3D 预演" : editing ? "打开剪辑时间线" : next?.projectId===d.projectId&&next?(next.type==="scripts"||!project?.scenes.some(sc=>sc.segments.length)?"打开剧本库":"去生成选片"):"进入导演台"}
         </button>
       </div>
-      <PortOut kind="video" />
+      <PortOut kind={previz ? "image" : "video"} />
     </NodeShell>
   );
 });

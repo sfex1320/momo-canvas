@@ -12,9 +12,11 @@ const text={id:'t',color:'#283144',letterSpacingPx:0,align:'left',rotationDeg:0,
 const job={id:'j',boardId:'b',sourceNodeId:'n',sourceSrc:'source',sourceSize:{width:400,height:240},revision:1,items:[{id:'a',name:'标题',selected:true,result:{src:'result'},placement:{box:[0,0,1,1]},textConversion:{mode:'editable',texts:[text],rendered:[{text,box:[0,0,1,1]}]}}],assembly:{outputScale:1,background:'transparent'}};
 const state={activeId:'b',nodes:[{id:'n',data:{src:'source',quickElementJob:job}}]};
 const qa={state,installed,writes:[],notices:[],calls:[],removed:[],failure:null};globalThis.pdfQA=qa;
+// 导出只隔离组装后的入库副作用；真实收录桥由 test-local-edit-landing-assets 覆盖。
 const stubs={
+ './localEditLandingAssets':'export const collectLocalEditLanding=async()=>{throw Error("PDF 导出不应收录拆件组装成品");};',
  './stores/boardStore':'export const useBoard={getState:()=>globalThis.pdfQA.state};',
- './stores/uiStore':'export const toast=(message)=>globalThis.pdfQA.notices.push(message);',
+ './stores/uiStore':'export const toast=(message)=>globalThis.pdfQA.notices.push(message);export const pushError=()=>{throw Error("PDF 导出不应触发组装入库报错");};',
  './nodeEdit':'export const nodeMainImage=n=>n.data.src;',
  './quickElements':'export const quickElementsBusy=()=>false;',
  './quickElementRules':'export const quickElementReady=()=>true;export const quickElementTextOnly=()=>false;export const quickElementPixelBox=()=>{};',

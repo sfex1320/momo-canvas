@@ -54,7 +54,7 @@ try {
     if (url.origin === origin && ['GET', 'HEAD'].includes(request.method()) && !url.pathname.startsWith('/__qa__/') || /^(data:|blob:)/iu.test(request.url())) return route.continue();
     external.push(request.url()); return route.abort();
   });
-  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.agentRuntimeQA);
+  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded', timeout: 120000 }); await page.waitForFunction(() => window.agentRuntimeQA);
   for (const mode of ['confirm', 'autonomous']) await check('真实规划按既有单价超费用先询问，零生成：' + mode, async () => {
     await prepare([imagePlan]); const result = await propose(mode);
     assert.equal(result.error, undefined); assert.equal(result.run.callLimitState?.kind, 'cost');

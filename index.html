@@ -1,12 +1,914 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="black">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MOMO 智能画布</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <style>
+      #momo-splash, #momo-startup-wait {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        overflow: hidden;
+        color: #f4f1f0;
+        font-family: "Segoe UI", system-ui, "Microsoft YaHei", sans-serif;
+      }
+      #momo-startup-wait { display: grid; place-items: center; background: #030305; }
+      #momo-startup-wait[hidden] { display: none; }
+      #momo-startup-wait .momo-splash-status { position: static; transform: none; }
+      #momo-startup-wait .momo-splash-lamp { animation: none; box-shadow: none; }
+      .momo-splash-cover {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at 70% 49%,
+          rgb(18 14 19 / var(--scene-tone, 1)) 0%, rgb(6 6 9 / var(--scene-tone, 1)) 42%,
+          rgb(3 3 5 / var(--scene-tone, 1)) 80%), #000;
+      }
+      #momo-splash.is-revealing { pointer-events: none; }
+      #momo-splash.is-revealing .momo-splash-cover {
+        background:
+          radial-gradient(circle at 50% 49%,
+            transparent calc(var(--wave-front) - .82 * var(--wave-feather)),
+            rgba(154, 118, 248, 0.10) calc(var(--wave-front) - .46 * var(--wave-feather)),
+            rgba(255, 232, 198, 0.16) calc(var(--wave-front) - .14 * var(--wave-feather)),
+            rgba(92, 224, 250, 0.11) calc(var(--wave-front) + .06 * var(--wave-feather)),
+            #000 calc(var(--wave-front) + .36 * var(--wave-feather))),
+          #000;
+        mask-image: radial-gradient(circle at 50% 49%,
+          transparent calc(var(--wave-front) - .82 * var(--wave-feather)),
+          rgb(0 0 0 / .11) calc(var(--wave-front) - .56 * var(--wave-feather)),
+          rgb(0 0 0 / .32) calc(var(--wave-front) - .19 * var(--wave-feather)),
+          rgb(0 0 0 / .59) calc(var(--wave-front) + .11 * var(--wave-feather)),
+          rgb(0 0 0 / .88) calc(var(--wave-front) + .43 * var(--wave-feather)),
+          #000 calc(var(--wave-front) + .72 * var(--wave-feather)));
+        -webkit-mask-image: radial-gradient(circle at 50% 49%,
+          transparent calc(var(--wave-front) - .82 * var(--wave-feather)),
+          rgb(0 0 0 / .11) calc(var(--wave-front) - .56 * var(--wave-feather)),
+          rgb(0 0 0 / .32) calc(var(--wave-front) - .19 * var(--wave-feather)),
+          rgb(0 0 0 / .59) calc(var(--wave-front) + .11 * var(--wave-feather)),
+          rgb(0 0 0 / .88) calc(var(--wave-front) + .43 * var(--wave-feather)),
+          #000 calc(var(--wave-front) + .72 * var(--wave-feather)));
+      }
+      #momo-splash.is-revealing[data-renderer="webgl"] .momo-splash-cover { visibility: hidden; }
+      #momo-splash-cv, #momo-splash-volume {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .momo-splash-nucleus {
+        position: absolute;
+        left: var(--nucleus-x);
+        top: 49%;
+        width: var(--nucleus-diameter);
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        background: #010102;
+        box-shadow: -2px -3px 13px rgb(201 150 96 / .24), 2px 2px 9px rgb(118 87 180 / .16);
+        opacity: var(--nucleus-opacity, 0);
+        pointer-events: none;
+      }
+      .momo-splash-nucleus::before {
+        content: "";
+        position: absolute;
+        inset: -32%;
+        background: conic-gradient(from -70deg, #dcaa77ad, #d79a5838, #7657a557, #dcaa77ad);
+        mask-image: radial-gradient(circle, transparent 41%, #000 43%, rgb(0 0 0 / .26) 47%, transparent 62%);
+      }
+      .momo-splash-nucleus::after {
+        content: "";
+        position: absolute;
+        inset: 43% -47%;
+        background: radial-gradient(ellipse, #bd896a8a, #ab729c6b 35%, transparent 70%);
+        border-radius: 50%;
+        transform: translateY(28%) rotate(-23deg);
+      }
+      .momo-splash-core {
+        --mark: clamp(41px, 7.2vw, 96px);
+        --mark-gap: clamp(12px, 1.75vw, 24px);
+        --label-left: calc(var(--mark) + var(--mark-gap));
+        --headline: clamp(20px, 3.8vw, 54px);
+        position: absolute;
+        top: 49%;
+        left: var(--brand-x, 30%);
+        width: min(568px, 52vw);
+        height: var(--mark);
+        transform: translate(-50%, -50%);
+        opacity: var(--brand-opacity, 0);
+        user-select: none;
+      }
+      .momo-splash-logo {
+        position: absolute;
+        left: calc(var(--mark) / 2 + (50% - var(--mark) / 2) * var(--merge, 0));
+        top: 0;
+        transform: translateX(-50%) scale(var(--mark-scale, 1));
+        width: var(--mark);
+        height: var(--mark);
+        display: grid;
+        place-items: center;
+      }
+      .momo-splash-logo svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        filter: drop-shadow(0 0 17px rgb(153 114 245 / var(--brand-glow, .47)));
+      }
+      .momo-splash-copy {
+        position: absolute;
+        top: 50%;
+        left: var(--label-left);
+        right: 0;
+        opacity: var(--copy-opacity, 1);
+        transform: translate(calc(16px * var(--merge, 0)), -50%) scale(var(--copy-scale, 1));
+        transform-origin: left center;
+      }
+      .momo-splash-copy h1 {
+        margin: 0;
+        color: #faf9fb;
+        line-height: 1.14;
+        letter-spacing: -.033em;
+        font-size: var(--headline);
+        font-weight: 680;
+        white-space: nowrap;
+      }
+      #momo-splash[data-phase="centered"] .momo-splash-copy,
+      #momo-splash.is-revealing .momo-splash-copy { visibility: hidden; }
+      .momo-splash-copy p {
+        margin: 10px 0 0;
+        color: #c5b6cd;
+        font-size: clamp(11px, 1.15vw, 15px);
+        letter-spacing: .095em;
+      }
+      .momo-splash-status {
+        position: absolute;
+        top: calc(100% + clamp(10px, 2vh, 20px));
+        left: calc(var(--label-left) * (1 - var(--merge, 0)) + 50% * var(--merge, 0));
+        transform: translateX(calc(-50% * var(--merge, 0)));
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #a8a0b3;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .momo-splash-status[hidden] { display: none; }
+      .momo-splash-lamp {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #baacf1;
+        box-shadow: 0 0 10px #aa90fc88;
+        animation: momo-loading-lamp 1.25s ease-in-out infinite;
+      }
+      .momo-splash-status button {
+        margin-left: 4px;
+        padding: 5px 9px;
+        border: 1px solid #bbaaef70;
+        border-radius: 6px;
+        color: #f5edff;
+        background: #211d34;
+        cursor: pointer;
+      }
+      @keyframes momo-loading-lamp { 50% { opacity: .4; } }
+      @media (max-width: 640px) {
+        .momo-splash-core {
+          --mark: clamp(32px, 7.6vw, 50px);
+          --mark-gap: clamp(8px, 1.7vw, 12px);
+          --headline: clamp(15px, 3.65vw, 24px);
+          width: 52vw;
+        }
+        .momo-splash-status { font-size: 11px; }
+        .momo-splash-copy p { letter-spacing: .025em; }
+      }
+    </style>
+    <script>
+      try {
+        var savedTheme = localStorage.getItem("momo.theme.v1");
+        if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "black") {
+          document.documentElement.setAttribute("data-theme", savedTheme);
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
+    <div id="momo-splash">
+      <div class="momo-splash-cover" aria-hidden="true"></div>
+      <canvas id="momo-splash-volume" aria-hidden="true"></canvas>
+      <canvas id="momo-splash-cv" aria-hidden="true"></canvas>
+      <div class="momo-splash-nucleus" aria-hidden="true" hidden></div>
+      <div class="momo-splash-core">
+        <div class="momo-splash-logo" aria-hidden="true">
+          <svg viewBox="10 8 31 29" fill="none">
+            <defs>
+              <linearGradient id="splash-mark-ink" x1="13" y1="31" x2="37" y2="14" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#a3a5ff" />
+                <stop offset=".58" stop-color="#ead4ff" />
+                <stop offset="1" stop-color="#faf3ff" />
+              </linearGradient>
+            </defs>
+            <path d="M14 32V17.5c0-1 1.2-1.5 2-.8l6.4 6.1c.9.8 2.3.8 3.2 0l6.4-6.1c.8-.7 2-.2 2 .8V32"
+              stroke="url(#splash-mark-ink)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="36.5" cy="11.5" r="3" fill="#f3e4ff" />
+          </svg>
+        </div>
+        <div class="momo-splash-copy">
+          <h1>MOMO 智能画布</h1>
+          <p>让灵感在画布上成形</p>
+        </div>
+        <div class="momo-splash-status" role="status">
+          <span class="momo-splash-lamp" aria-hidden="true"></span>
+          <span id="momo-splash-message">正在加载工作台…</span>
+          <button id="momo-retry-startup" type="button" hidden>重试</button>
+        </div>
+      </div>
+    </div>
+    <div id="momo-startup-wait" hidden></div>
     <div id="root"></div>
+    <script type="x-shader/x-vertex" id="momo-volume-screen">
+      attribute vec2 aPosition;
+      void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
+    </script>
+    <script type="x-shader/x-fragment" id="momo-volume-light">
+      precision mediump float;
+      uniform vec2 uCenter;
+      uniform float uRadius;
+      uniform float uTime;
+      uniform float uOpacity;
+      uniform float uInfall;
+      uniform float uNucleusRadius;
+      uniform float uNucleusOpacity;
+      uniform float uNucleusMerge;
+      vec4 compactLens(vec2 p) {
+        float r = length(p);
+        if (r > 3.1) return vec4(0.0);
+        float angle = r > 0.01 ? atan(p.y, p.x) : 0.0;
+        float darkCore = 1.0 - smoothstep(0.91, 0.98, r);
+        float rimRadius = 1.018 + 0.026 * cos(angle * 2.0 + 0.52);
+        float above = smoothstep(-0.72, 0.84, p.y - 0.20 * p.x);
+        float rim = exp(-abs(r - rimRadius) * 16.0) * (0.12 + 0.36 * above) * (1.0 - darkCore);
+        float haze = 0.18 * above * exp(-max(0.0, r - rimRadius) * 4.8) * (1.0 - darkCore);
+        vec2 disk = mat2(0.928, -0.373, 0.373, 0.928) * p;
+        float bend = disk.y + 0.17 * exp(-disk.x * disk.x * 0.73);
+        float extent = 1.0 - smoothstep(0.50, 2.34, abs(disk.x));
+        float strands = 0.75 + 0.25 * cos(bend * 42.0 - disk.x * 6.4 + uTime * 1.7);
+        float band = extent * (0.21 * exp(-abs(bend) * 12.0) * strands + 0.12 * exp(-abs(bend) * 4.6));
+        vec3 warmRim = mix(vec3(0.56, 0.40, 0.82), vec3(1.0, 0.72, 0.46), above);
+        vec3 tint = mix(warmRim, vec3(0.72, 0.56, 0.96), uNucleusMerge);
+        vec3 streak = mix(tint, vec3(0.96, 0.78, 0.60), 0.22 + 0.18 * sin(disk.x * 1.7));
+        float alpha = clamp(darkCore + rim + haze + band, 0.0, 1.0);
+        return vec4(tint * (rim + 0.53 * haze) + streak * band, alpha);
+      }
+      vec4 outerLight(vec2 p) {
+        float screenRadius = length(p);
+        float pull = uInfall * (0.19 + 0.64 * smoothstep(0.65, 4.0, screenRadius));
+        p /= 1.0 - pull;
+        float twist = uInfall * (0.36 + 0.55 / (1.0 + screenRadius));
+        p = mat2(cos(twist), -sin(twist), sin(twist), cos(twist)) * p;
+        float r = length(p);
+        if (abs(p.x) > 4.2 || abs(p.y) > 2.65) return vec4(0.0);
+        float angle = atan(p.y, p.x);
+        float outside = smoothstep(0.98, 1.07, r);
+        float nearLight = exp(-abs(r - 1.13 - 0.025 * sin(angle * 4.0)) * 7.5);
+        float upperArc = exp(-abs(r - 1.30) * 4.0) * smoothstep(-0.23, 0.85, p.y);
+        float spin = smoothstep(0.10, 0.69, uTime);
+        float hot = 0.65 + 0.35 * cos(angle - 0.55 - spin * 0.88);
+        vec2 belt = mat2(0.916, -0.401, 0.401, 0.916) * p;
+        float wake = belt.y - sin(belt.x * 2.3 + uTime * 0.32) * 0.10;
+        float dust = exp(-abs(wake) * 2.9) * (1.0 - smoothstep(0.66, 3.95, abs(belt.x)));
+        float lace = 0.69 + 0.31 * sin(belt.x * 10.0 - wake * 28.0 + uTime);
+        float rim = nearLight * hot * outside;
+        float mist = (0.16 * upperArc + 0.20 * dust * lace) * outside;
+        float lobe = abs(belt.x);
+        float reach = mix(1.22, 3.72, spin);
+        float outer = smoothstep(0.81, 1.30, lobe) * (1.0 - smoothstep(reach - 0.61, reach, lobe));
+        float bow = belt.y - sign(belt.x) * (0.19 + 0.24 * sin(lobe * 1.48 - spin * 1.7))
+          - 0.075 * sin(belt.x * 4.2 + uTime);
+        float crests = 0.66 + 0.34 * cos(belt.x * 13.0 + sin(belt.x * 29.0) * 0.68 - uTime * 3.1);
+        float filament = exp(-abs(bow) * 9.0);
+        float curtain = exp(-max(0.0, bow) * 3.4 - max(0.0, -bow) * 9.5);
+        float polar = (0.25 * filament + 0.44 * curtain * crests) * outer * outside
+          * smoothstep(0.14, 0.56, uTime);
+        vec3 arcColor = mix(vec3(0.77, 0.45, 1.0), vec3(0.21, 1.0, 0.83), smoothstep(-0.2, 0.8, belt.x));
+        arcColor = mix(arcColor, vec3(0.35, 0.67, 1.0), smoothstep(0.00, 0.49, abs(bow)) * 0.58);
+        vec3 gold = vec3(0.95, 0.62, 0.34) * (rim * 0.46 + mist * 0.63);
+        vec3 blueDust = vec3(0.23, 0.30, 0.57) * mist * smoothstep(0.3, 2.8, r);
+        float alpha = max(max(rim * 0.38, mist * 0.9), polar * 0.91);
+        float opacity = uOpacity * (1.0 - smoothstep(0.46, 0.97, uInfall));
+        return vec4(gold + blueDust + arcColor * polar, alpha) * opacity;
+      }
+      void main() {
+        vec2 p = gl_FragCoord.xy - uCenter;
+        vec4 compact = vec4(0.0);
+        if (uNucleusOpacity > 0.0) compact = compactLens(p / uNucleusRadius) * uNucleusOpacity;
+        vec4 outer = vec4(0.0);
+        if (uInfall < 0.97) outer = outerLight(p / uRadius);
+        gl_FragColor = compact + outer * (1.0 - compact.a);
+      }
+    </script>
+    <script type="x-shader/x-vertex" id="momo-volume-particles">
+      attribute vec4 aOrbit;
+      attribute vec2 aLight;
+      uniform vec2 uSize;
+      uniform vec2 uCenter;
+      uniform float uRadius;
+      uniform float uTime;
+      uniform float uScale;
+      uniform float uOpacity;
+      uniform float uInfall;
+      varying mediump vec3 vColor;
+      varying mediump float vLight;
+      varying mediump float vDepth;
+      varying mediump vec2 vDirection;
+      void main() {
+        float kind = aOrbit.w;
+        float angle = aOrbit.x;
+        float radius = aOrbit.y;
+        float depth = aOrbit.z;
+        float spin = smoothstep(0.10, 0.69, uTime);
+        float x, y, z, light;
+        if (kind < 0.5) {
+          angle += uTime * (0.76 / max(radius, 1.0)) + spin * 0.48 - radius * 1.45;
+          float vertical = sin(angle);
+          x = radius * cos(angle);
+          y = radius * vertical * 0.18
+            + depth * (0.11 + 0.15 * (radius - 1.0))
+            + 0.035 * sin(angle * 6.0 + radius * 3.7);
+          z = vertical * radius * 0.84 + depth * 0.26;
+          float roll = 0.405 + 0.095 * sin(spin * 2.8);
+          vec2 p = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * vec2(x, y);
+          x = p.x;
+          y = p.y;
+          light = exp(-(radius - 1.0) * 0.78) * (0.50 + 0.5 * cos(angle * 2.0 - radius * 1.1));
+          light = (0.18 + 0.86 * light) * mix(0.51, 1.10, smoothstep(-1.5, 1.5, z));
+        } else if (kind < 1.5) {
+          angle += uTime * 0.18 + spin * 0.46;
+          float arch = 0.075 * smoothstep(-0.25, 1.0, sin(angle));
+          float r = radius + arch + 0.023 * sin(angle * 11.0 + uTime * 1.8);
+          x = r * cos(angle);
+          y = r * sin(angle) * 0.965;
+          z = depth * 0.53 + 0.23 * sin(angle);
+          light = (0.68 + 0.35 * cos(angle - 0.95)) * exp(-(radius - 1.0) * 2.04);
+        } else {
+          float nearLayer = step(2.5, kind);
+          float age = clamp((uTime - radius) / mix(0.82, 0.68, nearLayer), 0.0, 1.0);
+          float travel = pow(age, 0.78);
+          angle += spin * 0.42 + (0.76 + depth * 0.19 + nearLayer * 0.22) * travel;
+          float r = 0.20 + (mix(3.24, 2.20, nearLayer) + depth * 0.74) * travel;
+          x = r * cos(angle);
+          y = r * sin(angle) * 0.61 + depth * travel * 0.36;
+          z = 0.47 + depth * 0.46 + 0.17 * sin(angle) + nearLayer * (0.92 + 2.43 * travel);
+          radius = r;
+          light = 1.28 * smoothstep(0.015, 0.14, age) * (1.0 - smoothstep(0.46, 1.0, age));
+        }
+        float perspective = 5.9 / max(1.37, 5.9 - z);
+        vec2 view = vec2(x, y) * perspective;
+        float exposure = smoothstep(0.94, 1.04, length(view)) + smoothstep(-0.13, 0.38, z) * (1.0 - step(0.5, kind));
+        if (kind > 1.5) exposure = 0.86 + 0.14 * min(1.0, length(view));
+        float glint = 0.74 + 0.26 * sin(radius * 74.0 + angle * 9.0 + uTime * 3.6);
+        float lag = 0.30 * fract(aOrbit.x * 0.71 + aLight.y * 3.19);
+        float infall = smoothstep(lag, lag + 0.68, uInfall);
+        float turn = infall * (0.86 + 0.83 * aLight.y);
+        view = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * view * mix(1.0, 0.025, infall);
+        float swallowed = smoothstep(0.36, 0.80, length(view));
+        exposure *= mix(1.0, swallowed, smoothstep(0.0, 0.30, uInfall));
+        vLight = min(1.0, exposure) * light * glint * aLight.y * uOpacity;
+        float heat = clamp(1.1 - (radius - 1.0) * 0.94 + depth * 0.28, 0.0, 1.0);
+        vec3 outer = mix(vec3(0.66, 0.36, 0.69), vec3(0.96, 0.37, 0.14), smoothstep(-0.85, 0.39, depth));
+        vColor = mix(outer, vec3(1.0, 0.79, 0.46), heat);
+        if (kind > 1.5) {
+          vec3 aurora = mix(vec3(0.78, 0.44, 1.0), vec3(0.28, 1.0, 0.84), smoothstep(-0.14, 0.33, x));
+          vColor = mix(aurora, vec3(1.0, 0.78, 0.52), 0.56 * heat);
+        }
+        vDepth = smoothstep(0.8, 3.8, z);
+        vDirection = vec2(view.x, -view.y) / max(length(view), 0.01);
+        gl_PointSize = min(64.0 * uScale, aLight.x * uScale * perspective * (0.69 + 0.31 * heat)
+          * mix(0.94, 1.28, vDepth) * mix(1.0, 0.32, infall));
+        gl_Position = vec4((uCenter + view * uRadius) / uSize * 2.0 - 1.0, 0.0, 1.0);
+      }
+    </script>
+    <script type="x-shader/x-fragment" id="momo-volume-spark">
+      precision mediump float;
+      varying mediump vec3 vColor;
+      varying mediump float vLight;
+      varying mediump float vDepth;
+      varying mediump vec2 vDirection;
+      void main() {
+        vec2 uv = gl_PointCoord * 2.0 - 1.0;
+        float bound = dot(uv, uv);
+        float along = dot(uv, vDirection);
+        float across = dot(uv, vec2(-vDirection.y, vDirection.x));
+        vec2 trail = vec2((along - 0.15) * 0.78, across * 1.58);
+        float d = mix(bound, dot(trail, trail), vDepth);
+        float halo = mix(3.9, 2.25, vDepth);
+        float strength = (0.62 * exp(-d * 10.0) + 0.38 * exp(-d * halo)) * vLight * (1.0 - smoothstep(0.58, 1.0, bound));
+        if (strength < 0.012) discard;
+        vec3 color = mix(vColor, vec3(1.0, 0.94, 0.84), exp(-d * 19.0) * 0.51);
+        gl_FragColor = vec4(color * strength, strength);
+      }
+    </script>
+    <!-- 保留 Codex 原版丝绒宽渐变波纹节奏，并在水波包络上融入温润流光涟漪（预乘 Alpha 混合） -->
+    <script type="x-shader/x-fragment" id="momo-reveal-wave">
+      precision highp float;
+      uniform vec2 uCenter;
+      uniform float uFront;
+      uniform float uFeather;
+      uniform float uProgress;
+      void main() {
+        vec2 p = gl_FragCoord.xy - uCenter;
+        float distance = length(p * vec2(1.0, 1.0 + 0.06 * sin(uProgress * 3.14159)));
+        float angle = distance > 0.01 ? atan(p.y, p.x) : 0.0;
+        float edge = (distance - uFront) / uFeather;
+        float drift = 0.09 * sin(angle * 3.0 - uProgress * 4.2)
+          + 0.045 * cos(angle * 5.0 + uProgress * 4.6);
+        float front = smoothstep(-0.64, 0.60, edge + drift);
+        float swell = smoothstep(-0.83, 0.26, edge + 0.075 * cos(angle * 2.0 + uProgress * 2.9));
+        float wash = smoothstep(-0.36, 0.73, edge - 0.095 * sin(angle * 4.0 - uProgress * 5.1));
+        float darkness = 0.56 * front + 0.26 * swell + 0.18 * wash;
+        float rippleEnvelope = smoothstep(-0.78, -0.35, edge) * (1.0 - smoothstep(0.28, 0.67, edge));
+        float ripple = sin((edge + drift) * 16.0 - uProgress * 3.9)
+          + 0.30 * cos((edge - drift) * 8.7 + angle * 2.0);
+        float alpha = clamp(darkness + 0.083 * rippleEnvelope * ripple, 0.0, 1.0);
+
+        /* 光之涟漪微光层：沿着荡开的水纹峰值晕染极光青、暖金与星云紫流光 */
+        float fade = (1.0 - smoothstep(0.70, 1.0, uProgress)) * (0.55 + 0.45 * (1.0 - uProgress));
+        float waveCrest = pow(clamp(0.5 + 0.5 * ripple / 1.3, 0.0, 1.0), 2.6) * rippleEnvelope;
+        float leadingGlow = exp(-pow((edge + drift + 0.08) * 4.2, 2.0)) * (1.0 - smoothstep(0.78, 1.0, uProgress));
+        float glint = 0.78 + 0.22 * cos(angle * 5.0 - uProgress * 4.8);
+        vec3 glow =
+          vec3(0.38, 0.90, 1.00) * (leadingGlow * 0.16 + waveCrest * 0.12) * glint +
+          vec3(1.00, 0.92, 0.80) * (leadingGlow * 0.20 + waveCrest * 0.10) * glint +
+          vec3(0.68, 0.48, 1.00) * (leadingGlow * 0.15 + waveCrest * 0.14);
+        gl_FragColor = vec4(glow * fade, alpha);
+      }
+    </script>
+    <script>
+      (function () {
+        const start = performance.now();
+        const splash = document.getElementById("momo-splash");
+        const waiting = document.getElementById("momo-startup-wait");
+        const canvas = document.getElementById("momo-splash-cv");
+        const volumeCanvas = document.getElementById("momo-splash-volume");
+        const nucleus = splash.querySelector(".momo-splash-nucleus");
+        const status = splash.querySelector(".momo-splash-status");
+        const message = document.getElementById("momo-splash-message");
+        const retry = document.getElementById("momo-retry-startup");
+        const ctx = canvas.getContext("2d");
+        const motion = matchMedia("(prefers-reduced-motion: reduce)");
+        const isAutomatedQa = navigator.webdriver === true;
+
+        const enterTime = 360;
+        const absorbTime = 580;
+        const convergeTime = 680;
+        const centerHoldTime = 500;
+        const logoExitTime = 300;
+        const revealTime = 800;
+        const splashLimit = isAutomatedQa ? 4900 : 9500;
+        const minTransitionBudget = 650;
+        const tau = Math.PI * 2;
+        let width = 0, height = 0, cx = 0, cy = 0, radius = 0, reach = 0, feather = 0;
+        let transition = null, removed = false, raf = 0;
+        let seed = 4681;
+
+        const clamp = n => Math.max(0, Math.min(n, 1));
+        const mix = (a, b, t) => a + (b - a) * t;
+        const ease = t => 1 - Math.pow(1 - clamp(t), 2.7);
+        const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+        // 避免 Windows 系统关闭窗口动画（SPI_GETCLIENTAREAANIMATION）误杀真实桌面端开屏黑洞动效
+        const isReducedMotion = () => isAutomatedQa && motion.matches;
+
+        function random() {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        }
+        const points = (count, factory) => Array.from({ length: count }, (_, i) => factory(i, count));
+
+        function makeSpark(rgb) {
+          const sprite = document.createElement("canvas");
+          sprite.width = sprite.height = 32;
+          const brush = sprite.getContext("2d");
+          if (!brush) return sprite;
+          const glow = brush.createRadialGradient(16, 16, 0, 16, 16, 16);
+          glow.addColorStop(0, "rgba(255,252,245,1)");
+          glow.addColorStop(.14, "rgba(255,247,232,.98)");
+          glow.addColorStop(.29, "rgba(" + rgb + ",.91)");
+          glow.addColorStop(.50, "rgba(" + rgb + ",.38)");
+          glow.addColorStop(.76, "rgba(" + rgb + ",.11)");
+          glow.addColorStop(1, "rgba(" + rgb + ",0)");
+          brush.fillStyle = glow;
+          brush.fillRect(0, 0, 32, 32);
+          return sprite;
+        }
+
+        const sparks = [
+          makeSpark("255,193,113"), makeSpark("255,225,172"), makeSpark("233,142,78"),
+          makeSpark("109,246,222"), makeSpark("182,127,255"), makeSpark("166,190,255"),
+        ];
+        const stars = points(192, () => ({
+          x: random(), y: random(), size: 1 + Math.pow(random(), 7) * 4.8, light: .16 + random() * .63,
+        }));
+        const lens = points(1940, (i, count) => ({
+          angle: (i + random()) * tau / count, spread: random() + random() - 1,
+          size: 2.15 + Math.pow(random(), 2.9) * 4.85, light: .44 + random() * .56, tint: random(),
+        }));
+        const disk = points(2150, () => ({
+          angle: random() * tau, radius: 1.02 + Math.pow(random(), 1.86) * 1.76,
+          height: (random() + random() - 1), size: 1.4 + Math.pow(random(), 3.4) * 4.4,
+          light: .39 + random() * .61, tint: random(),
+        }));
+        const outflow = points(324, i => ({
+          angle: (i % 2) * Math.PI + (random() + random() - 1) * .42 - .06,
+          delay: .16 + Math.pow(random(), 1.65) * .32,
+          spread: random() + random() - 1,
+          near: i >= 280,
+          size: i >= 280 ? 5.5 + Math.pow(random(), 2.1) * 11 : 2.4 + Math.pow(random(), 4) * 5,
+          light: .43 + random() * .57,
+        }));
+
+        function createVolume() {
+          const gl = volumeCanvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+          if (!gl) return null;
+          function program(vertex, fragment) {
+            const active = gl.createProgram();
+            for (const [id, kind] of [[vertex, gl.VERTEX_SHADER], [fragment, gl.FRAGMENT_SHADER]]) {
+              const shader = gl.createShader(kind);
+              gl.shaderSource(shader, document.getElementById(id).textContent);
+              gl.compileShader(shader);
+              if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+              gl.attachShader(active, shader);
+              gl.deleteShader(shader);
+            }
+            gl.linkProgram(active);
+            if (!gl.getProgramParameter(active, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(active));
+            return active;
+          }
+          const fields = ["uCenter", "uRadius", "uTime", "uOpacity", "uScale", "uInfall", "uSize"];
+          const locate = shader => Object.fromEntries(fields.map(field => [field, gl.getUniformLocation(shader, field)]));
+          try {
+            const glow = program("momo-volume-screen", "momo-volume-light");
+            const cloud = program("momo-volume-particles", "momo-volume-spark");
+            const waves = program("momo-volume-screen", "momo-reveal-wave");
+            const glowUniforms = locate(glow), cloudUniforms = locate(cloud);
+            const nucleusRadiusUniform = gl.getUniformLocation(glow, "uNucleusRadius");
+            const nucleusOpacityUniform = gl.getUniformLocation(glow, "uNucleusOpacity");
+            const nucleusMergeUniform = gl.getUniformLocation(glow, "uNucleusMerge");
+            const waveCenter = gl.getUniformLocation(waves, "uCenter");
+            const waveFront = gl.getUniformLocation(waves, "uFront");
+            const waveFeather = gl.getUniformLocation(waves, "uFeather");
+            const wavePhase = gl.getUniformLocation(waves, "uProgress");
+            const quad = gl.createBuffer(), vertices = gl.createBuffer();
+            const position = gl.getAttribLocation(glow, "aPosition");
+            const wavePosition = gl.getAttribLocation(waves, "aPosition");
+            const orbit = gl.getAttribLocation(cloud, "aOrbit"), light = gl.getAttribLocation(cloud, "aLight");
+            const diskCount = 8900, lensCount = 2700, jetCount = 1250;
+            const count = diskCount + lensCount + jetCount + 178;
+            const data = new Float32Array(count * 6);
+            for (let i = 0; i < count; i++) {
+              const kind = i < diskCount ? 0 : i < diskCount + lensCount ? 1 : i < diskCount + lensCount + jetCount ? 2 : 3;
+              const offset = i * 6;
+              data[offset] = kind >= 2 ? (i % 2) * Math.PI + (random() + random() - 1) * 0.46 - 0.20 : random() * tau;
+              data[offset + 1] = kind >= 2 ? 0.16 + Math.pow(random(), 1.65) * 0.34
+                : kind === 1 ? 1.016 + Math.pow(random(), 2.04) * 0.50 : 1.02 + Math.pow(random(), 1.65) * 2.19;
+              data[offset + 2] = random() + random() - 1;
+              data[offset + 3] = kind;
+              data[offset + 4] = kind === 3 ? 4.1 + Math.pow(random(), 2.5) * 13.4
+                : kind === 2 ? 2.1 + Math.pow(random(), 3.2) * 7.2 : 1.25 + Math.pow(random(), 5) * 8.5;
+              data[offset + 5] = kind === 3 ? .32 + random() * .40 : .33 + random() * .67;
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+            gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+            gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+            gl.clearColor(0, 0, 0, 0);
+            const apply = (uniforms, x, y, r, dt, opacity, scaling, infall) => {
+              gl.uniform2f(uniforms.uCenter, x, y);
+              gl.uniform1f(uniforms.uRadius, r);
+              gl.uniform1f(uniforms.uTime, dt);
+              gl.uniform1f(uniforms.uOpacity, opacity);
+              gl.uniform1f(uniforms.uScale, scaling);
+              gl.uniform1f(uniforms.uInfall, infall);
+              gl.uniform2f(uniforms.uSize, volumeCanvas.width, volumeCanvas.height);
+            };
+            const setScreen = (shader, attribute) => {
+              gl.useProgram(shader);
+              gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+              gl.enableVertexAttribArray(attribute);
+              gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
+            };
+            return {
+              clear() { gl.clear(gl.COLOR_BUFFER_BIT); },
+              draw(x, y, r, dt, opacity, infall, compact) {
+                const scale = volumeCanvas.width / width;
+                const args = [x * scale, (height - y) * scale, r * scale, dt, opacity, scale, infall];
+                gl.viewport(0, 0, volumeCanvas.width, volumeCanvas.height);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                gl.disable(gl.BLEND);
+                setScreen(glow, position);
+                apply(glowUniforms, ...args);
+                gl.uniform1f(nucleusRadiusUniform, compact.radius * scale);
+                gl.uniform1f(nucleusOpacityUniform, compact.opacity);
+                gl.uniform1f(nucleusMergeUniform, compact.merge);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+                gl.disableVertexAttribArray(position);
+                if (infall >= 1) return;
+                gl.useProgram(cloud);
+                gl.enable(gl.BLEND);
+                gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+                gl.enableVertexAttribArray(orbit);
+                gl.vertexAttribPointer(orbit, 4, gl.FLOAT, false, 24, 0);
+                gl.enableVertexAttribArray(light);
+                gl.vertexAttribPointer(light, 2, gl.FLOAT, false, 24, 16);
+                apply(cloudUniforms, ...args);
+                gl.drawArrays(gl.POINTS, 0, count);
+                gl.disableVertexAttribArray(orbit);
+                gl.disableVertexAttribArray(light);
+              },
+              drawWaves(front, softness, progress) {
+                const scale = volumeCanvas.width / width;
+                gl.viewport(0, 0, volumeCanvas.width, volumeCanvas.height);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                gl.enable(gl.BLEND);
+                gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                setScreen(waves, wavePosition);
+                gl.uniform2f(waveCenter, cx * scale, (height - cy) * scale);
+                gl.uniform1f(waveFront, front * scale);
+                gl.uniform1f(waveFeather, softness * scale);
+                gl.uniform1f(wavePhase, progress);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+                gl.disableVertexAttribArray(wavePosition);
+              },
+            };
+          } catch {
+            return null;
+          }
+        }
+        let volume = null;
+        try { volume = createVolume(); } catch { /* Canvas 2D remains available. */ }
+        volumeCanvas.addEventListener("webglcontextlost", () => {
+          volume = null;
+          volumeCanvas.hidden = true;
+          splash.dataset.renderer = "canvas";
+        });
+
+        function dot(sprite, x, y, size, brightness) {
+          if (brightness < .025 || x < -9 || y < -9 || x > width + 9 || y > height + 9) return;
+          ctx.globalAlpha = Math.min(1, brightness);
+          ctx.drawImage(sparks[sprite], x - size / 2, y - size / 2, size, size);
+        }
+
+        function nebula(elapsed, hostX, eventHorizon, infall, opacity) {
+          const hostY = cy;
+          const scale = Math.min(1, radius / 99);
+          const time = elapsed / 1000;
+          const tilt = -.31;
+          const turnX = Math.cos(tilt), turnY = Math.sin(tilt);
+          const paintParticle = (sprite, x, y, size, brightness, order) => {
+            const pull = smooth((infall - .29 * order) / .69);
+            const angle = pull * (1.45 - .68 * order);
+            const shrink = mix(1, .025, pull);
+            const distance = Math.hypot(x, y) * shrink / eventHorizon;
+            const visible = mix(1, smooth((distance - .36) / .44), smooth(infall / .30));
+            dot(sprite, hostX + shrink * (x * Math.cos(angle) - y * Math.sin(angle)),
+              hostY + shrink * (x * Math.sin(angle) + y * Math.cos(angle)), size * mix(1, .32, pull), brightness * visible);
+          };
+
+          const dust = ctx.createRadialGradient(hostX, hostY, eventHorizon * .72, hostX, hostY, eventHorizon * mix(2.65, 1.02, infall));
+          dust.addColorStop(0, "rgba(236,150,91,.13)");
+          dust.addColorStop(.37, "rgba(105,58,83,.12)");
+          dust.addColorStop(1, "rgba(63,37,80,0)");
+          ctx.globalAlpha = opacity * (1 - smooth((infall - .46) / .51));
+          ctx.fillStyle = dust;
+          ctx.fillRect(hostX - eventHorizon * 2.7, hostY - eventHorizon * 2.7, eventHorizon * 5.4, eventHorizon * 5.4);
+
+          ctx.globalCompositeOperation = "lighter";
+          for (let pass = 0; pass < 2; pass++) {
+            if (pass === 1) {
+              ctx.globalCompositeOperation = "source-over";
+              ctx.globalAlpha = opacity;
+              ctx.fillStyle = "#030305";
+              ctx.beginPath();
+              ctx.ellipse(hostX, hostY, eventHorizon * .99, eventHorizon * .95, tilt, 0, tau);
+              ctx.fill();
+              ctx.globalCompositeOperation = "lighter";
+              for (const point of lens) {
+                const a = point.angle + time * .22 + smooth((time - .10) / .59) * .42;
+                const vertical = Math.sin(a);
+                const hot = .74 + .36 * Math.cos(a + .9);
+                const rippled = .022 * Math.sin(a * 11 + time * .9) + .014 * Math.cos(a * 17 - time);
+                const r = eventHorizon * (1.04 + rippled + Math.abs(point.spread) * (.30 + .18 * Math.max(0, -vertical)));
+                const brightness = (1.27 - .81 * Math.abs(point.spread)) * hot * point.light * opacity;
+                paintParticle(point.tint < .2 ? 2 : point.tint < .62 ? 0 : 1,
+                  Math.cos(a) * r, vertical * r * .96, point.size * scale, brightness, point.tint);
+              }
+            }
+            for (const point of disk) {
+              const a = point.angle + time * .64 / point.radius - point.radius * .82;
+              const side = Math.sin(a);
+              if ((side > 0) !== (pass === 1)) continue;
+              const spread = point.radius - 1;
+              const riffle = Math.sin(a * 6 - point.radius * 5 + time * .65);
+              const x = Math.cos(a) * point.radius * eventHorizon;
+              const y = eventHorizon * (side * point.radius * .245 + point.height * (.05 + .11 * spread) + riffle * .024);
+              const hot = .37 + .63 * Math.pow(.5 + .5 * Math.cos(a * 2 - spread * 2 + .45), .85);
+              const light = opacity * point.light * hot * Math.pow(1 - spread / 1.8, .76) *
+                (pass ? 1.32 : .84) * (1 - Math.abs(point.height) * .62);
+              paintParticle(point.tint < .17 ? 2 : point.tint < .68 ? 0 : 1, x * turnX - y * turnY,
+                x * turnY + y * turnX, point.size * scale, light, point.tint);
+            }
+          }
+          const spin = smooth((time - .10) / .59);
+          for (const point of outflow) {
+            const age = clamp((time - point.delay) / (point.near ? .68 : .82));
+            const travel = Math.pow(age, .78);
+            const r = eventHorizon * (.20 + ((point.near ? 2.20 : 3.24) + point.spread * .74) * travel);
+            const a = point.angle + spin * .30 + (.89 + point.spread * .26) * travel;
+            const perspective = 5.9 / (5.9 - (point.near ? 1.25 + 2.45 * travel : .36));
+            const x = Math.cos(a) * r * perspective;
+            const y = Math.sin(a) * r * .63 * perspective;
+            const light = opacity * point.light * smooth(age / .15) * (1 - smooth((age - .48) / .52)) * (point.near ? .73 : 1);
+            paintParticle(x >= 0 ? 3 : 4, x, y, point.size * scale * perspective, light, point.delay * 2);
+          }
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = "source-over";
+        }
+
+        function planTransition(now) {
+          const loadedIn = now - start;
+          // 真实桌面秒开时至少展示 950ms 旋转极光黑洞再收束汇合；QA 自动化下按实际就绪时刻推进
+          const showcaseAt = isAutomatedQa ? now : Math.max(now, start + 950);
+          const effectiveLoaded = showcaseAt - start;
+          const available = isAutomatedQa ? (splashLimit - effectiveLoaded) : Math.max(1850, splashLimit - effectiveLoaded);
+          if (available < minTransitionBudget) return null;
+          const entrance = clamp(effectiveLoaded / enterTime);
+          const remainingEntrance = (1 - entrance) * enterTime;
+          const movement = remainingEntrance + absorbTime + convergeTime;
+          const preferredPace = mix(.62, 1, smooth(effectiveLoaded / 2200));
+          const availablePace = (available - centerHoldTime - revealTime) / movement;
+          const paceBeforeFit = Math.min(preferredPace, Math.max(.34, availablePace));
+          const fit = Math.min(1, available / (movement * paceBeforeFit + centerHoldTime + revealTime));
+          const pace = paceBeforeFit * fit;
+          const absorbAt = showcaseAt + remainingEntrance * pace;
+          const convergeAt = absorbAt + absorbTime * pace;
+          const centeredAt = convergeAt + convergeTime * pace;
+          const holdDuration = centerHoldTime * fit;
+          const revealAt = centeredAt + holdDuration;
+          return { readyAt: showcaseAt, entrance, pace, absorbAt, convergeAt, centeredAt, holdDuration, revealAt, revealDuration: revealTime * fit };
+        }
+
+        function update(now) {
+          if (removed) return;
+          const elapsed = now - start;
+          if (!transition && elapsed >= splashLimit) return endAnimation();
+          const reduced = isReducedMotion();
+          if (transition && reduced) return finish();
+          const entrance = reduced ? 1 : clamp(transition && now >= transition.readyAt
+            ? transition.entrance + (now - transition.readyAt) / (enterTime * transition.pace)
+            : elapsed / enterTime);
+          const enter = ease(entrance);
+          const infall = transition ? clamp((now - transition.absorbAt) / (absorbTime * transition.pace)) : 0;
+          const merge = transition ? smooth((now - transition.convergeAt) / (convergeTime * transition.pace)) : 0;
+          const centerHold = transition ? clamp((now - transition.centeredAt) / transition.holdDuration) : 0;
+          const revealing = transition !== null && now >= transition.revealAt;
+          const reveal = revealing ? clamp((now - transition.revealAt) / transition.revealDuration) : 0;
+          if (reveal >= 1) return finish();
+
+          const phase = revealing ? "revealing" : merge >= 1 ? "centered" : infall >= 1 ? "converging"
+            : infall > 0 ? "absorbing" : entrance >= 1 ? "loading" : "entering";
+          splash.dataset.phase = phase;
+          const dissolve = smooth(reveal * revealTime / logoExitTime);
+          const transferredLight = smooth((merge - .73) / .27) * (1 - smooth(centerHold));
+          const left = width * (width < 650 ? .282 : .29) - (1 - enter) * 18;
+          splash.style.setProperty("--brand-x", mix(left, cx, merge) + "px");
+          splash.style.setProperty("--brand-opacity", String(enter * (1 - dissolve)));
+          splash.style.setProperty("--brand-glow", String(.47 * (1 - smooth(infall)) + .31 * transferredLight));
+          splash.style.setProperty("--scene-tone", String(1 - .74 * smooth(infall) - .26 * merge));
+          const fold = smooth(merge * 3.65);
+          splash.style.setProperty("--copy-opacity", String(1 - fold));
+          splash.style.setProperty("--copy-scale", String(mix(1, .82, fold)));
+          splash.style.setProperty("--merge", String(merge));
+          splash.style.setProperty("--mark-scale", String(1 + 5.85 * Math.pow(dissolve, .85)));
+
+          const holeX = mix(width * .72 + 29 * (1 - enter), cx, merge);
+          const nucleusOpacity = smooth((infall - .30) / .55) * (1 - smooth((merge - .80) / .20));
+          const nucleusRadius = radius * mix(.93, .60, smooth(infall)) * mix(1, .16, smooth((merge - .55) / .45));
+          nucleus.hidden = volume !== null || nucleusOpacity <= 0;
+          if (!nucleus.hidden) {
+            nucleus.style.setProperty("--nucleus-opacity", String(nucleusOpacity));
+            nucleus.style.setProperty("--nucleus-x", holeX + "px");
+            nucleus.style.setProperty("--nucleus-diameter", nucleusRadius * 2 + "px");
+          }
+          if (ctx) {
+            ctx.clearRect(0, 0, width, height);
+            ctx.globalAlpha = 1;
+          }
+          if (revealing) {
+            const front = mix(-.73 * feather, reach + feather, 1 - Math.pow(1 - reveal, 1.65));
+            splash.style.setProperty("--wave-front", front + "px");
+            splash.classList.add("is-revealing");
+            if (volume) {
+              volumeCanvas.hidden = false;
+              volume.drawWaves(front, feather, reveal);
+            }
+            return;
+          }
+
+          if (infall < 1 || nucleusOpacity > 0) {
+            const orbitTime = reduced ? 560 : elapsed + 440 * entrance + 180 * infall;
+            if (ctx && infall < 1) for (const star of stars) dot(5, star.x * width, star.y * height, star.size, star.light * enter * (1 - smooth(infall)) * .54);
+            if (volume) {
+              volumeCanvas.hidden = false;
+              volume.draw(holeX, cy, radius, orbitTime / 1000, enter, infall, {
+                radius: nucleusRadius, opacity: nucleusOpacity, merge: smooth((merge - .38) / .62),
+              });
+            } else if (ctx && infall < 1) nebula(orbitTime, holeX, radius * .92, infall, enter);
+          } else if (!volumeCanvas.hidden) {
+            volume?.clear();
+            volumeCanvas.hidden = true;
+          }
+        }
+
+        function frame(now) {
+          update(now);
+          if (!removed && !isReducedMotion() && !document.hidden) raf = requestAnimationFrame(frame);
+        }
+        function resize() {
+          width = innerWidth;
+          height = innerHeight;
+          cx = width / 2;
+          cy = height * .49;
+          radius = Math.min(width * .119, height * .203, 177);
+          reach = Math.hypot(cx, Math.max(cy, height - cy));
+          feather = Math.max(80, Math.min(560, Math.min(width, height) * .58));
+          splash.style.setProperty("--wave-feather", feather + "px");
+          const scale = Math.min(devicePixelRatio || 1, 1.7, Math.sqrt(2200000 / Math.max(1, width * height)));
+          canvas.width = Math.round(width * scale);
+          canvas.height = Math.round(height * scale);
+          volumeCanvas.width = canvas.width;
+          volumeCanvas.height = canvas.height;
+          if (ctx) ctx.setTransform(scale, 0, 0, scale, 0, 0);
+          update(performance.now());
+        }
+        function syncMotion() {
+          cancelAnimationFrame(raf);
+          update(performance.now());
+          if (!removed && !isReducedMotion() && !document.hidden) raf = requestAnimationFrame(frame);
+        }
+        function removeAnimation() {
+          if (removed) return;
+          removed = true;
+          cancelAnimationFrame(raf);
+          clearTimeout(deadline);
+          removeEventListener("resize", resize);
+          motion.removeEventListener("change", syncMotion);
+          document.removeEventListener("visibilitychange", syncMotion);
+          volume = null;
+          for (const surface of [canvas, volumeCanvas]) {
+            surface.width = 1;
+            surface.height = 1;
+          }
+          splash.remove();
+        }
+        function finish() {
+          clearTimeout(slowStart);
+          delete window.__momoHideSplash;
+          removeAnimation();
+          waiting.remove();
+        }
+        function endAnimation() {
+          if (transition) return finish();
+          waiting.append(status);
+          waiting.hidden = false;
+          removeAnimation();
+        }
+
+        retry.addEventListener("click", () => location.reload());
+        const slowStart = setTimeout(() => {
+          message.textContent = "启动用时较长";
+          retry.hidden = false;
+        }, Math.max(0, 12000 - (performance.now() - start)));
+        const deadline = setTimeout(endAnimation, Math.max(0, splashLimit - (performance.now() - start)));
+        window.__momoHideSplash = function () {
+          if (transition) return;
+          if (removed) return finish();
+          clearTimeout(deadline);
+          clearTimeout(slowStart);
+          transition = planTransition(performance.now());
+          if (!transition) return finish();
+          status.hidden = true;
+          syncMotion();
+        };
+        splash.dataset.renderer = volume ? "webgl" : "canvas";
+        addEventListener("resize", resize);
+        motion.addEventListener("change", syncMotion);
+        document.addEventListener("visibilitychange", syncMotion);
+        resize();
+        syncMotion();
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

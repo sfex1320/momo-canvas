@@ -1,10 +1,12 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P10c1 验收清单；只启隔离 QA 服务，不接触原生应用。 */
 import {spawn} from 'node:child_process';
 import {readdir,mkdir,writeFile,readFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
-const dir=resolve('docs/qa/parts-workflow-20261104/p10c1'),port=Number(process.env.MOMO_QA_PORT??1433);
+import {createServer} from "./qa/test-lifecycle.mjs";
+const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/parts-p10c1'),port=Number(process.env.MOMO_QA_PORT??1433);
 await mkdir(join(dir,'regressions'),{recursive:true});
 const external=new Set(['test-quick-elements-runtime.mjs','test-parts-popover-runtime.mjs','test-parts-p9a-runtime.mjs','test-planar-step-runtime.mjs']);
 const extra=['test-photoshop-tiff-runtime.mjs','test-planar-step-runtime.mjs','test-scene-runner.mjs','test-scene-runtime.mjs','test-poster-p9e-runtime.mjs','test-node-feedback-ui.mjs'];
@@ -22,3 +24,5 @@ try {
  }
 }finally{await server?.close();}
 process.exitCode=records.some(r=>r.exitCode!==0)?1:0;
+
+await finishSuite(process.exitCode??0);

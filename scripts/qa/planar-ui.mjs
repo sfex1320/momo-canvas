@@ -1,3 +1,4 @@
+import {guardPageRoutes,installBrowserCleanup} from './test-lifecycle.mjs';
 /** 两张卡片布局、固定行添加坞与原有下拉回归；真实组件隔离，禁止外部模型请求。 */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -13,6 +14,7 @@ assert.ok(Number.isInteger(port)&&port>=1&&port<=65535,'QA 端口必须是 1–6
 const url='http://[::1]:'+port;
 await fs.mkdir(out,{recursive:true});
 let server;
+installBrowserCleanup({browser:()=>browser,server:()=>server});
 if(process.env.MOMO_QA_SELF_SERVE==='1'){
  const {createServer}=await import('./p13-integ-vite.mjs');
  server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(taskTemp,'vite-planar'),esbuild:{jsx:'automatic'},optimizeDeps:{entries:['scripts/qa/ux-audit.html']},server:{host:'::1',port,strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
@@ -20,7 +22,7 @@ if(process.env.MOMO_QA_SELF_SERVE==='1'){
 }
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1920,height:900}}),checks=[],layouts=[],errors=[];
 page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
-await page.route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('data:')||r.request().url().startsWith('blob:')?r.continue():r.abort());
+await guardPageRoutes(page).route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('data:')||r.request().url().startsWith('blob:')?r.continue():r.abort());
 const settle=async()=>{await page.waitForTimeout(300);await page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(resolve=>requestAnimationFrame(resolve));});};
 const mode=async m=>{await page.evaluate(m=>window.uxAudit.change(m),m);await settle();};
 const check=async(name,fn)=>{try{await fn();checks.push({name,pass:true});}catch(e){checks.push({name,pass:false,error:e.message});}console.log(JSON.stringify(checks.at(-1)));};
@@ -33,13 +35,13 @@ const geometry=()=>page.evaluate(async()=>{
  for(const item of document.querySelectorAll('.dock-item')){
   const r=item.getBoundingClientRect(),cx=r.x+r.width/2;
   if(cx<dock.x+1||cx>dock.right-1){dockEl.scrollLeft+=cx-(dock.x+dock.w/2);await new Promise(resolve=>requestAnimationFrame(resolve));}
-  const current=item.getBoundingClientRect();hits.push({label:item.getAttribute('aria-label'),title:item.title,top:current.top,hit:item.contains(document.elementFromPoint(current.x+current.width/2,current.y+current.height/2)),labelVisible:getComputedStyle(item.querySelector('.di-label')).display!=='none'});
+  const current=item.getBoundingClientRect();hits.push({label:item.getAttribute('aria-label'),title:item.title,top:current.top,width:current.width,hit:item.contains(document.elementFromPoint(current.x+current.width/2,current.y+current.height/2)),labelVisible:getComputedStyle(item.querySelector('.di-label')).display!=='none'});
  }
  dockEl.scrollLeft=0;
  const minimap=rect(document.querySelector('.react-flow__minimap')),gen=rect(document.querySelector('.gen-panel')),monitor=rect(document.querySelector('.sysmon-toggle'));
  const intersect=(a,b)=>!!a&&!!b&&a.x<b.right-.5&&a.right>b.x+.5&&a.y<b.bottom-.5&&a.bottom>b.y+.5;
- return{canvas,dock,vc,panels,layout:workspace.dataset.layout,density:dockEl.dataset.density,controlDensity:vcEl.dataset.density,
-  gap:parseFloat(getComputedStyle(workspace).gap),edge:parseFloat(css.getPropertyValue('--sp-4')),restBottom:parseFloat(css.getPropertyValue('--dock-rest-bottom')),borderBottom:parseFloat(canvasCss.borderBottomWidth),
+ return{canvas,dock,vc,panels,layout:workspace.dataset.layout,density:dockEl.dataset.density,align:dockEl.dataset.align,controlLevel:Number(vcEl.dataset.level),
+  gap:parseFloat(getComputedStyle(workspace).gap),dockGap:parseFloat(css.getPropertyValue('--sp-2')),edge:parseFloat(css.getPropertyValue('--sp-4')),restBottom:parseFloat(css.getPropertyValue('--dock-rest-bottom')),borderBottom:parseFloat(canvasCss.borderBottomWidth),
   radius:parseFloat(canvasCss.borderTopLeftRadius),border:parseFloat(canvasCss.borderLeftWidth),canvasStyle:{transform:canvasCss.transform,filter:canvasCss.filter,backdropFilter:canvasCss.backdropFilter,contain:canvasCss.contain,containerType:canvasCss.containerType,zIndex:canvasCss.zIndex,isolation:canvasCss.isolation},
   minimap,monitor,gen,minimapOverlap:intersect(dock,minimap),minimapHorizontal:!!minimap&&dock.x<minimap.right&&dock.right>minimap.x,
   controlOverlap:intersect(dock,vc),centerDeviation:(dock.x+dock.right-canvas.x-canvas.right)/2,hits,scrollWidth:dockEl.scrollWidth,clientWidth:dockEl.clientWidth,
@@ -51,12 +53,12 @@ const assertLayout=(g,{minimap=false,expanded}={})=>{
  const inside=(r,label)=>{if(r)assert.ok(r.x>=g.canvas.x-.5&&r.right<=g.canvas.right+.5&&r.y>=g.canvas.y-.5&&r.bottom<=g.canvas.bottom+.5,label+'必须完全在画布卡片内：'+JSON.stringify(r));};
  assert.ok(g.radius>0&&g.border>0,'画布始终有圆角和边框');assert.ok(g.canvas.x>0&&g.canvas.right<g.viewportWidth&&g.canvas.bottom<g.viewportHeight,'画布始终保留外侧留边');
  assert.deepEqual(g.canvasStyle,{transform:'none',filter:'none',backdropFilter:'none',contain:'none',containerType:'normal',zIndex:'auto',isolation:'auto'},'画布不能改变fixed定位或堆叠上下文');
- assert.ok(['full','icons','compact','scroll'].includes(g.density),'必须按画布宽度选择密度');
+ assert.ok(['full','scroll'].includes(g.density),'添加坞只在原宽与横滚之间适配');
  assert.ok(Math.abs(g.canvas.bottom-g.borderBottom-g.dock.bottom-g.restBottom)<=1,'节点栏必须保持原来的底部一行');
  assert.equal(new Set(g.hits.map(h=>Math.round(h.top))).size,1,'节点栏不得换行');assert.equal(g.controlOverlap,false,'视图条不能与节点栏相交');
- if(['full','icons'].includes(g.density))assert.ok(Math.abs(g.centerDeviation)<=1,'非贴边模式必须按画布卡片居中');
- else{assert.equal(g.controlDensity,'compact','贴边前视图条必须先变紧凑');assert.ok(g.dock.x>=g.vc.right+g.gap-1,'紧凑节点栏必须在视图条右侧');}
- if(g.density!=='full')assert.ok(g.hits.every(h=>!h.labelVisible&&h.label&&h.title.includes(h.label)),'图标模式隐藏文字但保留名称与悬停提示');
+ if(g.align==='center')assert.ok(Math.abs(g.centerDeviation)<=1,'有空间时必须按画布卡片居中');
+ else{assert.equal(g.align,'after-controls');assert.equal(g.controlLevel,6,'左下条逐级收起后仍冲突才从右侧起排');assert.ok(g.dock.x>=g.vc.right+g.dockGap-1,'节点栏与最小左下条保持令牌间距');}
+ assert.ok(g.hits.every(h=>h.labelVisible&&h.width>=59.5&&h.label&&h.title.includes(h.label)),'全部宽度都保留图标、名称、原宽和悬停提示');
  assert.equal(Math.round(g.vc.x-g.canvas.x),15,'视图条保留卡片内左侧14px和1px边框');assert.equal(Math.round(g.canvas.bottom-g.vc.bottom),17,'视图条保留卡片内底部16px和1px边框');
  inside(g.dock,'节点栏');inside(g.monitor,'系统监控');inside(g.minimap,'小地图');inside(g.gen,'生成栏');
  assert.ok(g.panels.length<=1,'生成记录与创作助手必须互斥');
@@ -69,15 +71,36 @@ const assertLayout=(g,{minimap=false,expanded}={})=>{
 // 视窗宽度在测量结果记录，保持所有几何断言都使用浏览器实测值。
 const capture=async()=>{const g=await geometry();Object.assign(g,await page.evaluate(()=>({viewportWidth:innerWidth,viewportHeight:innerHeight})));return g;};
 try{
- const source=await fs.readFile('src/modules/canvas/SmartCanvas.tsx','utf8');
+ const ts=require('typescript');
+ const source=await fs.readFile('src/modules/canvas/SmartCanvas.tsx','utf8'),hook=await fs.readFile('src/modules/canvas/useCanvasDockLayout.ts','utf8');
+ const nodes=(file,source)=>{const all=[],walk=n=>{all.push(n);ts.forEachChild(n,walk);};walk(ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX));return all;};
  await check('性能结构：坞测量不使用全文档 MutationObserver、面板测量或轮询',()=>{
-  const start=source.indexOf('// 按可见画布居中'),end=source.indexOf('// 点击节点内的交互控件',start);
-  assert.ok(start>=0&&end>start,'必须找到完整坞测量 effect');const effect=source.slice(start,end);
-  assert.ok(!effect.includes('MutationObserver'),'坞测量不监听全文档属性或子树');
-  assert.ok(!effect.includes('.agent-panel')&&!effect.includes('.gallery-dock')&&!effect.includes('findPanels'),'添加坞不再重复测量侧栏或轮询挂载');
+  const canvasNodes=nodes('SmartCanvas.tsx',source),hookNodes=nodes('useCanvasDockLayout.ts',hook);
+  const callName=n=>ts.isIdentifier(n.expression)?n.expression.text:ts.isPropertyAccessExpression(n.expression)?n.expression.name.text:'';
+  const calls=hookNodes.filter(ts.isCallExpression),constructors=hookNodes.filter(ts.isNewExpression);
+  assert.equal(canvasNodes.filter(n=>ts.isCallExpression(n)&&callName(n)==='useCanvasDockLayout').length,1,'真实画布必须接入独立测量 hook');
+  assert.equal(constructors.filter(n=>callName(n)==='ResizeObserver').length,1,'测量使用一个尺寸观察器');
+  assert.equal(constructors.some(n=>callName(n)==='MutationObserver'),false,'坞测量不监听全文档属性或子树');
+  assert.equal(calls.some(n=>['setTimeout','setInterval','requestAnimationFrame'].includes(callName(n))),false,'坞测量不轮询挂载');
+  assert.equal(calls.some(n=>['querySelector','querySelectorAll'].includes(callName(n))&&n.arguments.some(a=>ts.isStringLiteral(a)&&/agent-panel|gallery-dock/.test(a.text))),false,'添加坞不重复测量侧栏');
+  assert.equal(calls.filter(n=>callName(n)==='disconnect').length,1,'卸载时必须断开观察器');
+  const callback=constructors.find(n=>callName(n)==='ResizeObserver').arguments[0];assert.ok(ts.isIdentifier(callback),'观察器须引用同一个测量回调');
+  const references=hookNodes.filter(n=>ts.isIdentifier(n)&&n.text===callback.text);
+  const allowed=n=>ts.isVariableDeclaration(n.parent)&&n.parent.name===n||ts.isNewExpression(n.parent)&&n.parent===callback.parent||ts.isCallExpression(n.parent)&&(n.parent.expression===n&&n.parent.arguments.length===0||['addEventListener','removeEventListener'].includes(callName(n.parent))&&n.parent.arguments[1]===n&&ts.isStringLiteral(n.parent.arguments[0])&&n.parent.arguments[0].text==='loadingdone');
+  assert.ok(references.every(allowed),'测量只能来自尺寸观察、字体完成和首次布局，不能挂到平移或拖动事件');
+  assert.equal(calls.filter(n=>ts.isIdentifier(n.expression)&&n.expression.text===callback.text).length,1,'直接测量只在首次布局调用一次');
  });
- await page.route('**/src/modules/canvas/SmartCanvas.tsx*',async route=>{const response=await route.fetch(),body=await response.text();assert.match(body,/const measure = \(\) => \{/);await route.fulfill({response,body:body.replace('const measure = () => {','const measure = () => { window.__dockMeasures = (window.__dockMeasures ?? 0) + 1;')});});
- await page.route('**/src/modules/canvas/SysMonitor.tsx*',async route=>{const response=await route.fetch(),body=await response.text();assert.match(body,/if \(!isTauri\) return null;/);await route.fulfill({response,body:body.replace('if (!isTauri) return null;','')});});
+ // 观察真实 ResizeObserver 的派发；不改写 Vite 转译产物或依赖局部变量名。
+ await page.addInitScript(()=>{
+  const NativeResizeObserver=window.ResizeObserver;window.__dockMeasures=0;
+  window.ResizeObserver=class extends NativeResizeObserver{
+   constructor(callback){const targets=new Set();super((entries,observer)=>{if([...targets].some(target=>target.matches('.dock')))window.__dockMeasures++;callback(entries,observer);});this.targets=targets;}
+   observe(target,options){this.targets.add(target);return super.observe(target,options);}
+   unobserve(target){this.targets.delete(target);return super.unobserve(target);}
+   disconnect(){this.targets.clear();return super.disconnect();}
+  };
+ });
+ // 浏览器预览已保留运行任务与监控占位，直接验证真实降级布局。
  await page.goto(url+'/scripts/qa/ux-audit.html',{timeout:180000});await page.waitForFunction(()=>window.uxAudit,null,{timeout:180000});
  await page.evaluate(()=>window.uxAudit.settingsStore.setState(s=>({settings:{...s.settings,models:{providers:[{id:'u2',name:'隔离模型',baseUrl:'https://example.invalid',apiKey:'qa',models:{image:{protocol:'openai',models:['模型甲','模型乙']},chat:{protocol:'openai',models:['对话模型']}}}],defaults:{image:'u2::模型甲',chat:'u2::对话模型'}}}})));
  if(!process.env.U2_DROPDOWNS_ONLY)for(const theme of ['light','dark','black'])for(const width of [1920,1440,1100,800]){
@@ -125,15 +148,17 @@ try{
   await check('zen 模式不渲染节点栏，退出后恢复卡片布局',async()=>{await page.evaluate(()=>window.uxAudit.ui.setState({zen:true}));await settle();assert.equal(await page.locator('.dock').count(),0);await page.evaluate(()=>window.uxAudit.ui.setState({zen:false}));await settle();assert.equal(await page.locator('.dock').count(),1);assertLayout(await capture());});
   await measureChange('视图条增高时节点栏仍固定原行',()=>document.querySelector('.view-ctrl').style.paddingTop='calc(var(--sp-4) * 2)');
   await page.evaluate(()=>document.querySelector('.view-ctrl').style.removeProperty('padding-top'));
-  await check('窄画布缩放收进一个按钮，展开后放大、缩小和适应仍可用',async()=>{
+  await check('窄画布隐藏操作进入更多，放大、缩小、百分比和适应仍可用',async()=>{
    await page.setViewportSize({width:800,height:900});await mode('node-note-idle');await page.evaluate(()=>window.uxAuditFlow.setViewport({x:0,y:0,zoom:1}));await settle();
-   const trigger=page.locator('.vc-zoom-trigger');assert.equal(await trigger.isVisible(),true);assert.equal(await page.locator('.vc-zoom-controls').isVisible(),false);
-   await trigger.click();await page.locator('.vc-zoom-pop').waitFor();assert.equal(await trigger.getAttribute('aria-expanded'),'true');
-   const before=await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom),beforePercent=Number((await page.locator('.vc-zoom-pop .zoom-pct').innerText()).replace('%',''));
-   await page.locator('.vc-zoom-pop button[title="放大"]').click();await page.waitForTimeout(250);const bigger=await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom);assert.ok(bigger>before,'放大必须改变真实画布视图');assert.ok(Number((await page.locator('.vc-zoom-pop .zoom-pct').innerText()).replace('%',''))>beforePercent,'菜单中的百分比必须随缩放同步');
-   await page.locator('.vc-zoom-pop button[title="缩小"]').click();await page.waitForTimeout(250);assert.ok(await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom)<bigger,'缩小必须改变真实画布视图');
-   await page.keyboard.press('Escape');assert.equal(await page.locator('.vc-zoom-pop').count(),0,'Esc必须关闭缩放菜单');assert.equal(await trigger.getAttribute('aria-expanded'),'false');
-   await trigger.click();await page.locator('.vc-zoom-pop button[title="适应全部"]').click();await page.waitForTimeout(350);assert.equal(await page.locator('.vc-zoom-pop').count(),0,'适应后收起缩放菜单');
+   const trigger=page.locator('.vc-more-trigger');assert.equal(await trigger.isVisible(),true);assert.equal(await page.locator('.view-ctrl > .vc-zoom-in').isVisible(),false);assert.equal(await page.locator('.view-ctrl > .vc-zoom-out').isVisible(),false);
+   const open=async()=>{await trigger.click();await page.locator('.vc-more-pop').waitFor();assert.equal(await trigger.getAttribute('aria-expanded'),'true');};
+   const percent=async()=>Number((await page.locator('.vc-more-pop [data-action="percent"]').innerText()).match(/(\d+)%/)[1]);
+   await open();const before=await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom),beforePercent=await percent();
+   await page.locator('.vc-more-pop [data-action="zoomIn"]').click();await page.waitForTimeout(250);const bigger=await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom);assert.ok(bigger>before,'放大必须改变真实画布视图');await open();assert.ok(await percent()>beforePercent,'菜单中的百分比必须随缩放同步');
+   await page.locator('.vc-more-pop [data-action="zoomOut"]').click();await page.waitForTimeout(250);assert.ok(await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom)<bigger,'缩小必须改变真实画布视图');
+   await open();await page.keyboard.press('Escape');assert.equal(await page.locator('.vc-more-pop').count(),0,'Esc必须关闭更多菜单');assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+   await open();await page.locator('.vc-more-pop [data-action="percent"]').click();await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>window.uxAuditFlow.getViewport().zoom),1,'百分比入口恢复100%');
+   await open();await page.locator('.vc-more-pop [data-action="fitView"]').click();await page.waitForTimeout(350);assert.equal(await page.locator('.vc-more-pop').count(),0,'适应后收起更多菜单');
    assertLayout(await capture());
   });
   await check('助手中的适应画布按缩小后的卡片适配节点',async()=>{
@@ -159,7 +184,7 @@ try{
   const after=await page.evaluate(()=>({count:window.__dockMeasures,viewport:window.uxAuditFlow.getViewport(),node:window.uxAudit.board.getState().nodes[0].position}));
   layouts.push({state:'dock-performance',before,after});
   assert.notDeepEqual(before.viewport,after.viewport,'必须真正平移画布');assert.notDeepEqual(before.node,after.node,'必须真正拖动节点');
-  assert.equal(after.count,before.count,'平移和拖动期间测量次数必须为零');
+  assert.ok(before.count>0,'观察器必须实际参与过坞测量');assert.equal(after.count,before.count,'平移和拖动期间测量次数必须为零');
  });
  if(!process.env.U2_MINIMAP_BASELINE){
  await mode('planar');
@@ -192,5 +217,5 @@ try{
  }
  }
  assert.deepEqual(errors,[]);
-}finally{console.log(JSON.stringify({passed:checks.filter(c=>c.pass).length,total:checks.length,pageErrors:errors.length}));await fs.writeFile(`${out}/results.json`,JSON.stringify({checks,layouts,errors},null,2));await browser.close();await server?.close();}
+}finally{try{console.log(JSON.stringify({passed:checks.filter(c=>c.pass).length,total:checks.length,pageErrors:errors.length}));await fs.writeFile(`${out}/results.json`,JSON.stringify({checks,layouts,errors},null,2));}finally{try{await browser.close();}finally{await server?.close();}}}
 if(phase!=='before')assert.ok(checks.every(c=>c.pass),JSON.stringify(checks.filter(c=>!c.pass)));

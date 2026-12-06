@@ -16,6 +16,7 @@ export function PsdFileCard({ file }: { file: AgentPsdFile }) {
     <div className="ag-psd-info"><b>{`PSD · ${file.layerCount} 层（文字 ${file.editableTextCount} 层可编辑）`}</b>
       {file.pendingVerification ? <span className="gp-hint" role="status">文件已写入，本次导出检查尚未完成。</span> : null}
       <span className="gp-hint">{file.title}</span>
+      <span className="gp-hint">{file.resolutionNote ?? `实际尺寸 ${file.width}×${file.height} 像素。`}</span>
       <span className="gp-hint ag-psd-path" title={file.storage === 'file' ? file.path : file.fileName}>{file.storage === 'file' ? file.path : '已交给浏览器下载 · ' + file.fileName}</span>
       {file.storage === 'file' ? <button className="btn sm" onClick={() => void reveal()}>打开所在文件夹</button> : <a className="btn sm" href={file.path} download={file.fileName}>再次下载 PSD</a>}
       {file.fallbackText.length ? <details><summary className="gp-hint">{file.fallbackText.length} 处文字保留为位图</summary><ul className="gp-hint">{file.fallbackText.map((text, i) => <li key={i}>{text}</li>)}</ul></details> : null}
@@ -27,7 +28,7 @@ export function PsdFileCard({ file }: { file: AgentPsdFile }) {
 
 export function PsdNodeFiles({ data }: { data: Record<string, unknown> }) {
   const files = Array.isArray(data.psdExports) ? data.psdExports as AgentPsdFile[] : [];
-  return <div className="ag-psd-results nodrag nowheel">{files.map(file => <PsdFileCard key={file.id} file={file} />)}<p className="gp-hint">本地免费；按当前排版保留图片与配字图层，缺字体时保留位图。</p></div>;
+  return <div className="ag-psd-results nodrag nowheel">{files.map(file => <PsdFileCard key={file.id} file={file} />)}<p className="gp-hint">本地免费；普通组按原图分辨率保留排版与配字，缺字体时保留位图。</p></div>;
 }
 
 export function AgentPsdResults({ run, nodes, activeBoardId }: { run: AgentRuntimeRun; nodes: AppNode[]; activeBoardId: string }) {
@@ -57,7 +58,7 @@ export function AgentPsdResults({ run, nodes, activeBoardId }: { run: AgentRunti
   return <section className="ag-psd-results" aria-label="分层 PSD 成果">
     {sameBoard ? files.map(file => <PsdFileCard key={file.id} file={file} />) : files.length ? <p className="gp-hint">PSD 路径记录保留在原画布，请回到原画布查看。</p> : null}
     <button className="btn sm" disabled={!enabled || busy} onClick={() => void exportNow()}>{busy ? '正在导出 PSD…' : files.length ? '重新导出 PSD' : '导出 PSD'}</button>
-    <p className="gp-hint">本地免费；普通组、表情包按当前排版导出，配字另成一层。</p>
+    <p className="gp-hint">本地免费；普通组、表情包按原图分辨率保留排版，配字另成一层。</p>
     {error ? <p className="gp-hint" role="alert">{error}</p> : null}
   </section>;
 }

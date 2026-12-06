@@ -5,7 +5,7 @@ function blockUncoveredMultiStage(b) {
     `const ordinary=new Set(['prompt','note','llmText','imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance']);export const prepareAgentMultiTask=async(_id,task)=>{if(!ordinary.has(task.kind))throw Error('本专项未覆盖多阶段准备');return true;};export const answerAgentMultiQuestion=async(run,id)=>{if(String(id).startsWith('multi_')||(run.tasks??[]).some(t=>!ordinary.has(t.kind)))throw Error('本专项未覆盖多阶段人工确认');};`:
     `export const runAgentMultiNode=async()=>{throw Error('本专项未覆盖多阶段生成');};export const inspectAgentMultiOutput=async()=>{throw Error('本专项未覆盖多阶段交付检查');};export const createAgentMultiImageGenerator=()=>{throw Error('本专项未覆盖多阶段图片请求');};` }));
 }
-const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync, isolateLocalGoalTemplates } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 真实总控、继续入口与卡片共享判定；所有运输边界禁网，夹具只读。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -36,8 +36,8 @@ for(const file of real){const source=ts.createSourceFile(file,await fs.readFile(
 // 动态人工媒体入口不在原静态import清单；默认拒绝桩保留意外调用失败。
 boundaries.set(resolve('src/core/agentRuntime/manualMedia.ts'),new Set(['prepareAgentManualMediaQuestion','acceptAgentManualMediaAnswer']));
 boundaries.set(resolve('src/core/agentRuntime/derivedPlanContext.ts'),new Set(['agentPlanSourceImageSizes','agentDerivedPlanImageSizes']));
-// 放大要求核对只读账本：能力登记表与派生证明校验按真实实现整棵加载（不是执行边界），其余边界仍默认拒绝。
-const pureReal=new Set([resolve('src/core/agentRuntime/derivedCapabilities/index.ts'),resolve('src/core/agentRuntime/derivedQuality.ts')]);
+// 总控观察读取真实的媒体范围、派生目录和证明；普通目标夹具单独隔离本地模板宿主。
+const pureReal=new Set(['derivedCapabilities/index','derivedQuality','derivedTask','goalMediaScope','goalTaskScope'].map(n=>resolve('src/core/agentRuntime',n+'.ts')));
 const state=globalThis.__decisionAbandon={};
 // 这里只登记停止回调；不调用回调、不结算或写入任何任务记录。
 const special={
@@ -55,7 +55,7 @@ const runtime=`export async function withAgentGoalRunOwnership(_id,signal,fn){si
 const feedPath=resolve('src/modules/agent/AgentRunFeed.tsx'),feed=ts.createSourceFile(feedPath,await fs.readFile(feedPath,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const feedFunction=feed.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='agentRunFeedBlockReason');assert(feedFunction);
 const feedSource=`import {agentGoalHasPendingReceipt} from './src/core/agentRuntime/goalResume';import {agentPlanningRetrySource} from './src/core/agentRuntime/planningPolicy';${['hasPendingAgentGroupInput','hasPendingAgentAssetReplacement','hasPendingAgentInputRebind','hasPendingAgentSeedUpdate','hasPendingAgentImageSizeUpdate','hasPendingAgentVideoDurationUpdate'].map(n=>`const ${n}=()=>false;`).join('')}\n${feedFunction.getText(feed)}`;
-const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:modules.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')+feedSource,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){blockUncoveredMultiStage(b);
+const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:modules.map(n=>`export * from './src/core/agentRuntime/${n}';`).join('')+feedSource,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'离线依赖边界',setup(b){blockUncoveredMultiStage(b);isolateLocalGoalTemplates(b);
  b.onResolve({filter:/.*/},a=>{if(!a.importer)return;const key=target(a.importer,a.path);if(real.has(key)||pureReal.has(key))return{path:key};if(real.has(a.importer)){
   if(a.path==='./runtime')return{path:'runtime',namespace:'stub'};
   assert(boundaries.has(key),'未声明边界：'+key);return{path:key,namespace:'stub'};

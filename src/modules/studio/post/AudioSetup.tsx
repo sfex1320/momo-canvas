@@ -1,3 +1,4 @@
+import { StudioHelp } from "../shared/StudioHelp";
 import { NumberInput } from "../../../ui/NumberInput";
 import {useBackgroundSession} from '../../../core/backgroundSession';
 import {trackRunCommand} from '../../../core/runControl';
@@ -38,7 +39,7 @@ export function AudioSetup({project}:{project:DirectorProject}) {
   });
   return <details className="sw-import" style={{padding:12}}><summary>配乐、配音与参考</summary><div className="sw-row"><div><span>作用片段</span><PopSelect triggerIcon aria-label="作用片段" value={sid} onChange={setSid} options={[{value:'',label:'全片',icon:<IcFilmFrame size={14}/>},...segments.map(s=>({value:s.id,label:s.summary,icon:<IcVideo size={14}/>}))]}/></div><button className="st-btn" disabled={busy} onClick={()=>input.current?.click()}>上传配乐</button><input type="file" multiple accept="audio/*" hidden ref={input} onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value="";}}/></div>
     <div className="sw-row"><PopSelect triggerIcon aria-label="配音角色" value={cid} onChange={value=>{setCid(value);setVoice("");}} options={[{value:'',label:'旁白 / 自定义',icon:<IcMic size={14}/>},...project.characters.map(c=>({value:c.id,label:c.name,icon:<IcPerson size={14}/>}))]}/><input className="st-input" value={voice} onChange={e=>setVoice(e.target.value)} placeholder={character?.ttsVoice??"音色 ID（沿用配音模型支持的音色）"}/></div><textarea className="st-area" style={{width:"100%",marginTop:8}} rows={3} value={text} onChange={e=>setText(e.target.value)} placeholder="输入配音台词…"/><button className="st-btn" disabled={busy||!text.trim()} onClick={()=>void speak()}>{busy?"处理中…":"生成配音"}</button>
-    <p className="st-hint">角色记忆同一音色 ID。参考音频用于支持音频参考的视频模型；普通 TTS 不会自动克隆音色。</p>
+    <StudioHelp label="音色和参考音频">同一角色沿用已选音色。参考音频用于支持音频参考的视频模型；普通 TTS 使用所选音色。</StudioHelp>
     <div className="sw-row"><label>参考开始（秒）<NumberInput className="st-input" type="number" min={0} step={0.001} value={start} onChange={e=>setStart(+e.target.value)}/></label><label>参考结束（秒）<NumberInput className="st-input" type="number" min={0} step={0.001} value={end} onChange={e=>setEnd(+e.target.value)}/></label></div><button className="st-btn" disabled={busy||!seg} onClick={()=>void extract("video")}>提取视频参考</button><button className="st-btn" disabled={busy||!seg} onClick={()=>void extract("audio")}>提取声音参考</button>
   </details>;
 }

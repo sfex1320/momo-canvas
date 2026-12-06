@@ -7,7 +7,7 @@ const out=process.env.MOMO_QA_EVIDENCE??'docs/qa/planar-ui-20261103',url=`http:/
 const browser=await chromium.launch({headless:true}),page=await browser.newPage(),results=[];
 await page.route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('data:')?r.continue():r.abort());
 try{
- await page.goto(url+'/scripts/qa/ux-audit.html');await page.waitForFunction(()=>window.uxAudit);
+ await page.goto(url+'/scripts/qa/ux-audit.html', { timeout: 120000 });await page.waitForFunction(()=>window.uxAudit);
  for(const mode of ['single-codex','all-codex','all-paid','all-mixed']){
   const r=await page.evaluate(async mode=>{
    const {board,settingsStore}=window.uxAudit,{runAllFlows,runCurrentNode}=await import('/src/core/runner.ts');

@@ -199,6 +199,21 @@ button {
   font-size: 12.5px;
 }
 
+/* 带条件标签的同行表单保持控件底边一致，窄空间按整字段换行。 */
+.form-control-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  align-items: end;
+  gap: 8px;
+}
+.form-control-row > :is(label, .form-control-field) {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+.form-control-row :is(.input.sm, .pop-trigger) { box-sizing: border-box; width: 100%; height: 30px; }
 .field {
   display: flex;
   flex-direction: column;

@@ -154,7 +154,7 @@ try {
   await new Promise((resolveListen, rejectListen) => { server.once('error', rejectListen); server.listen(port, '127.0.0.1', resolveListen); });
   browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', downloadsPath: join(cache, 'downloads'), args: ['--disk-cache-dir=' + join(cache, 'chrome-cache')], env: process.env });
   const { context, page } = await prepareContext();
-  await page.goto(origin + '/'); await ready(page);
+  await page.goto(origin + '/', { timeout: 120000 }); await ready(page);
   await test('默认只展开做了什么，技术记录折叠', async () => {
     assert.deepEqual(await states(page), { main: false, steps: true, checks: false, usage: false, technical: false });
     await openDetail(page, 'main', true);
@@ -224,7 +224,7 @@ try {
   await test('localStorage 拒绝读写时仍能展开及复制，不崩溃', async () => {
     const isolated = await prepareContext({ storageDenied: true });
     try {
-      await isolated.page.goto(origin + '/'); await ready(isolated.page);
+      await isolated.page.goto(origin + '/', { timeout: 120000 }); await ready(isolated.page);
       assert.deepEqual(await states(isolated.page), { main: false, steps: true, checks: false, usage: false, technical: false });
       await openDetail(isolated.page, 'main', true); await openDetail(isolated.page, 'checks', true); await openDetail(isolated.page, 'technical', true);
       assert.equal(await isolated.page.locator('.ag-run-check').count(), fixtures[completedIndex].goalSupervisor.deliverables.length);

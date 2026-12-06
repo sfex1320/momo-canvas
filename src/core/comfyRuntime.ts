@@ -7,7 +7,18 @@ import { useComfy } from "./stores/comfyStore";
 import { useSettings } from "./stores/settingsStore";
 import { isTauri } from "./utils";
 import type { ComfyLauncherCandidate } from "./types";
-import { toast } from "./stores/uiStore";
+import { toast, useUi } from "./stores/uiStore";
+import type { RuntimeEngineId } from "./runtimeCenter";
+
+/** 实际启动失败时，即使磁盘检测显示已安装，也要让用户能检查绑定或后台状态。 */
+export async function showUnavailableRuntime(engineId: RuntimeEngineId, reason: string) {
+  if (typeof window === "undefined") return;
+  const { ensureRuntimeReady, useRuntimeCenter } = await import("./runtimeCenter");
+  const installed = await ensureRuntimeReady(engineId, { reason, forceRefresh: true });
+  if (installed || useRuntimeCenter.getState().snapshot?.engines[engineId]?.status === "error") {
+    useUi.getState().openSettings("runtimeCenter", { highlightEngineId: engineId, reason });
+  }
+}
 
 type Config = { launcher?: string; bridgeDir?: string; directory?: string; directRoot?: string };
 export const useComfyRuntime = create<Config & {
@@ -92,12 +103,19 @@ export async function chooseComfyDirectory() {
 }
 export async function launchComfy() {
   return trackRunCommand('ComfyUI 启动',{scope:'global',editView:'comfy'},async()=>{
-  if(!isTauri)throw Error("一键启动需要桌面端");
+  const reason = "启动 ComfyUI 后台服务需要先安装或绑定 ComfyUI 引擎";
+  if(!isTauri){
+    await showUnavailableRuntime("comfyCore", reason);
+    throw Error("一键启动需要桌面端");
+  }
   if(useComfyRuntime.getState().launching)return;
   useComfyRuntime.setState({launching:true});
   try {
     await loadComfyRuntime();
-    if(!useComfyRuntime.getState().launcher && !(await chooseComfyDirectory()))return;
+    if(!useComfyRuntime.getState().launcher && !(await chooseComfyDirectory())){
+      await showUnavailableRuntime("comfyCore", reason);
+      return;
+    }
     // 旧版本绑定绘世 exe 的入口自动升级为同目录完整服务直启。
     let config=useComfyRuntime.getState();
     if(!config.directRoot && /(?:绘世|comfyui).*\.exe$/i.test(config.launcher??"")){

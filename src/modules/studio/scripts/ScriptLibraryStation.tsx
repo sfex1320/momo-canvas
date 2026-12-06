@@ -6,8 +6,12 @@
  *  - 送入项目：替换项目剧本（重新拆分，先提示将失效的分镜/提示词/22帧参考/Take）
  *    或合并场景（新剧本场景追加拆分）；从文件导入 / 从项目另存。
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+const H3FirstStepPanel=lazy(()=>import('./H3FirstStepPanel').then(m=>({default:m.H3FirstStepPanel})));
 import { useDirector } from "../../../core/stores/directorStore";
+import { useAssets } from "../../../core/stores/assetStore";
+import { useJobCenter } from "../../../core/studio/jobCenter";
+import { isPristineEmptyProject } from "../../../core/studio/projectEmpty";
 import { SI } from "../shared/selectIcons";
 import { useUi } from "../../../core/stores/uiStore";
 import { planningSkillSystem } from "../../../core/studio/skillRoute";
@@ -24,21 +28,80 @@ import type { DirectorCharacter, DirectorProject, DirectorScene, ScriptDocument 
 import { DIRECTOR_SCHEMA_VERSION } from "../../../core/directorMigration";
 import { bindProjectFolderFlow } from "../../../core/studio/projectWorkspace";
 
+import { ProjectShotBook } from "./ProjectShotBook";
+
+import { StudioHelp } from "../shared/StudioHelp";
+import "./early-workflow.css";
+
 const STATUS_LABEL: Record<ScriptDocument["status"], string> = { draft: "草稿", official: "正式", archived: "归档" };
 
 const TH: React.CSSProperties = { padding: "4px 6px", fontWeight: 500, whiteSpace: "nowrap", textAlign: "left" };
 const TD: React.CSSProperties = { padding: "4px 6px", whiteSpace: "nowrap" };
 
+function SegmentTable({ segments }: { segments: ScriptInspection["segments"] }) {
+  return (
+    <div style={{ maxHeight: 230, overflow: "auto", border: "1px solid var(--studio-border)", borderRadius: 6 }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+        <thead>
+          <tr style={{ color: "var(--studio-text-3)", position: "sticky", top: 0, background: "var(--studio-panel)" }}>
+            <th style={TH}>#</th>
+            <th style={TH}>分段名</th>
+            <th style={TH}>时长</th>
+            <th style={TH}>衔接</th>
+            <th style={TH}>引擎</th>
+            <th style={TH}>提示词</th>
+            <th style={TH}>图/视/音</th>
+            <th style={TH}>对白</th>
+          </tr>
+        </thead>
+        <tbody>
+          {segments.map((s) => (
+            <tr key={s.index} style={{ borderTop: "1px solid var(--studio-border)" }}>
+              <td style={TD}>{s.index}</td>
+              <td style={{ ...TD, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }} title={s.title}>{s.title}</td>
+              <td style={TD}>{s.durationSec ? `${s.durationSec}s` : "—"}</td>
+              <td style={TD}>{s.mode ?? "—"}</td>
+              <td style={TD}>{s.engine ?? "—"}</td>
+              <td style={TD} title={s.hasFence ? "有显式提示词围栏" : "无围栏，按正文处理"}>{s.hasFence ? "✓ " : ""}{s.promptChars}字</td>
+              <td style={TD} title={`<Picture> ${s.pictures} · <Video> ${s.videos} · <Audio> ${s.audios}`}>{s.pictures}/{s.videos}/{s.audios}</td>
+              <td style={TD} title={s.dialogue.join("\n")}>{s.dialogue.length}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ScriptLibraryStation({ project }: { project: DirectorProject }) {
   const updateProject = useDirector((s) => s.updateProject);
+  const [showBook, setShowBook] = useState(false);
   const docs = project.scripts ?? [];
   const selectedId = project.studioUi?.scriptId ?? docs[0]?.id ?? null;
   const doc = docs.find((d) => d.id === selectedId) ?? docs[0];
   const activeVersion = doc?.versions.find((v) => v.id === doc.activeVersionId) ?? doc?.versions[doc.versions.length - 1];
-  const [editing, setEditing] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const editing = doc ? drafts[doc.id] ?? null : null;
+  const setEditing = (value: string | null) => {
+    if (!doc) return;
+    setDrafts(previous => {
+      const next = { ...previous };
+      if (value === null) delete next[doc.id];
+      else next[doc.id] = value;
+      return next;
+    });
+  };
   const [diffVers, setDiffVers] = useState<{ a: string; b: string } | null>(null);
   const [sendMode, setSendMode] = useState<"replace" | "merge" | null>(null);
-  const [ask, setAsk] = useState<{ text: React.ReactNode; run: () => void } | null>(null);
+  const sending = useRef(false);
+  const [sendBusy, setSendBusy] = useState(false);
+  const [ask, setAsk] = useState<{
+    text: React.ReactNode;
+    confirmLabel: string;
+    danger?: boolean;
+    run: () => void;
+    alt?: () => void;
+  } | null>(null);
   /** 3.5 P0 导入语义：不同故事的剧本默认新建导演项目（隔离角色/H3/资产），不再隐式塞进当前项目 */
   const [ingestMode, setIngestMode] = useState<"ask" | "new-project" | "version" | "append">("ask");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -61,12 +124,14 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
   }, [activeVersion]);
 
   const newDoc = () => {
+    setShowBook(false);
     const now = Date.now();
     const d: ScriptDocument = {
       id: uid(10), title: "新剧本", status: "draft",
       versions: [{ id: uid(10), label: "初始版本", body: "", createdAt: now }],
       origin: "import", createdAt: now, updatedAt: now,
     };
+    setDrafts(previous => ({ ...previous, [d.id]: "" }));
     updateProject(project.id, { scripts: [d, ...docs], studioUi: { ...project.studioUi ?? { station: "h3" }, scriptId: d.id } });
   };
 
@@ -81,7 +146,7 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
   type DrySplit = { kind: string; scenes: DirectorScene[]; characters?: DirectorCharacter[]; note: string; globalStyle?: string };
 
   const drySplit = async (body: string): Promise<DrySplit> => {
-    const maxSegSec = 12;
+    const maxSegSec = project.videoSpecDefaults?.durationSec ?? 12;
     const kind = detectScriptKind(body);
     if (kind === "prompts") {
       const r = importPromptSegments(body, maxSegSec);
@@ -102,14 +167,16 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
 
   /** 送入项目（§6.2 · 三态识别 + 真差异，3.2 §4.2）：
    *  merge 追加模式直接执行（不覆盖现有）；replace 模式先 dry-run 出差异卡再确认。 */
-  const doSend = async () => {
-    if (!doc || !activeVersion || !sendMode) return;
+  const doSend = async (mode: "replace" | "merge") => {
+    if (!doc || !activeVersion || sending.current) return;
+    sending.current = true;
+    setSendBusy(true);
     try {
-      const body = sendMode === "replace" ? activeVersion.body : `${project.script}\n\n${activeVersion.body}`;
+      const body = mode === "replace" || !project.script.trim() ? activeVersion.body : `${project.script}\n\n${activeVersion.body}`;
       // 追加模式只拆新文档本身——把「旧正文+新文档」整体重拆再追加，会把旧剧情复制一遍（3.4 修复）
-      const dry = await drySplit(sendMode === "replace" ? body : activeVersion.body);
-      if (sendMode === "merge") {
-        void applyDry(body, dry, "merge");
+      const dry = await drySplit(mode === "replace" ? body : activeVersion.body);
+      if (mode === "merge") {
+        await applyDry(body, dry, "merge");
         return;
       }
       // 替换模式：先展示差异与影响，确认后才写（3.2：不能先替换 script 再提醒）
@@ -117,6 +184,9 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
       setSendMode(null);
     } catch (e) {
       useUi.getState().toast?.(`送入项目失败：${errMsg(e)}`, "err");
+    } finally {
+      sending.current = false;
+      setSendBusy(false);
     }
   };
 
@@ -190,11 +260,12 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
         if (rebound) extras.push(`资产册参考槽已重绑 ${rebound} 项`);
       }
       useUi.getState().toast?.(
-        `${dry.note}${mode === "merge" ? "（已追加）" : "（已替换为 " + (dry.scenes.reduce((n, s) => n + s.segments.length, 0)) + " 个新片段，片段选中已重置）"}${extras.length ? "；" + extras.join("；") : ""}——到 H3 导演台继续`,
+        `${dry.note}${mode === "merge" ? "（已追加）" : "（已替换）"}${extras.length ? "；" + extras.join("；") : ""}`,
         "ok",
       );
       setPreview(null);
       setSendMode(null);
+      setShowBook(true);
     } catch (e) {
       useUi.getState().toast?.(`送入项目失败：${errMsg(e)}`, "err");
     }
@@ -222,22 +293,32 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
     () => (activeVersion?.body ? inspectScript(activeVersion.body, doc?.title) : null),
     [activeVersion?.body, doc?.title],
   );
+  const firstSend = !project.scenes.length && !project.script.trim();
+  const hasDraftChanges = editing !== null && editing !== activeVersion?.body;
+  const canSend = !!activeVersion?.body.trim() && !hasDraftChanges && !sendBusy;
 
   /** 导入语义执行体：new-project 建独立项目并切换 / version 只加版本 / append 走差异预演 */
   const ingestIntoNewProject = async (fileName: string, body: string) => {
+    // 首次导入复用真正空白的当前项目，避免每次从新节点导入都留下一个未命名空壳。
+    const current = useDirector.getState().getById(project.id);
+    const assets = useAssets.getState();
+    const busyIds = useJobCenter.getState().jobs.filter(j => ["planned", "prechecking", "queued", "running", "reviewing"].includes(j.status)).map(j => j.projectId ?? "");
+    const reuseEmpty = current && assets.loaded && isPristineEmptyProject(current, [...assets.items, ...assets.trash], busyIds);
     const { insp, docId } = createScriptDoc(project.id, fileName, body); // 先存进当前项目库（草稿），再整体搬进新项目
     const now = Date.now();
     const fresh = useDirector.getState().getById(project.id);
     const doc = fresh?.scripts?.find((d) => d.id === docId);
     const newProject: DirectorProject = {
-      id: uid(10),
-      nodeId: "",
-      boardId: "",
+      id: reuseEmpty ? current.id : uid(10),
+      nodeId: reuseEmpty ? current.nodeId : "",
+      boardId: reuseEmpty ? current.boardId : "",
       name: insp.title || fileName.replace(/\.(md|txt|json)$/i, "") || "新剧本项目",
-      createdAt: now,
+      createdAt: reuseEmpty ? current.createdAt : now,
       updatedAt: now,
       targetDurationSec: insp.totalSec || 120,
       aspect: project.aspect,
+      videoSpecDefaults: project.videoSpecDefaults,
+      resolutionMP: project.resolutionMP,
       script: "",
       characters: [],
       scenes: [],
@@ -255,13 +336,15 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
       schemaVersion: DIRECTOR_SCHEMA_VERSION,
     };
     // 从当前项目摘出该草稿，放入新项目
-    if (doc) {
+    if (doc && !reuseEmpty) {
       updateProject(project.id, { scripts: (useDirector.getState().getById(project.id)?.scripts ?? []).filter((d) => d.id !== docId) });
     }
-    useDirector.getState().addImportedProject(newProject);
+    if (reuseEmpty) updateProject(newProject.id, newProject);
+    else useDirector.getState().addImportedProject(newProject);
     // 确定性拆分（提示词包/分段脚本直入；完整剧本留草稿去新项目里拆）
     if (insp.kind !== "full") {
-      const scenes = insp.kind === "prompts" ? importPromptSegments(body, 12).scenes : structuredToScenes(structuredSplit(body, 12), 12);
+      const fallbackSec=newProject.videoSpecDefaults?.durationSec??12;
+      const scenes = insp.kind === "prompts" ? importPromptSegments(body, fallbackSec).scenes : structuredToScenes(structuredSplit(body, fallbackSec), fallbackSec);
       const total = scenes.reduce((n, sc) => n + sc.segments.reduce((m, g) => m + g.durationSec, 0), 0);
       // 前言统一规格（3.5 §6.4）：第一个分段标记之前识别出的全片规格作为项目级候选
       const marks = collectSegmentMarks(body.trim());
@@ -278,7 +361,7 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
     const ctx = (await import("../../../core/directorContext")).useDirectorCtx.getState();
     ctx.setSeg(null);
     ctx.setCompare(null);
-    useUi.setState({ directorProjectId: newProject.id, directorNodeId: null });
+    useUi.setState({ directorProjectId: newProject.id, directorNodeId: newProject.nodeId || null });
     // 中英对照自动匹配（3.5）：同批导入的中文稿（当前项目剧本库里标题对应的中文侧）跟着搬进新项目并配对
     const extras: string[] = [];
     if (insp.kind !== "full") {
@@ -296,7 +379,7 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
         extras.push(`中文对照稿「${zhDoc.title}」已随迁并配对`);
       }
     }
-    useUi.getState().toast?.(`已创建独立剧本项目「${newProject.name}」并切换（${insp.segments.length} 段）${extras.length ? "；" + extras.join("；") : ""}——角色库/H3/资产将独立`, "ok");
+    useUi.getState().toast?.(`已${reuseEmpty ? "复用空项目并导入" : "创建独立剧本项目"}「${newProject.name}」并切换（${insp.segments.length} 段）${extras.length ? "；" + extras.join("；") : ""}——角色库/H3/资产将独立`, "ok");
   };
 
   /** 智能导入（选择 / 粘贴 / 拖拽共用）：先问语义（新项目=推荐 / 当前项目新版本 / 追加） */
@@ -315,6 +398,7 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
       const needAsk = (ingestMode === "ask" || ingestMode === "append") && projectHasContent;
       if (needAsk) {
         setAsk({
+          confirmLabel: "创建独立项目（推荐）",
           text: (
             <>
               <b>「{insp0.title || fileName}」</b>{inspectionSummary(insp0)}
@@ -329,7 +413,7 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
             updateProject(project.id, { studioUi: { ...project.studioUi ?? { station: "scripts" }, scriptId: docId } });
             useUi.getState().toast?.(`已存为当前项目草稿——用「追加拆分 / 替换并重拆」送入项目`, "ok");
           },
-        } as { text: React.ReactNode; run: () => void; alt?: () => void });
+        });
         return;
       }
       await ingestIntoNewProject(fileName, body);
@@ -366,45 +450,68 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
 
   return (
     <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".txt,.md,.json"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            await ingestScript(f.name, await f.text());
+          } catch (err) {
+            useUi.getState().toast?.(errMsg(err), "err");
+          }
+          e.target.value = "";
+          setShowBook(false);
+        }}
+      />
       <DockPanel
         className="sc-left"
-        title="剧本库"
+        title="剧本列表"
         projectId={project.id}
         widthKey="scLeft"
         width={project.studioUi?.panelWidths?.scLeft ?? 260}
         headExtra={
-          <button className="st-btn sm" style={{ marginLeft: "auto" }} title="新建空剧本" onClick={newDoc}>
+          <div className="sc-library-actions">
+              <button className="st-btn sm" title="导入 txt / md / json 剧本文件（也可直接拖进工位或 Ctrl+V 粘贴）" onClick={() => fileRef.current?.click()}>
+                <IcUpload size={12} /> 导入
+              </button>
+          <button className="st-btn sm" title="新建空剧本" onClick={newDoc}>
             <IcPlus size={12} /> 新建
           </button>
+          </div>
         }
       >
-        {docs.length === 0 ? (
-          <div className="st-empty"><b>剧本库还是空的</b>把剧本文件拖进本工位、Ctrl+V 粘贴正文、从 AI 导演存入，或点「导入」选文件。</div>
-        ) : null}
+        <button className="sc-book-tab" aria-pressed={showBook} onClick={() => setShowBook(v => !v)}>
+          <IcLibrary size={15} /> 项目分镜 <small>{affected.segments} 段</small>
+        </button>
         {docs.map((d) => {
           const ver = d.versions.find((v) => v.id === d.activeVersionId) ?? d.versions[d.versions.length - 1];
           return (
-            <div
+            <button type="button" aria-pressed={!showBook && doc?.id === d.id}
               key={d.id}
-              className={`sc-doc${doc?.id === d.id ? " on" : ""}`}
-              onClick={() => updateProject(project.id, { studioUi: { ...project.studioUi ?? { station: "h3" }, scriptId: d.id } })}
+              className={`sc-doc${!showBook && doc?.id === d.id ? " on" : ""}`}
+              onClick={() => { setShowBook(false); updateProject(project.id, { studioUi: { ...project.studioUi ?? { station: "h3" }, scriptId: d.id } }); }}
             >
-              <div className="sc-doc-t">
+              <span className="sc-doc-t">
                 {d.title}
                 <span className={`st-pill ${d.status === "official" ? "ok" : d.status === "archived" ? "" : "accent"}`}>{STATUS_LABEL[d.status]}</span>
-              </div>
-              <div className="sc-doc-m">
+              </span>
+              <span className="sc-doc-m">
                 {d.versions.length} 版 · {ver?.body.length ?? 0} 字 · {new Date(d.updatedAt).toLocaleDateString()}
-              </div>
-            </div>
+              </span>
+            </button>
           );
         })}
       </DockPanel>
 
       {/* 中：版本目录 + 正文编辑器 */}
-      {doc ? (
-        <section className="sc-editor">
-          <div className="st-context">
+      {showBook ? <ProjectShotBook project={project} onScripts={() => setShowBook(false)}/> : doc ? (
+        <section className="st-script-editor">
+          <Suspense fallback={null}><H3FirstStepPanel key={project.id} project={project} story={activeVersion?.body}/></Suspense>
+          <div className="st-context sc-version-toolbar">
             <input
               className="st-input"
               style={{ width: 180, fontWeight: 600 }}
@@ -418,7 +525,32 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
               triggerIcon
               options={(["draft", "official", "archived"] as const).map((s) => ({ value: s, label: STATUS_LABEL[s], icon: s === "draft" ? SI.edit : s === "official" ? SI.check : SI.folder }))}
             />
-            <span className="st-hint">{doc.versions.length} 个版本 · 当前「{activeVersion?.label}」</span>
+            <PopSelect
+              aria-label="当前版本" title="版本与操作" triggerTitle="切换版本、版本对比或从项目另存"
+              value={activeVersion ? "version:" + activeVersion.id : ""} placeholder="当前版本"
+              className="sc-version-picker" triggerIcon size="sm"
+              options={[
+                ...doc.versions.map((version, i) => ({
+                  value: "version:" + version.id, label: `版本 ${i + 1} · ${version.label}`, icon: SI.history,
+                  desc: new Date(version.createdAt).toLocaleString() + (i === doc.versions.length - 1 ? " · 最新" : ""),
+                  disabled: editing !== null && version.id !== activeVersion?.id,
+                })).reverse(),
+                { value: "compare", label: "版本对比", icon: SI.history, disabled: doc.versions.length < 2 },
+                { value: "save", label: "从项目另存", icon: <IcDownload size={13} />, disabled: editing !== null },
+              ]}
+              onChange={value => {
+                if (value === "save") { saveVersion("从项目另存", project.script); return; }
+                if (value === "compare") {
+                  const i = doc.versions.findIndex(v => v.id === activeVersion?.id);
+                  if (i >= 0 && doc.versions.length > 1) {
+                    const right = Math.max(1, i);
+                    setDiffVers({ a: doc.versions[right - 1].id, b: doc.versions[right].id });
+                  }
+                  return;
+                }
+                patchDoc({ activeVersionId: value.slice("version:".length) });
+              }}
+            />
             <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
               {editing !== null ? (
                 <>
@@ -438,129 +570,74 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
                   编辑正文
                 </button>
               )}
-              <button
-                className="st-btn sm"
-                title="对比最近两个版本"
-                disabled={doc.versions.length < 2}
-                onClick={() => setDiffVers({ a: doc.versions[doc.versions.length - 2].id, b: activeVersion!.id })}
-              >
-                <IcHistory size={12} /> 版本对比
-              </button>
-              <button
-                className="st-btn sm"
-                title="把当前项目正文另存为该剧本的新版本"
-                onClick={() => saveVersion("从项目另存", project.script)}
-              >
-                <IcDownload size={12} /> 从项目另存
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".txt,.md,.json"
-                hidden
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  try {
-                    await ingestScript(f.name, await f.text());
-                  } catch (err) {
-                    useUi.getState().toast?.(errMsg(err), "err");
-                  }
-                  e.target.value = "";
-                }}
-              />
-              <button className="st-btn sm" title="导入 txt / md / json 剧本文件（也可直接拖进工位或 Ctrl+V 粘贴）" onClick={() => fileRef.current?.click()}>
-                <IcUpload size={12} /> 导入
-              </button>
             </div>
-          </div>
-          {/* 版本时间线（横向） */}
-          <div style={{ flex: "none", display: "flex", gap: 2, overflowX: "auto", borderBottom: "1px solid var(--studio-border)", padding: "6px 10px" }}>
-            {[...doc.versions].reverse().map((v, i) => (
-              <button
-                key={v.id}
-                className={`st-pill${v.id === activeVersion?.id ? " accent" : ""}`}
-                style={{ cursor: "pointer", border: 0, flex: "none" }}
-                title={`${v.label} · ${new Date(v.createdAt).toLocaleString()}${i === 0 ? "（最新）" : ""}`}
-                onClick={() => patchDoc({ activeVersionId: v.id })}
-              >
-                {i === 0 ? "最新" : `v${doc.versions.length - i}`} · {v.label}
-              </button>
-            ))}
           </div>
           <textarea
             value={editing ?? activeVersion?.body ?? ""}
             readOnly={editing === null}
             onChange={(e) => setEditing(e.target.value)}
-            placeholder="剧本正文…（拖入文件 / Ctrl+V 粘贴 / 导入按钮均可；完整剧本 / 已分段 / 成品提示词包自动识别）"
+            aria-label="剧本正文" placeholder="输入或粘贴剧本正文…"
           />
         </section>
       ) : (
-        <div className="st-empty" style={{ flex: 1 }}><IcLibrary size={30} /><b>选择或新建一个剧本</b></div>
+        <section className="st-empty sc-start" aria-label="开始写剧本">
+          <IcLibrary size={28} aria-hidden="true" />
+          <h2>添加第一份剧本</h2>
+          <p>可拖入剧本文件，或按 Ctrl+V 粘贴正文。</p>
+          <div className="sc-start-actions">
+            <button type="button" className="st-btn primary" onClick={() => fileRef.current?.click()}><IcUpload size={14} /> 导入剧本</button>
+            <button type="button" className="st-btn" onClick={newDoc}><IcPlus size={14} /> 新建剧本</button>
+          </div>
+        </section>
       )}
 
       {/* 右：结构检查 + 送入项目 */}
-      <DockPanel className="sc-right" title="结构检查与送入" projectId={project.id} widthKey="scRight" width={project.studioUi?.panelWidths?.scRight ?? 280}>
+      {!showBook && <DockPanel className="sc-right" title={doc ? "送入与检查" : "导入设置"} projectId={project.id} widthKey="scRight" width={project.studioUi?.panelWidths?.scRight ?? 280}>
         <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="st-field">
-            <label>当前版本结构</label>
+          {doc && <div className="st-field">
+            <div className="sc-field-title"><label>送入当前项目</label>
+              <StudioHelp label="拆分方式说明">追加会把新场景排到片尾。替换会移出现有片段，保留库里的 Take 和资产，并按分段重绑参考。确认替换前可以检查差异。</StudioHelp>
+            </div>
+            {!firstSend && activeVersion?.body.trim() && !sentIn && <div className="st-hint" style={{ color: "var(--warn)" }}>此版本尚未送入项目。</div>}
+            {affected.segments > 0 && <span className="st-hint">现有 {affected.segments} 段 · 已采用 {affected.approved} 段 · 微参考 {affected.capsules} 个</span>}
+            <div style={{ display: "flex", gap: 6 }}>
+              <button className="st-btn sm primary" disabled={!canSend} onClick={() => firstSend && inspection && inspection.kind !== "full" ? void doSend("merge") : setSendMode("merge")}>
+                <IcMerge size={12} /> {firstSend ? "拆分并送入项目" : "追加拆分"}
+              </button>
+              {!firstSend && <button className="st-btn sm" disabled={!canSend} onClick={() => setSendMode("replace")}>
+                <IcUpload size={12} /> 替换并重拆
+              </button>}
+            </div>
+            {hasDraftChanges && <span className="st-hint">保存正文后可送入项目。</span>}
+          </div>}
+          {stats.chars > 0 && <details className="sc-inspection-summary">
+            <summary>正文统计 · {stats.chars} 字</summary>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 12 }}>
-              <span>正文 <b>{stats.chars}</b> 字</span>
               <span>识别场景 <b>{stats.scenes || "—"}</b></span>
               <span>对白痕迹 <b>{stats.dialogue || "—"}</b> 处</span>
-              <span>预估时长 <b>{stats.estSec}</b> 秒</span>
+              <span>按字数估时 <b>{stats.estSec}</b> 秒</span>
             </div>
-          </div>
-          <div className="st-field">
-            <label>导入语义（拖入 / 粘贴 / 选择导入共用）</label>
-            <PopSelect
-              value={ingestMode}
-              onChange={(v) => setIngestMode(v as typeof ingestMode)}
-              triggerIcon
-              options={[
-                { value: "ask", label: "每次询问（推荐）", icon: SI.edit },
-                { value: "new-project", label: "总是新建独立项目", icon: SI.folder },
-                { value: "version", label: "总是存为当前项目草稿", icon: SI.history },
-              ]}
-            />
-            <span className="st-hint">不同故事的剧本应各自成项目（角色库 / H3 / 资产隔离）；同一故事的改编稿用「存为草稿」走版本管理。</span>
-          </div>
+          </details>}
           {inspection ? (
             <div className="st-field">
               <label>
-                内容解析（{inspection.kindLabel} · {inspection.segments.length} 段{inspection.totalSec ? ` · ${inspection.totalSec}s` : ""}）
+                内容解析（{inspection.kindLabel}{inspection.segments.length !== 1 && ` · ${inspection.segments.length} 段`}{inspection.totalSec ? ` · ${inspection.totalSec}s` : ""}）
               </label>
               {inspection.segments.length ? (
-                <div style={{ maxHeight: 230, overflow: "auto", border: "1px solid var(--studio-border)", borderRadius: 6 }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-                    <thead>
-                      <tr style={{ color: "var(--studio-text-3)", position: "sticky", top: 0, background: "var(--studio-panel)" }}>
-                        <th style={TH}>#</th>
-                        <th style={TH}>分段名</th>
-                        <th style={TH}>时长</th>
-                        <th style={TH}>衔接</th>
-                        <th style={TH}>引擎</th>
-                        <th style={TH}>提示词</th>
-                        <th style={TH}>图/视/音</th>
-                        <th style={TH}>对白</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {inspection.segments.map((s) => (
-                        <tr key={s.index} style={{ borderTop: "1px solid var(--studio-border)" }}>
-                          <td style={TD}>{s.index}</td>
-                          <td style={{ ...TD, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }} title={s.title}>{s.title}</td>
-                          <td style={TD}>{s.durationSec ? `${s.durationSec}s` : "—"}</td>
-                          <td style={TD}>{s.mode ?? "—"}</td>
-                          <td style={TD}>{s.engine ?? "—"}</td>
-                          <td style={TD} title={s.hasFence ? "有显式提示词围栏" : "无围栏，按正文处理"}>{s.hasFence ? "✓ " : ""}{s.promptChars}字</td>
-                          <td style={TD} title={`<Picture> ${s.pictures} · <Video> ${s.videos} · <Audio> ${s.audios}`}>{s.pictures}/{s.videos}/{s.audios}</td>
-                          <td style={TD} title={s.dialogue.join("\n")}>{s.dialogue.length}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                inspection.segments.length === 1 ? (
+                  <details className="sc-inspection-summary" key={activeVersion?.id}>
+                    <summary>
+                      <span>{inspection.segments[0].title || "未命名片段"} · {inspection.segments[0].promptChars} 字 · 1 段</span>
+                      <span className="sc-inspection-more">明细</span>
+                    </summary>
+                    <SegmentTable segments={inspection.segments} />
+                  </details>
+                ) : (
+                  <details className="sc-inspection-summary" key={activeVersion?.id}>
+                    <summary>查看 {inspection.segments.length} 段明细</summary>
+                    <SegmentTable segments={inspection.segments} />
+                  </details>
+                )
               ) : null}
               {inspection.warnings.map((w) => (
                 <div key={w} className="st-hint" style={{ color: "var(--warn)" }}>{w}</div>
@@ -569,32 +646,9 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
             </div>
           ) : null}
           <div className="st-field">
-            <label>送入当前项目</label>
-            {!sentIn ? (
-              <div className="st-hint" style={{ color: "var(--warn)", lineHeight: 1.6, marginBottom: 4 }}>
-                「{doc?.title ?? "这份剧本"}」还没送入项目——H3 导演台现在显示的仍是上次送入的 {affected.segments} 个片段。点「替换并重拆」才会把这份剧本变成项目片段。
-              </div>
-            ) : null}
-            <span className="st-hint" style={{ lineHeight: 1.6 }}>
-              {sentIn ? "当前项目片段正来自这份剧本。" : ""}项目现有 {affected.segments} 个片段（已采用 {affected.approved}、微参考胶囊 {affected.capsules} 个）。
-              「替换并重拆」= 全量替换为新片段（Take 与资产保留在库，资产册参考槽按「使用分段」自动重绑；剧本库里有同故事中文稿时自动配对双语）；
-              「追加拆分」= 旧片段保留、新场景接在后面。
-            </span>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button className="st-btn sm" disabled={!activeVersion?.id} onClick={() => setSendMode("merge")}>
-                <IcMerge size={12} /> 追加拆分
-              </button>
-              <button className="st-btn sm" disabled={!activeVersion?.id} onClick={() => setSendMode("replace")}>
-                <IcUpload size={12} /> 替换并重拆
-              </button>
+            <div className="sc-field-title"><label>项目文件夹</label>
+              <StudioHelp label="绑定文件夹说明">选择总目录后可预览剧本、双语分段稿和资产清单。确认后按分段绑定素材，Take 和成片也会写入该目录。</StudioHelp>
             </div>
-          </div>
-          <div className="st-field">
-            <label>绑定总文件夹（资产库）</label>
-            <span className="st-hint" style={{ lineHeight: 1.6 }}>
-              已按 1.0 习惯把一个片段的图片/视频/音乐整理进文件夹？选总文件夹自动识别：完整剧本、分段剧本-中/英（自动配对双语）、
-              资产提示词.md（图片/视频/音频按「使用分段」绑参考槽，人物条目自动进角色库）、分段资产库。Take/成片也会写回该目录。
-            </span>
             <button
               className="st-btn sm"
               title="选择剧本总文件夹：自动扫描中英文剧本 + 资产库并导入（预演确认后才写入）"
@@ -606,8 +660,24 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
               <IcLibrary size={12} /> 绑定总文件夹…
             </button>
           </div>
+          <div className="st-field">
+            <div className="sc-field-title"><label>导入剧本时</label>
+              <StudioHelp label="导入方式说明">不同故事可新建独立项目。同一故事的改编稿可存为当前项目的草稿版本。</StudioHelp>
+            </div>
+            <PopSelect
+              value={ingestMode}
+              onChange={(v) => setIngestMode(v as typeof ingestMode)}
+              triggerIcon
+              options={[
+                { value: "ask", label: "每次询问（推荐）", icon: SI.edit },
+                { value: "new-project", label: "总是新建独立项目", icon: SI.folder },
+                { value: "version", label: "总是存为当前项目草稿", icon: SI.history },
+              ]}
+            />
+          </div>
           {doc ? (
-            <>
+            <details className="sc-manage">
+              <summary>管理剧本</summary>
               {docs.length > 1 ? (
                 <button
                   className="st-btn sm"
@@ -622,6 +692,8 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
                 title="彻底删除这份剧本的全部版本（已送入项目的场景/片段与 Take 不受影响）"
                 onClick={() =>
                   setAsk({
+                    confirmLabel: "彻底删除剧本",
+                    danger: true,
                     text: (
                       <>
                         彻底删除剧本 <b>「{doc.title}」</b>（{doc.versions.length} 个版本）？
@@ -636,10 +708,10 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
               >
                 <IcTrash size={12} /> 删除剧本
               </button>
-            </>
+            </details>
           ) : null}
         </div>
-      </DockPanel>
+      </DockPanel>}
 
       {/* 版本差异 / 送入确认（双栏差异复用） */}
       {diffVers && doc ? (
@@ -647,13 +719,13 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
           <div className="st-diff" onClick={(e) => e.stopPropagation()}>
             <div className="st-diff-h"><IcHistory size={15} /> 版本对比
               <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-                {[...doc.versions].reverse().map((v, i) => (
+                {(["a", "b"] as const).map(side => (
                   <PopSelect
-                    key={v.id}
-                    value={i === 0 ? diffVers.b : diffVers.a}
-                    onChange={(x) => setDiffVers({ ...diffVers, [i === 0 ? "b" : "a"]: String(x) })}
+                    key={side} aria-label={side === "a" ? "对比旧版本" : "对比新版本"}
+                    value={diffVers[side]}
+                    onChange={(x) => setDiffVers({ ...diffVers, [side]: String(x) })}
                     triggerIcon
-                    options={doc.versions.map((vv) => ({ value: vv.id, label: vv.label, icon: SI.history }))}
+                    options={doc.versions.map((vv, i) => ({ value: vv.id, label: `版本 ${i+1} · ${vv.label}`, icon: SI.history }))}
                   />
                 ))}
               </div>
@@ -697,7 +769,7 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
             </div>
             <div className="st-diff-f">
               <button className="st-btn" onClick={() => setSendMode(null)}>取消</button>
-              <button className="st-btn primary" disabled={!activeVersion?.id} onClick={() => void doSend()}>
+              <button className="st-btn primary" disabled={!activeVersion?.id || sendBusy} onClick={() => void doSend(sendMode)}>
                 <IcCheck size={13} /> {sendMode === "replace" ? "预演拆分差异" : "确认追加"}
               </button>
             </div>
@@ -766,19 +838,20 @@ export function ScriptLibraryStation({ project }: { project: DirectorProject }) 
           {ask ? (
         <AskCard
           text={ask.text}
-          okText="创建独立项目（推荐）"
+          okText={ask.confirmLabel}
+          danger={ask.danger}
           onConfirm={() => {
             ask.run();
             setAsk(null);
           }}
           onCancel={() => setAsk(null)}
         >
-          {(ask as { alt?: () => void }).alt ? (
+          {ask.alt ? (
             <button
               className="st-btn sm"
               style={{ marginTop: 8 }}
               onClick={() => {
-                (ask as { alt?: () => void }).alt?.();
+                ask.alt?.();
                 setAsk(null);
               }}
             >

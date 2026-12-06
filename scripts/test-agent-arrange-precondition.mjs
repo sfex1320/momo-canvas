@@ -23,12 +23,12 @@ const source=ts.createSourceFile(hostFile,await fs.readFile(hostFile,'utf8'),ts.
 for(const node of source.statements){
   if(!ts.isImportDeclaration(node)||node.importClause?.isTypeOnly)continue;
   const spec=node.moduleSpecifier.text;
-  if(['../capability','./semanticCanvasSections'].includes(spec))continue;
+  if(['../capability','./semanticCanvasSections','./goalMediaScope'].includes(spec))continue;
   imports.set(spec,[...new Set([...(imports.get(spec)??[]),...(node.importClause?.namedBindings?.elements??[]).filter(n=>!n.isTypeOnly).map(n=>(n.propertyName??n.name).text)])]);
 }
 // 保留真实能力信封、排版与宿主映射，只隔离宿主的Store/模型/恢复边界。
 // 这里只登记停止回调；不调用回调、不结算或写入任何任务记录。
-const special={registerAgentLedgerSettler:'callback=>{if(typeof callback!=="function")throw Error("停止回调必须是函数");}',getAgentRun:'()=>globalThis.__arrangeTest.run',useBoard:'{getState:()=>globalThis.__arrangeTest.state.board}',useAgent:'{getState:()=>({conversationId:globalThis.__arrangeTest.state.conversationId})}',createAgentAssetHandleHost:'()=>({})',assertAgentLocalExecutionScopeLive:'()=>{}',assertAgentLocalExecutionToolArgs:'()=>{}',agentGoalProhibitedKinds:'()=>new Set()',agentGoalReworkEligible:'()=>false',agentGoalReadOutputInputSchema:'{}'};
+const special={registerAgentLedgerSettler:'callback=>{if(typeof callback!=="function")throw Error("停止回调必须是函数");}',getAgentRun:'()=>globalThis.__arrangeTest.run',useBoard:'{getState:()=>globalThis.__arrangeTest.state.board}',useAgent:'{getState:()=>({conversationId:globalThis.__arrangeTest.state.conversationId})}',createAgentAssetHandleHost:'()=>({})',assertAgentLocalExecutionScopeLive:'()=>{}',assertAgentLocalExecutionToolArgs:'()=>{}',agentGoalReworkEligible:'()=>false',agentGoalReadOutputInputSchema:'{}'};
 const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/workbenchTools';export * from './src/core/capability/index';export {createAgentGoalSupervisorPorts} from './src/core/agentRuntime/goalSupervisorHost';export {agentFingerprint} from './src/core/agentRuntime/fingerprint';export {createReusedAssetReceipt,bindReusedAssetReceipt} from './src/core/agentRuntime/reusedAssetEvidence';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'禁网与宿主边界',setup(b){
   b.onResolve({filter:/.*/},a=>{
     if(a.kind==='dynamic-import')return{path:a.path,namespace:'deny'};

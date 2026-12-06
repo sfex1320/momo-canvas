@@ -7,7 +7,7 @@ import { layerOutputSize, layerRect } from './layerGeometry';
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Prepared = { node: AppNode; layer: ExportLayer; width: number; height: number };
-export type CanvasPsdLayers = { width: number; height: number; layers: ExportLayer[]; nodeIds: string[]; title: string; notices: string[] };
+export type CanvasPsdLayers = { width: number; height: number; layers: ExportLayer[]; nodeIds: string[]; title: string; notices: string[]; resolutionNote?: string };
 
 function size(width: number, height: number) {
   if (![width, height].every(v => Number.isSafeInteger(v) && v > 0) || Math.max(width, height) > 8192 || width * height > 24_000_000)
@@ -152,7 +152,9 @@ export async function collectCanvasPsdLayers(nodes: AppNode[], ids: string[], op
     const media = nodePreviewMedia(node); let item: Prepared;
     if (media?.kind === 'video' || ['video', 'videoGen', 'videoDub', 'videoEnhance', 'audio', 'audioGen'].includes(node.type ?? '')) throw Error('分层 PSD 只支持图片和文字，视频或音频不能作为海报图层');
     if (media?.kind === 'image') {
-      const image = await loadImg(media.src); check(); size(image.naturalWidth, image.naturalHeight);
+      const image = await loadImg(media.src); check();
+      if (group) size(image.naturalWidth, image.naturalHeight);
+      else if (![image.naturalWidth, image.naturalHeight].every(v => Number.isSafeInteger(v) && v > 0)) throw Error('图片原图尺寸无效');
       const posterText = node.data.posterText as PosterText | undefined;
       const original = posterText && gd?.posterJob?.layers.find(l => l.id === node.data.posterLayerId);
       if (original?.textId && original.src !== media.src && JSON.stringify(posterText) === JSON.stringify(gd!.posterJob!.texts.find(t => t.id === original.textId)))
@@ -163,7 +165,7 @@ export async function collectCanvasPsdLayers(nodes: AppNode[], ids: string[], op
     item.layer.hidden = !!node.hidden || !!node.data.ignored || ancestors(node).some(p => !!p.hidden || !!p.data.ignored);
     prepared.push(item);
   }
-  let width: number, height: number, rects: Rect[];
+  let width: number, height: number, rects: Rect[], resolutionNote: string | undefined;
   if (group) {
     const base = gd?.posterJob?.outputSize ?? gd?.layerCanvasSize ?? { width: prepared[0].width, height: prepared[0].height };
     if (![base.width, base.height].every(v => Number.isFinite(v) && v > 0)) throw Error('图层组缺少有效画板尺寸');
@@ -178,12 +180,40 @@ export async function collectCanvasPsdLayers(nodes: AppNode[], ids: string[], op
       const tile = p.node.data.storyTile ? p.node.data.tileSize as { w?: number; h?: number } | undefined : undefined;
       const fixed = ['relight', 'multiAngle', 'vectorize'].includes(p.node.type ?? '') ? 330 : p.node.type === 'sceneComposite' ? 360 : undefined;
       const w = Math.round(Number(tile?.w ?? p.node.measured?.width ?? fixed ?? mediaNodeWidth({ w: p.width, h: p.height }, p.node.type === 'image' ? 320 : 330)));
-      return { left, top, width: w, height: Math.max(1, Math.round(Number(tile?.h ?? w * p.height / p.width))) };
+      const h = Math.max(1, Math.round(Number(tile?.h ?? w * p.height / p.width)));
+      if (![w, h].every(v => Number.isSafeInteger(v) && v > 0)) throw Error('画布图片显示尺寸无效');
+      return { left, top, width: w, height: h };
     });
     const left = Math.min(...rects.map(r => r.left)), top = Math.min(...rects.map(r => r.top));
-    width = Math.max(...rects.map(r => r.left + r.width)) - left; height = Math.max(...rects.map(r => r.top + r.height)) - top; size(width, height);
-    rects = rects.map(r => ({ ...r, left: r.left - left, top: r.top - top }));
+    const layoutWidth = Math.max(...rects.map(r => r.left + r.width)) - left, layoutHeight = Math.max(...rects.map(r => r.top + r.height)) - top;
+    if (![layoutWidth, layoutHeight].every(v => Number.isSafeInteger(v) && v > 0)) throw Error('画布图层范围无效');
+    // 可编辑文字的位图仅是缓存，不决定原图倍率；其字号与矩阵随后跟随整稿换算。
+    const bitmaps = prepared.flatMap((p, i) => {
+      const t = p.layer.posterText, native = t?.mode === 'editable' && t.confirmed && t.fontConfirmed && fonts.filter(f => f.postScriptName === t.fontPostScriptName).length === 1;
+      return !['note', 'prompt', 'llmText'].includes(p.node.type ?? '') && !native ? [i] : [];
+    });
+    // 混合像素密度不能同时保留每层原像素和相对大小；取最低倍率，确保不插值放大。
+    const originalScale = bitmaps.length ? Math.min(...bitmaps.flatMap(i => [prepared[i].width / rects[i].width, prepared[i].height / rects[i].height])) : 1;
+    const requestedWidth = layoutWidth * originalScale, requestedHeight = layoutHeight * originalScale;
+    const limit = Math.min(1, 8192 / Math.max(requestedWidth, requestedHeight), Math.sqrt(24_000_000 / (requestedWidth * requestedHeight)));
+    const scale = originalScale * limit;
+    width = Math.max(1, Math.round(layoutWidth * scale)); height = Math.max(1, Math.round(layoutHeight * scale));
+    // 四舍五入不能让临界画板超过像素上限；只在这个边界向下取整。
+    if (width * height > 24_000_000) { width = Math.max(1, Math.floor(layoutWidth * scale)); height = Math.max(1, Math.floor(layoutHeight * scale)); }
+    size(width, height);
+    rects = rects.map(r => {
+      const x = Math.min(width - 1, Math.round((r.left - left) * scale)), y = Math.min(height - 1, Math.round((r.top - top) * scale));
+      const right = Math.min(width, Math.round((r.left + r.width - left) * scale)), bottom = Math.min(height, Math.round((r.top + r.height - top) * scale));
+      return { left: x, top: y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) };
+    });
     prepared.forEach((p, i) => { const r = rects[i]; p.layer.box = [r.left / width, r.top / height, r.width / width, r.height / height]; });
+    resolutionNote = `按原图分辨率导出，实际尺寸 ${width}×${height} 像素。`;
+    if (limit < 1) {
+      const percentage = Math.floor(limit * 10_000) / 100 || Number((limit * 100).toPrecision(2));
+      resolutionNote += `为不超过 PSD 尺寸上限，已缩小到 ${percentage}%。`;
+    }
+    const reduced = bitmaps.filter(i => rects[i].width < prepared[i].width || rects[i].height < prepared[i].height);
+    if (reduced.length) resolutionNote += `为保持排版且不放大位图，统一采用最低原图倍率；缩小的图片：${reduced.map(i => `${prepared[i].layer.name}（${prepared[i].width}×${prepared[i].height} → ${rects[i].width}×${rects[i].height}）`).join('、')}。`;
   }
   const layers: ExportLayer[] = [], notices: string[] = [];
   const captionContext: import('./canvasPsdCaption').CanvasPsdCaptionContext = { nodes, fonts, check, splits: new Map() };
@@ -234,5 +264,5 @@ export async function collectCanvasPsdLayers(nodes: AppNode[], ids: string[], op
   }
   const titleNode = group ?? ids.map(id => map.get(id)).find(n => n?.type === 'group');
   const title = (options.title?.trim() || (typeof titleNode?.data.title === 'string' ? titleNode.data.title.trim() : '') || '画布分层设计').slice(0, 120);
-  check(); return { width, height, layers, nodeIds: nodes.filter(n => included.has(n.id)).map(n => n.id), title, notices };
+  check(); return { width, height, layers, nodeIds: nodes.filter(n => included.has(n.id)).map(n => n.id), title, notices, ...(resolutionNote ? { resolutionNote } : {}) };
 }

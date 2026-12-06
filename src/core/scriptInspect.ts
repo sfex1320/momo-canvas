@@ -152,8 +152,7 @@ export function inspectScript(body: string, fileName?: string): ScriptInspection
   const warnings: string[] = [];
   if (kind !== "full") {
     const noDur = segments.filter((s) => !s.durationSec).length;
-    if (noDur) warnings.push(`${noDur} 段未识别时长，送入后按 12 秒计（段头写「01-标题-11秒」可识别）`);
-    if (!totalSec) warnings.push("没有识别出任何分段时长");
+    if (noDur) warnings.push(`${noDur} 段未注明时长，送入时使用默认时长。`);
   }
   return { kind, kindLabel: SCRIPT_KIND_LABEL[kind], title, fileName, globalStyle, totalSec, segments, warnings };
 }

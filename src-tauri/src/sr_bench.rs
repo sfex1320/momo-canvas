@@ -333,52 +333,7 @@ fn edge_ringing(source: &SourceRegions, output: &LumaPlane, indices: &[usize]) -
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct Complex {
-    re: f64,
-    im: f64,
-}
-fn fft(values: &mut [Complex]) {
-    let n = values.len();
-    let mut j = 0;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j ^= bit;
-        if i < j {
-            values.swap(i, j);
-        }
-    }
-    let mut length = 2;
-    while length <= n {
-        let angle = -2.0 * std::f64::consts::PI / length as f64;
-        let (sine, cosine) = angle.sin_cos();
-        for base in (0..n).step_by(length) {
-            let (mut wr, mut wi) = (1.0, 0.0);
-            for k in 0..length / 2 {
-                let a = values[base + k];
-                let b = values[base + k + length / 2];
-                let v = Complex {
-                    re: wr * b.re - wi * b.im,
-                    im: wr * b.im + wi * b.re,
-                };
-                values[base + k] = Complex {
-                    re: a.re + v.re,
-                    im: a.im + v.im,
-                };
-                values[base + k + length / 2] = Complex {
-                    re: a.re - v.re,
-                    im: a.im - v.im,
-                };
-                (wr, wi) = (wr * cosine - wi * sine, wr * sine + wi * cosine);
-            }
-        }
-        length *= 2;
-    }
-}
+use crate::sr::frequency::{fft, Complex};
 
 #[derive(Serialize, Debug)]
 struct PeriodicTexture {
@@ -902,11 +857,8 @@ fn tile_override_preserves_default_and_validates_input() {
 
 fn frontend_config(preset: &str, target: u32) -> (String, EnhanceConfig) {
     // runner.runEnhanceLocal + recommendedEnhanceTile；默认节点 tileSize=0、detailStrength=0。
-    let main = match preset {
-        "balanced" => "4xNomosWebPhoto_esrgan_fp32_opset17.onnx",
-        "portrait" => "4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx",
-        _ => panic!("不支持的基准档位：{preset}"),
-    };
+    assert!(matches!(preset, "fast" | "balanced" | "portrait" | "professional"));
+    let main = "4xLocalSRPhoto_PULSE-64x8.onnx";
     let main = std::env::var("MOMO_SR_BENCH_MAIN_MODEL").unwrap_or_else(|_| main.into());
     assert!(
         !main.is_empty()
@@ -925,11 +877,10 @@ fn frontend_config(preset: &str, target: u32) -> (String, EnhanceConfig) {
             target_long_edge: Some(target),
             detail_model_path: None,
             detail_weight: 0.0,
-            dejpeg: "auto".into(),
-            dejpeg_model_path: Some(model_file("1xDeJPG_realplksr_otf_60_fp32_opset17.onnx")),
+            dejpeg: "off".into(),
+            dejpeg_model_path: None,
             bit_depth: 8,
-            face_detect_model_path: (preset == "portrait")
-                .then(|| model_file("scrfd_2.5g_bnkps.onnx")),
+            face_detect_model_path: None,
             face_upscale_model_path: None,
             face_restore: "identity".into(),
             face_restore_model_path: None,
@@ -1062,9 +1013,9 @@ fn bench_case(
     let run_wall_ms = started.elapsed().as_millis() as u64;
     let metrics_start = std::time::Instant::now();
     let final_bytes = std::fs::read(out).map_err(|e| e.to_string())?;
-    let final_image = image::load_from_memory(&final_bytes)
+    let final_image = crate::image_readback::decode_bytes(&final_bytes)
         .map_err(|e| e.to_string())?
-        .to_rgba8();
+        .into_rgba8();
     let mut stages = serde_json::Map::new();
     stages.insert(
         "07-final".into(),
@@ -1094,18 +1045,18 @@ fn bench_case(
                 if stage["written"] != true {
                     return Err(format!("阶段未写出：{name}"));
                 }
-                let image = image::open(dir.join(format!("{name}.png")))
+                let image = crate::image_readback::decode_file(&dir.join(format!("{name}.png")))
                     .map_err(|e| e.to_string())?
-                    .to_rgba8();
+                    .into_rgba8();
                 stages.insert(
                     name.into(),
                     serde_json::to_value(measure(source, &image, gt)).map_err(|e| e.to_string())?,
                 );
             }
         }
-        let dumped_final = image::open(dir.join("07-final.png"))
+        let dumped_final = crate::image_readback::decode_file(&dir.join("07-final.png"))
             .map_err(|e| e.to_string())?
-            .to_rgba8();
+            .into_rgba8();
         if dumped_final != final_image {
             return Err("07-final 与正式输出像素不一致".into());
         }
@@ -1316,11 +1267,12 @@ fn dump_probe() {
         cfg.bit_depth = 16;
     }
     if case == "cap" {
-        main = model_file("4xNomosUni_span_multijpg_fp32_opset17.onnx");
+        main = model_file("4xLocalSRPhoto_PULSE-64x8.onnx");
     }
     if case == "branches" {
+        cfg.dejpeg_model_path = Some(model_file("1xDeJPG_realplksr_otf_60_fp32_opset17.onnx"));
         cfg.dejpeg = "on".into();
-        cfg.detail_model_path = Some(model_file("4xNomosUni_span_multijpg_fp32_opset17.onnx"));
+        cfg.detail_model_path = Some(model_file("4xLocalSRPhoto_PULSE-64x8.onnx"));
         cfg.detail_weight = 0.14;
     }
     run_core(
@@ -1476,4 +1428,67 @@ fn dump_path_collision_keeps_formal_output_intact() {
         same_as_file.is_file(),
         "诊断不能把输出文件路径提前创建为目录"
     );
+}
+
+
+#[test]
+#[ignore]
+fn verify_v41_production_entry() {
+    let root = project_root();
+    let model = root.join("models/sr/4xLocalSRPhoto_PULSE-64x8.onnx");
+    assert!(model.is_file(), "缺少主模型 {}", model.display());
+    assert!(
+        root.join("models/sr/ffdnet-color.onnx").is_file(),
+        "缺少可选去噪模型 ffdnet-color.onnx"
+    );
+    let out_dir = root.join("work/agent-runs/long-sr-20261202/verify/momo-entry-v41");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    let manifest_text = std::fs::read_to_string(
+        root.join("work/agent-runs/long-sr-20261202/plan/frozen-manifest.json"),
+    )
+    .unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(&manifest_text).unwrap();
+    let samples = manifest["samples"].as_array().unwrap();
+    for sid in ["N01", "S01"] {
+        let item = samples
+            .iter()
+            .find(|s| s["id"].as_str() == Some(sid))
+            .unwrap();
+        for (kind, key) in [("dirty", "dirty1"), ("clean", "clean1")] {
+            let input_path = item[key].as_str().unwrap();
+            let input_bytes = std::fs::read(input_path).unwrap();
+            let out_path = out_dir.join(format!("{sid}-{kind}.png"));
+            let cfg = EnhanceConfig {
+                scale: 4,
+                tile_size: 256,
+                tile_overlap: 32,
+                target_long_edge: None,
+                detail_model_path: None,
+                detail_weight: 0.0,
+                dejpeg: "off".into(),
+                dejpeg_model_path: None,
+                bit_depth: 8,
+                face_detect_model_path: None,
+                face_upscale_model_path: None,
+                face_restore: "off".into(),
+                face_restore_model_path: None,
+                output_format: "png".into(),
+                output_dpi: None,
+                emit_assets: false,
+            };
+            let res = run_core(
+                &format!("verify-v41-{sid}-{kind}"),
+                &input_bytes,
+                out_path.to_str().unwrap(),
+                model.to_str().unwrap(),
+                &cfg,
+                &|_| {},
+            )
+            .unwrap();
+            eprintln!(
+                "MOMO_ENTRY {sid} {kind} => {}x{} elapsed={}ms steps={:?}",
+                res.width, res.height, res.elapsed_ms, res.steps
+            );
+        }
+    }
 }

@@ -65,7 +65,56 @@ export function SkillsTab() {
   );
 }
 
+import { isWebCloudApp } from "../../../platform/env";
+import type { detectLocalLlm } from "../../../core/runtimeCenter";
+
+function BridgeLocalModels() {
+  const [result, setResult] = useState<Awaited<ReturnType<typeof detectLocalLlm>>>();
+  const [message, setMessage] = useState("");
+  const [checking, setChecking] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      setChecking(true);
+      setMessage("");
+      setResult(undefined);
+      try {
+        const { getLocalBridgeStatus } = await import("../../../platform/localBridgeClient");
+        if (await getLocalBridgeStatus() !== "paired") throw new Error("请先下载并连接本机引擎，再查看这台电脑上的模型。");
+        const { detectLocalLlm } = await import("../../../core/runtimeCenter");
+        const found = await detectLocalLlm();
+        if (active) setResult(found);
+      } catch (error) {
+        if (active) setMessage(errMsg(error));
+      } finally {
+        if (active) setChecking(false);
+      }
+    }
+    void refresh();
+    return () => { active = false; };
+  }, [attempt]);
+  return <SetPage title="本地模型" desc="查看这台电脑上的 Ollama 服务与 GGUF 模型文件。">
+    {message && <SetCard title="本机引擎" desc={message} actions={<button className="btn sm" onClick={() => useUi.getState().openSettings("runtimeCenter")}>本地引擎与环境</button>} />}
+    <button className="btn sm" disabled={checking} onClick={() => setAttempt(n => n + 1)}>{checking ? "正在检测…" : "重新检测"}</button>
+    {result && <>
+      <SetCard title="Ollama" desc={result.ollamaOnline ? "本机服务在线。使用 ollama pull 安装模型后可重新检测。" : "启动本机 Ollama 服务后重新检测。"}>
+        {result.ollamaModels.map(name => <div className="set-list-item" key={name}>{name}</div>)}
+        {result.ollamaOnline && !result.ollamaModels.length && <p className="set-hint">服务中尚无模型。</p>}
+      </SetCard>
+      <SetCard title="GGUF 模型文件" desc="将 .gguf 文件放入 %APPDATA%/MOMO/gguf 后重新检测。">
+        {result.ggufFiles.map(f => <SetRow key={f.path} label={f.name} desc={f.path}><span>{(f.sizeBytes / 1024 ** 2).toFixed(1)} MB</span></SetRow>)}
+        {!result.ggufFiles.length && <p className="set-hint">尚未发现 GGUF 文件。</p>}
+      </SetCard>
+    </>}
+  </SetPage>;
+}
+
 export function LocalModelsTab() {
+  return isWebCloudApp ? <BridgeLocalModels /> : <DesktopLocalModels />;
+}
+
+function DesktopLocalModels() {
   const models = useLocalGguf((s) => s.models);
   const [mgrOpen, setMgrOpen] = useState(false);
   return (

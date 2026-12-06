@@ -39,6 +39,8 @@ pub struct TimePointR {
 #[serde(rename_all = "camelCase")]
 pub struct RenderPlanR {
     #[serde(default)]
+    pub subtitle_style: Option<SubtitleStyleR>,
+    #[serde(default)]
     pub retain_pieces: bool,
     #[serde(default)]
     pub contract_probe: bool,
@@ -57,6 +59,29 @@ pub struct RenderPlanR {
     pub fps: f64,
     #[serde(default = "default_fit")]
     pub fit: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubtitleStyleR {
+    pub font_percent: f64,
+    pub position: String,
+}
+
+fn subtitle_filter(path: &Path, w: u32, h: u32, style: Option<&SubtitleStyleR>) -> Result<String,String> {
+    let format = if let Some(style) = style {
+        if !style.font_percent.is_finite() || !(2.0..=8.0).contains(&style.font_percent) {
+            return Err("字幕字号须为短边的 2%–8%".into());
+        }
+        // libass force_style alignment uses SSA values (6 = top center).
+        let align = match style.position.as_str() { "top" => 6, "bottom" => 2, _ => return Err("字幕位置无效".into()) };
+        let size = f64::from(w.min(h)) * style.font_percent / 100.0;
+        format!("PlayResX={w},PlayResY={h},MarginL={mx},MarginR={mx},MarginV={my},Alignment={align},FontName=Microsoft YaHei,FontSize={size:.2},Outline={outline:.2},Shadow=0",
+            mx=w/10, my=h/10, outline=(size/22.).max(1.))
+    } else {
+        format!("PlayResX={w},PlayResY={h},MarginV={},FontName=Microsoft YaHei,FontSize={}", h/30,h/24)
+    };
+    Ok(format!("subtitles='{}':force_style='{}'",esc(&path.to_string_lossy()),format))
 }
 
 fn default_fit() -> String {
@@ -123,6 +148,8 @@ fn d1() -> f64 {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioR {
+    #[serde(default)]
+    pub source_offset_sec: Option<f64>,
     #[serde(default)]
     pub source_start_sec: Option<f64>,
     #[serde(default)]
@@ -495,7 +522,7 @@ fn media_duration(ctx: &Ctx, path: &str, timeout: std::time::Duration) -> Result
 // 源时钟只授予新的绑定插卡路径，旧无字段请求沿原协议执行。
 fn validate_source_clock(plan: &RenderPlanR) -> Result<(), String> {
     if plan.retain_pieces && !plan.piece_clock { return Err("工程包必须绑定piece时钟契约".into()); }
-    let has_source = plan.source_cues.is_some() || plan.audio.iter().any(|a| a.source_start_sec.is_some() || a.source_clip_index.is_some());
+    let has_source = plan.source_cues.is_some() || plan.audio.iter().any(|a| a.source_start_sec.is_some() || a.source_clip_index.is_some() || a.source_offset_sec.is_some());
     if !plan.piece_clock { return if has_source { Err("源时钟字段缺piece时钟绑定".into()) } else { Ok(()) }; }
     if plan.clips.is_empty() || plan.clips.len() > 256 || plan.titles.len() > 256 || plan.audio.len() > 64 { return Err("源时钟片段数量超出范围".into()); }
     let mut starts = Vec::new(); let mut cursor = 0.0;
@@ -507,8 +534,9 @@ fn validate_source_clock(plan: &RenderPlanR) -> Result<(), String> {
     for title in &plan.titles { if !title.at_sec.is_finite() || title.at_sec < 0.0 || !title.dur_sec.is_finite() || title.dur_sec <= 0.0 { return Err("源时钟标题卡时间无效".into()); } }
     for audio in &plan.audio {
         match (audio.source_clip_index, audio.source_start_sec) {
-            (None, None) => (),
+            (None, None) if audio.source_offset_sec.is_none() => (),
             (Some(index), Some(start)) if index < starts.len() && start.is_finite() && (start - starts[index]).abs() < 1e-8
+                && audio.source_offset_sec.map_or(true, |v| v.is_finite() && v>=0. && v<(starts.get(index+1).copied().unwrap_or(cursor)-start))
                 && audio.volume.is_finite() && (0.0..=1.5).contains(&audio.volume)
                 && [audio.fade_in, audio.fade_out].iter().flatten().all(|v| v.is_finite() && *v >= 0.0) => (),
             _ => return Err("音轨源时钟片段或起点无效".into()),
@@ -1086,8 +1114,9 @@ fn do_render(ctx: &Ctx, plan: &RenderPlanR, tmp: &Path, out: &Path, ev: &Channel
             args.extend(["-i".into(), a.path.clone()]);
             if let (Some(index), Some(origin)) = (a.source_clip_index, a.source_start_sec) {
                 // 不以计划/裁短视频时长冒认音频EOF。每个实际视频piece只读取对应源音频窗口。
-                let chunks: Vec<(f64, f64, f64)> = physical.iter().filter(|p| p.clip >= index)
-                    .map(|p| ((p.from - origin).max(0.0), (p.to - origin).max(0.0), p.at)).collect();
+                let origin=origin+a.source_offset_sec.unwrap_or(0.);
+                let chunks: Vec<(f64, f64, f64)> = physical.iter().filter(|p| p.clip >= index && p.to>origin)
+                    .map(|p| ((p.from - origin).max(0.0), p.to - origin, p.at + (origin-p.from).max(0.0))).collect();
                 if chunks.is_empty() || chunks.len() > 512 { return Err("绑定音轨实际分段数量无效".into()); }
                 let mut source = format!("[{}:a]asetpts=PTS-STARTPTS,volume={:.6}", i, a.volume);
                 if let Some(fi) = a.fade_in.filter(|v| *v > 0.01) { source.push_str(&format!(",afade=t=in:st=0:d={:.6}", fi)); }
@@ -1202,12 +1231,9 @@ fn do_render(ctx: &Ctx, plan: &RenderPlanR, tmp: &Path, out: &Path, ev: &Channel
         args.extend([
             "-vf".into(),
             format!(
-                // 显式使用输出像素坐标；SRT默认PlayResY=288会将输出字号再次放大。
-                "{}subtitles='{}':force_style='PlayResX={},PlayResY={},MarginV={},FontName=Microsoft YaHei,FontSize={}'",
+                "{}{}",
                 if plan.piece_clock { "setpts=PTS-STARTPTS," } else { "" },
-                esc(&sp.to_string_lossy()),
-                w, h, h / 30,
-                h / 24
+                subtitle_filter(sp,w,h,plan.subtitle_style.as_ref())?
             ),
         ]);
     }

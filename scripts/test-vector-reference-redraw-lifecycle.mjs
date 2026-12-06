@@ -21,7 +21,7 @@ try{
  const test=async(name,fn)=>{
   const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
   try{
-   await page.goto('http://127.0.0.1:'+server.address().port);await page.addScriptTag({content:built.outputFiles[0].text});
+   await page.goto('http://127.0.0.1:'+server.address().port, { timeout: 120000 });await page.addScriptTag({content:built.outputFiles[0].text});
    const seed=h.reset();
    await page.evaluate(({draft,files})=>{
     const q=globalThis.__q={draft,files:Object.fromEntries(Object.entries(files).map(([p,v])=>[p,new Uint8Array(v)])),ids:0,stores:0,invokes:[],deleted:[],errors:[],fetchGates:{},models:new Set()};

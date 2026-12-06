@@ -24,7 +24,7 @@ const openVector=async()=>{await page.evaluate(()=>window.backgroundQA.prepareVe
 const startVector=async()=>{await page.evaluate(()=>window.backgroundQA.gate.hold());await page.locator('[data-vr-run]').click();await page.waitForFunction(()=>window.backgroundQA.gate.waiting()>0);};
 const closeVector=()=>page.getByRole('button',{name:'关闭矢量重建',exact:true}).click();
 try{
- await page.goto('http://[::1]:1430/scripts/qa/background-run.html');await page.waitForFunction(()=>window.backgroundQA);
+ await page.goto('http://[::1]:1430/scripts/qa/background-run.html', { timeout: 120000 });await page.waitForFunction(()=>window.backgroundQA);
  responseImage=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.fillStyle='#3b78b6';x.fillRect(0,0,96,96);return c.toDataURL().split(',')[1];});
  assert.equal(await nav().count(),0);checks.push('无运行任务时隐藏入口');
  await openVector();await startVector();const starts=await page.evaluate(()=>window.backgroundQA.gate.workerStarts());

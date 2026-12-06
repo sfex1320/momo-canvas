@@ -27,7 +27,7 @@ const outputField=(index,outputIndex=0)=>branch(index).locator(`[data-output-ind
 const field=key=>page.locator(`.comfy-config-panel [data-param-key="${key}"]`);
 const nodeData=async()=>((await state()).nodes.find(node=>node.id==='qa-comfy-node')).data;
 try{
- await page.goto('http://[::1]:1430/scripts/qa/comfy-branches.html');
+ await page.goto('http://[::1]:1430/scripts/qa/comfy-branches.html', { timeout: 120000 });
  await branch(0).waitFor();
  const sizes=await branch(0).evaluate(element=>({card:element.getBoundingClientRect().width,name:element.querySelector('.wfge-var-name').getBoundingClientRect().width,color:element.querySelector('.wfge-var-color-pick').getBoundingClientRect().width,output:element.querySelector('.wfge-var-field .pop-wrap').getBoundingClientRect().width}));
  verify('桌面分支名称保持紧凑宽度',sizes.name<=300,true);

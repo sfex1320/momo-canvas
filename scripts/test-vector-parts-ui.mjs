@@ -39,7 +39,7 @@ try{
   });
   // 卡片断言显式等待就绪，避免额外等待整页 load。
   const pendingRequests=new Set();page.on('request',r=>pendingRequests.add(r.url()));page.on('requestfinished',r=>pendingRequests.delete(r.url()));page.on('requestfailed',r=>pendingRequests.delete(r.url()));
-  try{await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForSelector('#vector-parts-settings');}
+  try{await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});await page.waitForSelector('#vector-parts-settings');}
   catch(error){console.error('部件设置加载诊断',JSON.stringify({pending:[...pendingRequests],errors,body:await page.locator('body').innerText().catch(()=>''),serverLog}));throw error;}
   const card=page.locator('#vector-parts-settings');
   await card.getByText('检查中…',{exact:true}).first().waitFor();

@@ -21,16 +21,24 @@ import {
   type EdgeChange,
   type Connection,
 } from "@xyflow/react";
-import type { AppNode, BoardMeta, GroupData, GroupLayoutMode, ImageData, NodeKind, PortType, AgentInputGroupScopeProof } from "../types";
+import type { AppNode, BoardMeta, GroupData, GroupLayoutMode, ImageData, NodeKind, PortType, AgentInputGroupScopeProof, StoryboardData } from "../types";
 import { absoluteNodePosition, GROUP_BODY_TOP, GROUP_PADDING as GP_PAD, groupNodeSize, isOrdinaryGroup, layoutGroupMembers, shrinkGroupGeometry } from "../groupLayout";
 import { uid } from "../utils";
 import { abortNode, abortNodeTasks, configureRunTaskContext, useRunTasks, taskSignal } from "../runControl";
 import { loadJSON, loadJSONChecked, saveJSON } from "../persist";
 import { externalizeBoards, gcBlobs, hydrateBoards } from "../blobStore";
+import { migrateWorkspaceProjects, type WorkspaceProject } from "../workspaceProjects";
+import { removeStoryboardShot, reorderStoryboard } from "../storyboardOrder";
+import { timeStoryboardShots } from "../storyboardTiming";
+import { isWebCloudApp } from "../../platform/env";
+import { bindCloudSnapshot, requireCloudSpace } from "../../platform/cloudSession";
 import { STYLE_CATEGORIES } from "../stylePresets";
 import { useUi } from "./uiStore";
 import { genPrefFor, useGenPref } from "./genPrefStore";
 import { useDirector } from "./directorStore";
+import type { ArrangeMode, ArrangeDirection, ArrangeResult } from "../nodeArrange";
+import { hasSelectionOutput, planSelectionConnections, type ConnectionDirection, type SelectionConnectionResult } from "../multiConnect";
+import { findNodePlacement, nodePlacementRects } from "../nodePlacement";
 
 /** 拖动吸附对齐的阈值（flow 坐标 px） */
 const ALIGN_SNAP = 6;
@@ -158,7 +166,7 @@ export function outPortType(kind: NodeKind, data?: Record<string, unknown>): Por
       return null;
     case "director":
       // 有成片输出时是视频口；尚未导出时不向下游传值（返回 null）
-      return data?.outputUrl ? "video" : null;
+      return data?.entry === "previz" ? "image" : data?.outputUrl ? "video" : null;
   }
 }
 
@@ -260,6 +268,7 @@ type PersistShape = {
   order: string[];
   activeId: string;
   boards: Record<string, BoardRecord>;
+  projects?: Record<string, WorkspaceProject>;
   /** 画布历史（关闭的画布，可恢复/彻底删除） */
   archived?: Record<string, BoardRecord>;
 };
@@ -271,6 +280,7 @@ type BoardState = {
   compactErrors: () => void;
   loaded: boolean;
   boards: Record<string, BoardRecord>;
+  projects: Record<string, WorkspaceProject>;
   order: string[];
   activeId: string;
   archived: Record<string, BoardRecord>;
@@ -285,6 +295,10 @@ type BoardState = {
   onNodesChange: (changes: NodeChange<AppNode>[]) => void;
   onEdgesChange: (changes: EdgeChange[]) => void;
   onConnect: (conn: Connection) => void;
+  /** 用户拖线的多选事务；程序化单线入口保持原语义。 */
+  connectSelection: (conn: Connection, originId: string, direction: ConnectionDirection, selectedIds?: readonly string[]) => SelectionConnectionResult;
+  /** 快速添加：创建和批量接线共享一次撤销；冻结画布与起点集合。 */
+  addConnectedNode: (kind: NodeKind, pos: { x: number; y: number }, originId: string, direction?: ConnectionDirection, init?: Record<string, unknown>, selectedIds?: readonly string[], expectedBoardId?: string) => string;
   /** 旧平面稿只补一次溯源线；linked 标记独立于线，尊重用户手动删线。 */
   repairPlanarSheetLinks: (boardId?: string) => void;
   /** 显式输入更新：精确CAS、一次强撤销，只替换一个入边来源。 */
@@ -312,12 +326,16 @@ type BoardState = {
   duplicateNode: (id: string) => void;
   /** Alt+拖拽复制：整体复制给定节点（选中组时成员一并复制、组内互相连线保留、跨选集连线不带），
    *  副本落在原位置（调用方随即拖动副本），返回 旧id→新id 映射；一次快照 = 一步撤销 */
-  cloneNodes: (ids: string[]) => Map<string, string>;
+  cloneNodes: (ids: string[], options?: { recordUndo?: boolean }) => Map<string, string>;
+  /** 多选工具条复制整个子图，落在最近空位。 */
+  duplicateSelected: () => void;
   connectNodes: (source: string, target: string, targetHandle: string, sourceHandle?: string) => void;
   /** 拖拽结束后：鼠标命中/贴近两侧的节点自动连线（mouse 为松手时指针的画布坐标） */
   proximityConnect: (id: string, mouse?: { x: number; y: number } | null) => void;
   /** 把当前多选的节点打包成一个组（组框大小匹配所选范围） */
   groupSelected: () => void;
+  createFolderGroup: (position: { x: number; y: number }, ids?: string[]) => void;
+  ungroupNodes: (ids: string[]) => void;
   /** 在画布指定区域建组：区域内节点入组并自动排布 */
   groupInRect: (rect: { x: number; y: number; w: number; h: number }) => void;
   /** 普通组按已持久化模式重排；特殊组保持各自专用布局。 */
@@ -334,6 +352,8 @@ type BoardState = {
   toggleIgnoreSelected: () => void;
   /** 快捷键强制对齐：≥2 个所选顶层节点按主轴对齐（横向铺开 → 顶对齐成一排；纵向铺开 → 左对齐成一列）；单选吸到 20px 网格 */
   alignSelected: () => void;
+  /** 实测尺寸的智能排列或显式对齐/分布，一次撤销。 */
+  arrangeSelected: (mode?: ArrangeMode, direction?: ArrangeDirection, span?: number, scope?: "selection" | "board") => Promise<ArrangeResult | undefined>;
   /** 选中与矩形（flow 坐标）相交的连线（Ctrl 框选连线用） */
   selectEdgesInRect: (rect: { x: number; y: number; w: number; h: number }) => void;
   /** 解散所选的组（成员保留） */
@@ -347,8 +367,14 @@ type BoardState = {
   clearAll: () => void;
 
   newBoard: () => void;
+  createProject: (name?: string) => string | undefined;
+  renameProject: (id: string, name: string) => void;
+  moveBoardToProject: (boardId: string, projectId: string) => void;
+  moveStoryboardShot: (nodeId: string, from: number, to: number) => void;
+  deleteStoryboardShot: (nodeId: string, index: number) => void;
   switchBoard: (id: string) => void;
   renameBoard: (id: string, name: string) => void;
+  setProjectAssetHidden: (boardId: string, assetId: string, hidden: boolean) => void;
   /** 关闭画布 → 移入画布历史（可恢复） */
   archiveBoard: (id: string, options?: { confirmed?: boolean }) => Promise<boolean>;
   restoreBoard: (id: string) => Promise<void>;
@@ -384,8 +410,8 @@ const boardHistories = new Map<string, { past: Snapshot[]; future: Snapshot[] }>
 // 限制完整媒体快照占用：仅保留最近访问的 8 张画布（含当前画布）。
 const MAX_BOARD_HISTORIES = 8;
 
-function makeBoard(name: string): BoardRecord {
-  return { meta: { id: uid(8), name, updatedAt: Date.now() }, nodes: [], edges: [] };
+function makeBoard(name: string, projectId?: string): BoardRecord {
+  return { meta: { id: uid(8), name, projectId, updatedAt: Date.now() }, nodes: [], edges: [] };
 }
 
 /** 上次退出时任务还在运行中的提示语（载入时标注，让中断可见而不是静默消失） */
@@ -437,7 +463,7 @@ function sanitizeNodes(nodes: AppNode[], markInterrupted = true): { nodes: AppNo
     }
     if (d.status === "running" && markInterrupted) {
       d.status = "error";
-      d.error = INTERRUPTED_MSG;
+      d.error = d.workbenchRemote ? "原生成任务已登记，可在结果区查询状态" : INTERRUPTED_MSG;
       // 只统计"这次载入新检测到的"中断；避免持久化的 error 字段导致每次启动重复弹窗+报错音
       freshlyInterrupted++;
     }
@@ -496,8 +522,12 @@ function sanitizeEdges(edges: Edge[], nodes: AppNode[]): Edge[] {
     if (noInput.has(e.target)) continue;
     const sh = normOutHandle(e.sourceHandle);
     const th = normInHandle(e.targetHandle);
-    // 句柄存在性校验：源句柄只有 out；目标句柄 in 或分镜 shot-N（否则该边画不出来）
-    if (sh !== "out") continue;
+    // 分镜的独立输出按镜头位置编号，切板时保留仍有对应镜头的连线。
+    if (sh !== "out") {
+      const source = byId.get(e.source)!;
+      const shot = /^shot-(0|[1-9]\d*)$/.exec(sh);
+      if (source.type !== "storyboard" || !shot || Number(shot[1]) >= ((source.data as StoryboardData).shots?.length ?? 0)) continue;
+    }
     if (th !== "in" && !(byId.get(e.target)!.type === "storyboard" && /^shot-\d+$/.test(th))) continue;
     const key = `${e.source}|${sh}|${e.target}`;
     if (seen.has(key)) continue;
@@ -666,13 +696,13 @@ export function findProximityPair(
 }
 
 async function saveBoardSnapshot(strict: boolean): Promise<void> {
-  const { boards, order, activeId, archived, nodes, edges, loaded } = useBoard.getState();
+  const { boards, projects, order, activeId, archived, nodes, edges, loaded } = useBoard.getState();
   if (!loaded || !boards[activeId] || protectMode) {
     if (strict) throw Error(protectMode ? "画布处于保护模式，不能写盘或确认保存完成" : !loaded ? "画布尚未加载，不能确认保存完成" : "活动画布不存在，不能确认保存完成");
     return;
   }
   const cur = boards[activeId];
-  const next: PersistShape = { order, activeId, archived,
+  const next: PersistShape = { order, activeId, archived, projects,
     boards: { ...boards, [activeId]: { ...cur, meta: { ...cur.meta, updatedAt: Date.now() }, nodes, edges } } };
   let previous: Promise<void>;
   let mySeq = 0;
@@ -786,6 +816,22 @@ export const useBoard = create<BoardState>((set, get) => {
     set({ canUndo: true, canRedo: false });
   };
 
+  const openNewBoard = (project: WorkspaceProject, name: string) => {
+    const { boards, projects, order, activeId, nodes, edges } = get();
+    if (!get().loaded || protectMode) return;
+    const stash = boards[activeId] ? { ...boards, [activeId]: { ...boards[activeId], nodes, edges } } : boards;
+    const board = makeBoard(name, project.id);
+    switchHistory(board.meta.id);
+    useUi.setState({ sceneEditorNodeId: null, directorOpen: false });
+    set({
+      boards: { ...stash, [board.meta.id]: board },
+      projects: projects[project.id] ? projects : { ...projects, [project.id]: project },
+      order: [...order, board.meta.id], activeId: board.meta.id, nodes: [], edges: [],
+    });
+    persist();
+    return board.meta.id;
+  };
+
   return {
     applyWorkbenchTransaction:(boardId,expectedFingerprint,transaction)=>{
       const s=get();if(!s.loaded||s.activeId!==boardId||workbenchBoardFingerprint(s.nodes,s.edges)!==expectedFingerprint)throw Error('排版前画布来源已变化');
@@ -795,6 +841,7 @@ export const useBoard = create<BoardState>((set, get) => {
     },
     loaded: false,
     boards: {},
+    projects: {},
     order: [],
     activeId: "",
     archived: {},
@@ -824,6 +871,7 @@ export const useBoard = create<BoardState>((set, get) => {
     // StrictMode 下 App 会挂载两次：init 必须单例，否则并发创建两个画布互相覆盖
     init: () =>
       (initOnce ??= (async () => {
+        const space = isWebCloudApp ? requireCloudSpace() : undefined;
         // 区分「没存过」与「读坏了」：读坏了绝不能当首次启动——那样第一次落盘就会覆盖全部画布
         const res = await loadJSONChecked<PersistShape>("boards.json", "v1");
         let raw = res.ok ? res.value : null;
@@ -851,6 +899,7 @@ export const useBoard = create<BoardState>((set, get) => {
         if (raw && !protectMode) {
           // GC 的引用集合要把备份也算进去：只扫主文件会把"仅备份还引用"的图当孤儿删掉，备份就废了
           const rawRef = raw;
+          if (space) bindCloudSnapshot(rawRef, space);
           void (async () => {
             const shapes: unknown[] = [rawRef];
             for (const f of [BACKUP_ROLLING, BACKUP_STARTUP]) {
@@ -858,20 +907,20 @@ export const useBoard = create<BoardState>((set, get) => {
               if (b) shapes.push(b);
             }
             void gcBlobs(shapes);
-          })();
-          // 每次启动留一份"上一个已知良好状态"：本次会话中途写坏也有得退
-          void saveJSON(BACKUP_STARTUP, "v1", rawRef);
+            // NAS 需要先读到原启动备份的修订号，再按原空间保存本次已知良好快照。
+            await saveJSON(BACKUP_STARTUP, "v1", rawRef);
+          })().catch(error => console.warn("[board] startup backup failed", error));
         }
         if (saved && saved.order?.length && saved.boards) {
           const activeId = saved.boards[saved.activeId] ? saved.activeId : saved.order[0];
           const cur = saved.boards[activeId];
           const { nodes, freshlyInterrupted } = sanitizeNodes(cur?.nodes ?? []);
           const graph = repairPlanarLinks(nodes, sanitizeEdges(cur?.edges ?? [], nodes));
+          const workspace = migrateWorkspaceProjects(saved.boards, saved.archived ?? {}, saved.projects);
           set({
-            boards: saved.boards,
+            ...workspace,
             order: saved.order,
             activeId,
-            archived: saved.archived ?? {},
             ...graph,
             loaded: true,
           });
@@ -882,12 +931,14 @@ export const useBoard = create<BoardState>((set, get) => {
           // 否则首次标记后 error 被落盘，之后每次启动都会重复弹窗+报错音（死循环）。
           if (freshlyInterrupted > 0) {
             const { pushError } = await import("./uiStore");
-            pushError("任务中断", `检测到 ${freshlyInterrupted} 个任务在上次退出时仍在运行中，已标记为中断（节点上可见），请重新运行`);
+            pushError("任务中断", `检测到 ${freshlyInterrupted} 个任务在上次退出时仍在运行中，请查看节点状态和可用操作`);
           }
           return;
         }
-        const b = makeBoard("画布 1");
-        set({ boards: { [b.meta.id]: b }, order: [b.meta.id], activeId: b.meta.id, nodes: [], edges: [], loaded: true });
+        const defaultProjId = `project-${uid()}`;
+        const b = makeBoard("画布 1", defaultProjId);
+        const workspace = migrateWorkspaceProjects({ [b.meta.id]: b }, {}, { [defaultProjId]: { id: defaultProjId, name: "项目 1" } });
+        set({ ...workspace, order: [b.meta.id], activeId: b.meta.id, nodes: [], edges: [], loaded: true });
       })()),
 
     repairPlanarSheetLinks: (boardId) => {
@@ -1105,6 +1156,40 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
+    connectSelection: (conn, originId, direction, selectedIds) => {
+      const s = get();
+      const plan = planSelectionConnections({ nodes: s.nodes, edges: s.edges, conn, originId, direction, selectedIds,
+        output: node => hasSelectionOutput(node, s.nodes, n => !!outPortType(n.type, n.data)),
+        input: node => Object.values(NODE_INPUTS[node.type] ?? {}).some(Boolean), wouldCycle });
+      if (plan.connected) {
+        snapshot(true);
+        set({ edges: [...s.edges, ...plan.connections.map(c => ({ ...c, id: `e_${uid(8)}`, className: "", interactionWidth: 28 }))] });
+        persist();
+      }
+      if (plan.ids.length >= 2 || plan.skipped) useUi.getState().toast(`已连接 ${plan.connected} 个${plan.skipped ? `，跳过 ${plan.skipped} 个：${plan.reasons.join("、")}` : ""}`, plan.skipped ? "info" : "ok");
+      return { connected: plan.connected, skipped: plan.skipped, reasons: plan.reasons };
+    },
+
+    addConnectedNode: (kind, pos, originId, direction = "source", init, selectedIds, expectedBoardId) => {
+      const s = get();
+      if (expectedBoardId && s.activeId !== expectedBoardId) throw Error("画布已切换，请重新拖线添加节点");
+      if (!s.nodes.some(n => n.id === originId)) throw Error("连线起点已不存在，请重新拖线");
+      if (kind === "vectorize") throw Error("智能矢量已并入图片编辑的矢量重建；旧节点仍可运行");
+      const frozenIds = selectedIds ?? s.nodes.filter(n => n.selected).map(n => n.id);
+      const id = `n_${uid(8)}`;
+      const node: AppNode = { id, type: kind, position: pos, data: { ...defaultData(kind), ...genPrefFor(kind), ...(init ?? {}) }, selected: true };
+      const conn: Connection = { source: direction === "source" ? originId : id, target: direction === "source" ? id : originId, sourceHandle: "out", targetHandle: "in" };
+      const plan = planSelectionConnections({ nodes: [...s.nodes, node], edges: s.edges, conn, originId, direction, selectedIds: frozenIds,
+        output: n => hasSelectionOutput(n, [...s.nodes, node], n => !!outPortType(n.type, n.data)),
+        input: n => Object.values(NODE_INPUTS[n.type] ?? {}).some(Boolean), wouldCycle });
+      snapshot(true);
+      set({ nodes: [...s.nodes.map(n => ({ ...n, selected: false })), node],
+        edges: [...s.edges, ...plan.connections.map(c => ({ ...c, id: `e_${uid(8)}`, className: "", interactionWidth: 28 }))] });
+      persist();
+      if (plan.ids.length >= 2 || plan.skipped) useUi.getState().toast(`已连接 ${plan.connected} 个${plan.skipped ? `，跳过 ${plan.skipped} 个：${plan.reasons.join("、")}` : ""}`, plan.skipped ? "info" : "ok");
+      return id;
+    },
+
     replaceAgentVideoAspect:(boardId,nodeId,before,after)=>{
       const b=get(),node=b.nodes.find(n=>n.id===nodeId);validateAgentVideoAspect(before);validateAgentVideoAspect(after);
       if(!b.loaded||protectMode||b.activeId!==boardId||!b.boards[boardId]||!node||node.type!=='videoGen'||node.parentId||node.data.ignored||node.data.status==='running')throw Error('原视频画幅目标不可更新');
@@ -1302,6 +1387,38 @@ export const useBoard = create<BoardState>((set, get) => {
     ungroupSelected: () => {
       const groups = get().nodes.filter((n) => n.selected && n.type === "group");
       for (const g of groups) get().removeNode(g.id);
+    },
+
+    createFolderGroup: (position, ids = []) => {
+      const { nodes } = get();
+      const picked = new Set(ids);
+      const members = nodes.filter(node => picked.has(node.id) && !node.parentId && node.type !== "group");
+      if (ids.length && !members.length) return;
+      const positions = members.map(node => [node.position, groupNodeSize(node)] as const);
+      const x = members.length ? Math.min(...members.map(node => node.position.x)) - GP_PAD : position.x;
+      const y = members.length ? Math.min(...members.map(node => node.position.y)) - GROUP_BODY_TOP : position.y;
+      const width = Math.max(290, ...positions.map(([p, size]) => p.x + size.width + GP_PAD - x));
+      const height = Math.max(210, ...positions.map(([p, size]) => p.y + size.height + GP_PAD - y));
+      const id = `n_${uid(8)}`;
+      const group: AppNode = { id, type: "group", position: { x, y }, style: { width, height }, selected: true,
+        data: { status: "idle", folderGroup: true } };
+      const memberIds = new Set(members.map(node => node.id));
+      snapshot(true);
+      set({ nodes: [group, ...nodes.map(node => memberIds.has(node.id)
+        ? { ...node, selected: false, parentId: id, position: { x: node.position.x - x, y: node.position.y - y } }
+        : { ...node, selected: false })] });
+      persist();
+    },
+
+    ungroupNodes: (ids) => {
+      const { nodes } = get();
+      const picked = new Set(ids);
+      const detachable = new Set(nodes.filter(node => picked.has(node.id) && node.parentId && isOrdinaryGroup(nodes.find(parent => parent.id === node.parentId))).map(node => node.id));
+      if (!detachable.size) return;
+      snapshot(true);
+      set({ nodes: nodes.map(node => detachable.has(node.id)
+        ? { ...node, parentId: undefined, extent: undefined, position: absoluteNodePosition(nodes, node) } : node) });
+      persist();
     },
 
     relayoutGroup: (gid) => {
@@ -1574,6 +1691,32 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
+    arrangeSelected: (mode = "smart", direction, span, scope = "selection") => {
+      const arrangementIds = (nodes: AppNode[]) => nodes
+        .filter(node => scope === "board" ? !node.hidden && !node.parentId : node.selected)
+        .map(node => node.id).sort();
+      const start = get(), ids = arrangementIds(start.nodes);
+      // 计算模块按操作加载；期间换画布或换选区时，不把迟到布局写回。
+      return import("../nodeArrange").then(({ arrangeNodes, planNodeArrangement }) => {
+        const s = get();
+        if (s.activeId !== start.activeId || arrangementIds(s.nodes).join("\0") !== ids.join("\0")) return;
+        const selected = new Set(ids);
+        const result = mode === "smart" ? planNodeArrangement(s.nodes, s.edges, ids, {
+          neighbors: nodePlacementRects(s.nodes).filter(r => !selected.has(r.id)),
+          neighborEdges: s.edges.filter(e => !selected.has(e.source) && !selected.has(e.target)), direction, span,
+        }) : undefined;
+        const positions = result?.positions ?? arrangeNodes(s.nodes, s.edges, ids, mode);
+        if (!Object.keys(positions).some(id => {
+          const n = s.nodes.find(n => n.id === id)!;
+          return positions[id].x !== n.position.x || positions[id].y !== n.position.y;
+        })) return result;
+        snapshot(true);
+        set({ nodes: s.nodes.map(n => positions[n.id] ? { ...n, position: positions[n.id] } : n) });
+        persist();
+        return result;
+      });
+    },
+
     selectEdgesInRect: (rect) => {
       const { nodes, edges } = get();
       const abs = (n: AppNode) => {
@@ -1699,6 +1842,9 @@ export const useBoard = create<BoardState>((set, get) => {
       // bumpRev=true 强制 +1；缺省（UI 改提示词/参数）+1。下游据此判断「上游是否已变更」
       const merge = (oldData: Record<string, unknown>): Record<string, unknown> => {
         const d: Record<string, unknown> = { ...oldData, ...patch };
+        // A fresh image assignment (even identical bytes pasted into the same slot) ends its old resize history.
+        if (oldData.resizeOrigins && !('resizeOrigins' in patch) &&
+            ['src','result','results','slides'].some(field => field in patch)) delete d.resizeOrigins;
         if (opts?.bumpRev === true || (opts?.bumpRev !== false && opts?.result !== true && Object.keys(patch).length)) {
           if (!("rev" in patch)) d.rev = ((oldData.rev as number) ?? 0) + 1;
         }
@@ -1797,7 +1943,26 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
-    cloneNodes: (ids) => {
+    duplicateSelected: () => {
+      const original = get();
+      const sourceIds = original.nodes.filter(n => n.selected).map(n => n.id);
+      if (!sourceIds.length) return;
+      snapshot(true);
+      const copied = original.cloneNodes(sourceIds, { recordUndo: false });
+      const ids = new Set(copied.values());
+      const s = get();
+      const roots = s.nodes.filter(n => ids.has(n.id) && !(n.parentId && ids.has(n.parentId)));
+      const rects = nodePlacementRects(roots);
+      if (!rects.length) return;
+      const x = Math.min(...rects.map(r => r.x)), y = Math.min(...rects.map(r => r.y));
+      const width = Math.max(...rects.map(r => r.x + r.width)) - x;
+      const height = Math.max(...rects.map(r => r.y + r.height)) - y;
+      const placement = findNodePlacement({ nodes: original.nodes, anchor: { x: x + 48, y: y + 48 }, size: { width, height } });
+      set({ nodes: s.nodes.map(n => roots.some(root => root.id === n.id) ? { ...n, position: { x: n.position.x + placement.x - x, y: n.position.y + placement.y - y } } : n) });
+      persist();
+    },
+
+    cloneNodes: (ids, options) => {
       const s = get();
       const idSet = new Set(ids);
       // 选中了组 → 成员一并复制（即便没单独选中成员）
@@ -1806,10 +1971,13 @@ export const useBoard = create<BoardState>((set, get) => {
       const sources = s.nodes.filter((n) => allIds.has(n.id));
       const map = new Map<string, string>();
       if (!sources.length) return map;
-      snapshot();
+      if (options?.recordUndo !== false) snapshot();
       for (const n of sources) map.set(n.id, `n_${uid(8)}`);
       const clones: AppNode[] = sources.map((n) => {
         const d = { ...(n.data as Record<string, unknown>) };
+        delete d.resizeOrigins;
+        delete d.workbenchRemote;
+        delete d.workbenchDelivery;
         if (d.status === "running") d.status = "idle";
         // 副本清掉脏标记签名：新节点该重算，不能冒充原件的「上游未变更」
         delete d.inputSig;
@@ -1852,16 +2020,65 @@ export const useBoard = create<BoardState>((set, get) => {
     },
 
     newBoard: () => {
-      const { boards, order, activeId, nodes, edges } = get();
-      const stash = { ...boards, [activeId]: { ...boards[activeId], nodes, edges } };
-      const b = makeBoard(`画布 ${order.length + 1}`);
-      switchHistory(b.meta.id);
+      const { boards, order, activeId, projects } = get();
+      const project = projects[boards[activeId]?.meta.projectId ?? ""];
+      if (!project) { get().createProject(); return; }
+      const names = new Set(order.filter(id => boards[id]?.meta.projectId === project.id).map(id => boards[id].meta.name));
+      let number = 1;
+      while (names.has(`画布 ${number}`)) number++;
+      openNewBoard(project, `画布 ${number}`);
+    },
+
+    createProject: (name) => {
+      const names = new Set(Object.values(get().projects).map(project => project.name));
+      let number = 1;
+      while (names.has(`项目 ${number}`)) number++;
+      return openNewBoard({ id: `project-${uid()}`, name: name?.trim().slice(0, 120) || `项目 ${number}` }, "画布 1");
+    },
+
+    renameProject: (id, name) => {
+      const { projects } = get();
+      const project = Object.prototype.hasOwnProperty.call(projects, id) ? projects[id] : undefined;
+      const next = name.trim().slice(0, 120);
+      if (protectMode || !project || !next || next === project.name) return;
+      set({ projects: { ...projects, [id]: { ...project, name: next } } });
+      persist();
+    },
+
+    moveBoardToProject: (boardId, projectId) => {
+      const { boards, projects } = get();
+      const board = boards[boardId];
+      if (protectMode || !board || !Object.prototype.hasOwnProperty.call(projects, projectId) || board.meta.projectId === projectId) return;
+      set({ boards: { ...boards, [boardId]: { ...board, meta: { ...board.meta, projectId } } } });
+      persist();
+    },
+
+    moveStoryboardShot: (nodeId, from, to) => {
+      const { nodes, edges, loaded } = get();
+      const node = nodes.find(item => item.id === nodeId);
+      if (!loaded || protectMode || node?.type !== "storyboard" || node.data.status === "running") return;
+      const data = node.data as StoryboardData;
+      const result = reorderStoryboard(nodeId, timeStoryboardShots(data.shots ?? [], data.shotSec), edges, from, to);
+      if (!result) return;
+      snapshot(true);
       set({
-        boards: { ...stash, [b.meta.id]: b },
-        order: [...order, b.meta.id],
-        activeId: b.meta.id,
-        nodes: [],
-        edges: [],
+        nodes: nodes.map(item => item === node ? { ...item, data: { ...item.data, shots: timeStoryboardShots(result.shots, data.shotSec), rev: Number(item.data.rev ?? 0) + 1 } } : item),
+        edges: result.edges,
+      });
+      persist();
+    },
+
+    deleteStoryboardShot: (nodeId, index) => {
+      const { nodes, edges, loaded } = get();
+      const node = nodes.find(item => item.id === nodeId);
+      if (!loaded || protectMode || node?.type !== "storyboard" || node.data.status === "running") return;
+      const data = node.data as StoryboardData;
+      const result = removeStoryboardShot(nodeId, timeStoryboardShots(data.shots ?? [], data.shotSec), edges, index);
+      if (!result) return;
+      snapshot(true);
+      set({
+        nodes: nodes.map(item => item === node ? { ...item, data: { ...item.data, shots: timeStoryboardShots(result.shots, data.shotSec), rev: Number(item.data.rev ?? 0) + 1 } } : item),
+        edges: result.edges,
       });
       persist();
     },
@@ -1889,6 +2106,17 @@ export const useBoard = create<BoardState>((set, get) => {
       persist();
     },
 
+    setProjectAssetHidden: (boardId, assetId, hidden) => {
+      const { boards, projects, activeId } = get();
+      const project = projects[boards[boardId]?.meta.projectId ?? ""];
+      if (protectMode || !project || boardId !== activeId) return;
+      const excluded = new Set(project.hiddenAssetIds);
+      if (hidden) excluded.add(assetId);
+      else excluded.delete(assetId);
+      set({ projects: { ...projects, [project.id]: { ...project, hiddenAssetIds: [...excluded] } } });
+      persist();
+    },
+
     archiveBoard: (id, options) => changeBoardLifecycle(async () => {
       if (!get().loaded) await get().init();
       if (protectMode) throw Error("画布处于保护模式，暂时不能关闭");
@@ -1910,13 +2138,13 @@ export const useBoard = create<BoardState>((set, get) => {
       delete nextBoards[id];
       let nextOrder = order.filter((x) => x !== id);
       if (!nextOrder.length) {
-        const b = makeBoard("画布 1");
+        const b = makeBoard("画布 1", rec.meta.projectId);
         nextBoards[b.meta.id] = b;
         nextOrder = [b.meta.id];
       }
       const nextArchived = { ...archived, [id]: rec };
       if (id === activeId) {
-        const nid = nextOrder[0];
+        const nid = nextOrder.find(other => nextBoards[other].meta.projectId === rec.meta.projectId) ?? nextOrder[0];
         const nb = nextBoards[nid];
         switchHistory(nid);
         const { nodes: nbNodes } = sanitizeNodes(nb.nodes);

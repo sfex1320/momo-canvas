@@ -6,7 +6,7 @@ export const DERIVED_OUTPUT_FIELDS = [
   'correctedBlockRatio', 'rejectedCandidateRatio', 'qualityGate', 'productionReady',
   'qualityMessage', 'timedOut', 'report', 'reportDetail', 'detectedContentType',
   'blockedReason', 'pathCount', 'qualityScore', 'resultEngine', 'modelLocalUsed',
-  'hybridMaskPreview', 'hybridUsedLocal',
+  'hybridMaskPreview', 'hybridUsedLocal', 'skinTextureResult', 'backgroundRepair', 'blurSharpen',
   'paidOriginalAssetIds', 'derivedAssetIds', 'imageEditFacts', 'agentSummary', 'resultDimensions', 'videoFacts',
   'mediaExecution', 'mediaFacts', 'agentManualMedia', 'agentMarkApplied',
   'multiStepFacts', 'multiStepState', 'multiStepSource', 'multiStepImageCount', 'multiStepFiles', 'quickElementJob', 'analysis', 'profile', 'prompts', 'slides', 'step',

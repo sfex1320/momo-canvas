@@ -1,5 +1,6 @@
 import type { ImageGenData, ModelCard } from './types';
 import { gptSize, imageFamily, nearestAspect } from './modelMeta';
+import { isGrsaiHost } from './grsaiHosts';
 
 type Dimensions = { w: number; h: number };
 type SizeInput = Pick<Partial<ImageGenData>, 'size' | 'aspect' | 'resolution' | 'width' | 'height'>;
@@ -14,14 +15,19 @@ export function resolveImageSize(card: ModelCard, data: SizeInput, first: Dimens
     const preset = data.aspect ? gptSize(data.aspect, data.resolution ?? '1K') : null;
     return { size: data.width && data.height ? `${data.width}x${data.height}` : preset ? `${preset.w}x${preset.h}` : data.size === 'default' ? card.size : data.size };
   }
-  if (!first) {
+  if (!first || !Number.isFinite(first.w) || !Number.isFinite(first.h) || first.w <= 0 || first.h <= 0) {
+    // Grsai 自定义 Banana 通道没有已核实的 auto 值，折算失败仍采用旧版方图默认。
+    if (hasReference && banana && card.protocol.startsWith('custom:') && isGrsaiHost(card.baseUrl)) return { aspect: '1:1' };
     if (hasReference) throw Error('无法读取第一张参考图尺寸，请检查原图后重试');
     return banana ? {} : { size: card.size };
   }
   const ratio = `${first.w}:${first.h}`;
   if (banana && card.protocol === 'gemini') return { aspect: nearestAspect(first.w / first.h) };
   const scaled = data.resolution ? gptSize(ratio, data.resolution) : null;
-  if (data.resolution && !scaled) throw Error('第一张参考图比例超出当前像素档位范围，请使用原尺寸或手动设置尺寸');
+  if (data.resolution && !scaled) {
+    if (banana && card.protocol.startsWith('custom:') && isGrsaiHost(card.baseUrl)) return { aspect: nearestAspect(first.w / first.h) };
+    throw Error('第一张参考图比例超出当前像素档位范围，请使用原尺寸或手动设置尺寸');
+  }
   const dims = scaled ?? first;
   return { size: `${dims.w}x${dims.h}`, aspect: banana ? nearestAspect(first.w / first.h) : ratio };
 }

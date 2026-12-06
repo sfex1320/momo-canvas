@@ -54,7 +54,7 @@ export function agentToolCatalog(): CapabilityDef<any, any>[] {
 
 /** 总控发现目录：沿用助手可调用范围；元数据不授予执行权限，付费能力不得因声明误入。 */
 export function agentGoalToolCatalog(): CapabilityDef<any, any>[] {
-  return agentToolCatalog().filter(c => (c.risk === "read" || c.meta?.goalCallable === true)
+  return agentToolCatalog().filter(c => !c.localHost && (c.risk === "read" || c.meta?.goalCallable === true)
     && (c.risk !== "spend" || c.meta?.costClass === "free-local"));
 }
 
@@ -82,6 +82,7 @@ export async function executeCapability(
   ctx.signal?.throwIfAborted();
   const def = getCapability(id);
   if (!def) return { kind: "error", phase: "validate", error: `未知能力：${id}。可用能力见 tool 目录，不要虚构能力名。` };
+  if (def.localHost && ctx.channel !== "assistant") return { kind: "blocked", reason: "请在创作助手确认后使用本机工具。" };
   let args: unknown;
   try {
     args = def.validate(rawArgs);

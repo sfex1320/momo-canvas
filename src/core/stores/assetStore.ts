@@ -6,6 +6,8 @@ import { assetToBlobUrl, assetsDir, controlledImageAssetId, deleteAssetFile, ext
 import { toast } from "./uiStore";
 import { useBoard } from "./boardStore";
 import { isMockModelKey } from "../mockProviderPolicy";
+import { isWebCloudApp } from "../../platform/env";
+import { bindCloudSnapshot, requireCloudSpace } from "../../platform/cloudSession";
 
 export type CollectInput = {
   testModel?: true;
@@ -37,6 +39,8 @@ export type CollectInput = {
   codexOriginal?: AssetItem['codexOriginal'];
   /** 内容指纹（导演台参考图去重用；传入后写入资产项） */
   contentHash?: string;
+  /** 本地编辑按实际文件字节去重；普通生成仍保留每次生成的版本。 */
+  deduplicate?: boolean;
   /** 生成耗时（毫秒，画布生成物传入；资产卡角标显示用） */
   durationMs?: number;
 };
@@ -74,7 +78,7 @@ type AssetState = {
   /** 导入外部文件（File 对象，来自文件选择或拖放） */
   importFiles: (files: File[]) => Promise<void>;
   /** 导入单个文件并返回资产项（视频节点等需要拿到落盘路径时用） */
-  importFileGetItem: (f: File,guard?:AssetImageImportGuard) => Promise<AssetItem | null>;
+  importFileGetItem: (f: File,guard?:AssetImageImportGuard,versionOf?:string,directoryPath?:string,directoryBindingId?:string) => Promise<AssetItem | null>;
   /** 删除 → 移入回收站（不删磁盘文件） */
   removeMany: (ids: string[]) => Promise<void>;
   /** 从回收站恢复 */
@@ -114,6 +118,7 @@ type PersistShape = { items: AssetItem[]; folders: AssetFolder[]; trash?: AssetI
 let assetSaveChain: Promise<void> = Promise.resolve();
 async function saveAssetSnapshot(snapshot: PersistShape, assertCurrent?: () => void): Promise<void> {
   const data = structuredClone(snapshot);
+  if (isWebCloudApp) bindCloudSnapshot(data, requireCloudSpace());
   const pending = assetSaveChain.catch(() => {}).then(() => { assertCurrent?.(); return saveJSON("assets.json", "v1", data, { throwOnError: true }); });
   assetSaveChain = pending;
   await pending;
@@ -135,6 +140,8 @@ export async function flushAssets(): Promise<void> {
 
 export const useAssets = create<AssetState>((set, get) => {
   const imageImports=new Set<string>();
+  // 本地编辑串行核对与落库，防止多个相同结果同时越过去重检查。
+  let editCollectChain: Promise<void> = Promise.resolve();
   const persist = () => {
     const { items, folders, trash, loaded } = get();
     if (!loaded) return;
@@ -179,7 +186,17 @@ export const useAssets = create<AssetState>((set, get) => {
       const origin = originNode?.data as Record<string, unknown> | undefined;
       const sameOutput = origin && [origin.src, origin.result, origin.resultUrl, ...(Array.isArray(origin.results) ? origin.results : []), ...(Array.isArray(origin.resultUrls) ? origin.resultUrls : [])].includes(input.src);
       const testModel = input.testModel || isMockModelKey(input.gen?.modelId) || origin?.resultTestModel === true && sameOutput || get().items.some(asset => asset.testModel && asset.path === input.src);
+      const deduplicate = input.deduplicate === true && !guard?.assetId;
+      let releaseEditCollect: (() => void) | undefined;
+      if (deduplicate) {
+        // 排队前固定来源画布及元数据，切板或调用方复用参数都不改变归属。
+        input = structuredClone({ ...input, boardId });
+        const previous = editCollectChain;
+        editCollectChain = new Promise<void>(resolve => { releaseEditCollect = resolve; });
+        await previous;
+      }
       try {
+        guard?.assertCurrent();
         // 导演台参考素材按内容指纹去重：同一张图/一段声音无论复用多少次（拖进多个片段、重复导入文件夹），
         // 只落一份磁盘文件、返回同一个资产条目，杜绝「导演台参考」里堆重复副本。生成结果不去重（内容相同也是新版本）。
         if (input.director?.role === "reference") {
@@ -212,8 +229,31 @@ export const useAssets = create<AssetState>((set, get) => {
         // mime 不可靠（中转站常给 octet-stream）→ 落盘扩展名以文件头识别为准，避免存成 .bin
         let ext = extFromMime(mime);
         if (kindFromExt(ext) === "other") ext = sniffExt(bytes) ?? (input.kind === "image" ? "png" : ext);
-        const kind = input.kind ?? kindFromExt(ext);
+        const kind = guard?.assetId && ext === "svg" ? "vector" : input.kind ?? kindFromExt(ext);
         const realMime = kindFromExt(ext) === "other" ? mime : mimeFromExt(ext);
+        const contentHash = deduplicate
+          ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer)), byte => byte.toString(16).padStart(2, "0")).join("")
+          : input.contentHash ?? (input.src.startsWith("data:") ? hashDataUrl(input.src) : undefined);
+        guard?.assertCurrent();
+        if (deduplicate) {
+          const group = input.group;
+          // 不同宫格即使像素完全相同，也必须各占一个槽；重做只复用原槽。
+          const hit = get().items.find(item => !item.deletedAt && item.kind === kind && item.boardId === boardId && item.contentHash === contentHash &&
+            (!group?.groupId || item.groupId === group.groupId && item.groupSlot === group.groupSlot));
+          if (hit) {
+            if (!group?.groupId) return hit;
+            // 重排分镜只刷新组信息，原成品的操作标签与来源文案保持不变。
+            const enriched: AssetItem = { ...hit, ...group };
+            if (JSON.stringify(enriched) !== JSON.stringify(hit) || group.groupCover === true && get().items.some(item =>
+              item.id !== hit.id && item.boardId === boardId && item.groupId === group.groupId && item.groupCover)) {
+              set(state => ({ items: state.items.map(item => item.id === hit.id ? enriched :
+                group.groupCover === true && item.boardId === boardId && item.groupId === group.groupId && item.groupCover
+                  ? { ...item, groupCover: false } : item) }));
+              persist();
+            }
+            return enriched;
+          }
+        }
         const stored = await storeAssetFile(bytes, ext, kind, guard?.assetId ? {assetId:guard.assetId,assertCurrent:guard.assertCurrent} : undefined);
         guard?.assertCurrent();
         // 按当前画布名自动归入同名文件夹（不存在则创建）
@@ -253,18 +293,20 @@ export const useAssets = create<AssetState>((set, get) => {
           agentRun: input.agentRun,
           codexOriginal: input.codexOriginal,
           // dataURL 来源自动写内容指纹：导演台参考图等按内容去重的场景才能跨入口生效
-          contentHash: input.contentHash ?? (input.src.startsWith("data:") ? hashDataUrl(input.src) : undefined),
+          contentHash,
           durationMs: input.durationMs,
           ...input.group,
           createdAt: Date.now(),
         };
         // 电商切片重生/重新拼接：同组同槽只保留最新版本，并清理被替换的磁盘文件。
         const replaced = input.group?.groupId && input.group.groupSlot
-          ? get().items.find((i) => i.groupId === input.group!.groupId && i.groupSlot === input.group!.groupSlot)
+          ? get().items.find((i) => i.boardId === boardId && i.groupId === input.group!.groupId && i.groupSlot === input.group!.groupSlot)
           : undefined;
         guard?.assertCurrent();
         if (guard?.assetId && [...get().items, ...get().trash].some(a => a.id === guard.assetId)) throw Error('原图库登记请求已存在，请核对原资产');
-        set((s) => ({ items: [item, ...s.items.filter((i) => i.id !== replaced?.id)] }));
+        set((s) => ({ items: [item, ...s.items.filter((i) => i.id !== replaced?.id).map(i =>
+          input.group?.groupId && input.group.groupCover === true && i.boardId === boardId && i.groupId === input.group.groupId && i.groupCover
+            ? { ...i, groupCover: false } : i)] }));
         if (guard) {
           const { items, folders, trash } = get();
           await saveAssetSnapshot({ items: items.filter(i => !i.path.startsWith("blob:")), folders, trash }, () => guard.assertCurrent());
@@ -278,10 +320,12 @@ export const useAssets = create<AssetState>((set, get) => {
         if (guard) throw e;
         console.warn("[assets] collect failed", e);
         return null;
+      } finally {
+        releaseEditCollect?.();
       }
     },
 
-    importFileGetItem: async (f,guard) => {
+    importFileGetItem: async (f,guard,versionOf,directoryPath,directoryBindingId) => {
       if(guard){
         const{boardId,sha256}=guard,check=()=>{guard.assertCurrent();if(!get().loaded||useBoard.getState().activeId!==boardId)throw Error('本地图片导入期间画布或图库已变化');};check();
         if(!Number.isSafeInteger(f.size)||f.size<1||f.size>128*1024*1024)throw Error('本轮导入图片为空或超过128MiB');
@@ -297,11 +341,18 @@ export const useAssets = create<AssetState>((set, get) => {
       }
       const boardId=useBoard.getState().activeId;
       try {
+        const previous = versionOf ? get().items.find(item => item.id === versionOf && item.boardId === boardId && !item.deletedAt) : undefined;
+        if (versionOf && !previous) throw Error("原素材已移出当前画布，请重新选择");
+        if (directoryPath && f.size > 128 * 1024 * 1024) throw Error("目录素材超过 128 MiB，请通过完整资产库导入");
         const bytes = new Uint8Array(await f.arrayBuffer());
+        const directorySource = directoryPath
+          ? await (await import("../../platform/directorySources")).fingerprintDirectorySource(directoryPath, bytes)
+          : undefined;
         let ext = f.name.includes(".") ? f.name.split(".").pop()! : extFromMime(f.type);
         // 扩展名认不出来（无后缀 / .bin 等）→ 按文件头识别，别一律归入「其他」
         if (kindFromExt(ext) === "other") ext = sniffExt(bytes) ?? ext;
         const kind = kindFromExt(ext);
+        if (previous && previous.kind !== kind) throw Error("新版必须与原素材属于同一种媒体类型");
         const stored = await storeAssetFile(bytes, ext, kind);
         const item: AssetItem = {
           id: uid(),
@@ -315,6 +366,8 @@ export const useAssets = create<AssetState>((set, get) => {
           height: stored.height,
           folderId: null,
           source: "import",
+          ...(previous ? { previousVersionId: previous.id } : {}),
+          ...(directorySource ? { directorySource: { ...directorySource, ...(directoryBindingId ? { bindingId: directoryBindingId } : {}) } } : {}),
           boardId,
           createdAt: Date.now(),
         };

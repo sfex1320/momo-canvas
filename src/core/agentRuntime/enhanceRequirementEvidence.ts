@@ -18,7 +18,7 @@ export function agentEnhanceRequirementCorrection(requirement: AgentEnhanceRequi
   const data = { engine: requirement.engine ?? 'local', ...(requirement.factor !== undefined ? { factor: requirement.factor } : { target }) };
   const inputs = requirement.inputNodeIds?.length ? requirement.inputNodeIds.slice(0, 1) : ['已核实的原图节点ID'];
   const example = `{engine:${JSON.stringify(data.engine)},${requirement.factor !== undefined ? `factor:${requirement.factor}` : `target:${JSON.stringify(target)}`}}`;
-  return `用户要求${requirement.engine === 'local' ? '本地' : ''}放大到${requirement.label}：请规划 kind:"enhanceLocal"，inputs:${JSON.stringify(inputs)}，data:${example}；不能用 imageEdit 的裁剪/改尺寸代替放大`;
+  return `用户要求${requirement.engine === 'vosr' ? 'VOSR 2.0' : requirement.engine === 'local' ? '本地' : ''}放大到${requirement.label}：请规划 kind:"enhanceLocal"，inputs:${JSON.stringify(inputs)}，data:${example}；不能用 imageEdit 的裁剪/改尺寸代替放大`;
 }
 
 /** 追加其他工作时，也须按实际源像素验证旧待办的倍率；不重查旧服务环境或技能。 */
@@ -92,7 +92,10 @@ export function agentEnhanceDeliverableRequirements(run: AgentRuntimeRun, row: P
   const selection = sourceSelection(run);
   const explicit = agentEnhanceRequirements(row.sourceText, [], selection.ids);
   if (!selection.ordinalsVerified && hasOrdinal(row.sourceText ?? '')) return explicit.map(r => ({ ...r, inputNodeIds: [] }));
-  if (explicit.length) return explicit.map(r => ({ ...r, ...(requirements.some(full => full.engine === 'local' && full.longEdge === r.longEdge && full.factor === r.factor && (!full.inputNodeIds || !r.inputNodeIds || full.inputNodeIds.some(id => r.inputNodeIds!.includes(id)))) ? { engine: 'local' as const } : {}) }));
+  if (explicit.length) return explicit.map(r => {
+    const required = requirements.find(full => full.engine && full.longEdge === r.longEdge && full.factor === r.factor && (!full.inputNodeIds || !r.inputNodeIds || full.inputNodeIds.some(id => r.inputNodeIds!.includes(id))));
+    return required ? { ...r, engine: required.engine } : r;
+  });
   return /本地放大|(?:放大|超分)(?:分支|任务|处理|结果|输出)/u.test(row.sourceText ?? '') ? requirements : [];
 }
 

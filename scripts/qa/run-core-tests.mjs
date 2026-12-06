@@ -1,3 +1,5 @@
+import {installSuiteLifecycle,finishSuite} from './test-lifecycle.mjs';
+installSuiteLifecycle();
 // esbuild 解析仓库中的无扩展名 TS 导入，避免 Node strip-types 的解析差异。
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
@@ -33,7 +35,7 @@ const root=process.cwd(),base=path.resolve(process.env.MOMO_QA_CACHE??'work/buil
 const manifest=process.argv.find(x=>x.startsWith('--manifest='))?.slice(11);
 if(!manifest)throw Error('缺少测试清单');
 const require=createRequire(path.join(root,'package.json'));
-const {createServer}=await import('vite');
+const {createServer}=await import("./test-lifecycle.mjs");
 const baseline=JSON.parse(await fs.readFile(manifest,'utf8')).filter(x=>!x.name.startsWith('test-agent-'));
 const match=process.argv.find(x=>x.startsWith('--match='))?.slice(8);
 const names=baseline.filter(x=>(!process.argv.includes('--failed')||x.code!==0)&&(!match||new RegExp(match).test(x.name)));
@@ -72,3 +74,5 @@ for(const row of serial)await run(row,0);
 await fs.writeFile(path.join(base,label+'-results.json'),JSON.stringify(results,null,2));process.exitCode=results.some(x=>x.code!==null&&x.code!==0)?1:0;console.log(JSON.stringify({total:results.length,passed:results.filter(x=>x.code===0).length,failed:results.filter(x=>x.code!==null&&x.code!==0).length,notRun:results.filter(x=>x.code===null).length}));
 
 }
+
+await finishSuite(process.exitCode??0);

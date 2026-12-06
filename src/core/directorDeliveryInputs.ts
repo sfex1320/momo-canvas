@@ -1,5 +1,6 @@
 /** 成片输入的纯数据签名；Store 和交付命令共用，不访问界面、Store 或磁盘。 */
 import type { AssetItem, DirectorProject, DirectorSegment } from "./types";
+import {projectFrame,projectFps} from "./studio/projectFrame";
 import {shotBibleDependency,shotBibleCanonical} from './agentRuntime/shotBiblePins';
 function bibleConstraintSignature(p:DirectorProject,s:DirectorSegment){if(!s.shots?.some(sh=>sh.biblePins))return;try{return shotBibleDependency(p,s);}catch{return shotBibleCanonical({unverified:true,shots:s.shots,override:s.promptOverride,final:s.promptFinalOverride,h3:s.h3Prompt});}}
 
@@ -32,11 +33,11 @@ function durationOf(project: DirectorProject, seg: DirectorSegment): number {
 /** 只纳入会影响交付的采用版本、有效时长和后期数据；新增未采用候选不使旧成片过期。 */
 export function directorProjectSignature(project: DirectorProject): string {
   const pt = project.postTimeline;
-  const explicitSubs = !!pt?.subtitles.length;
+  const explicitSubs = pt?.subtitlesAuthored || !!pt?.subtitles.length;
   return JSON.stringify({
     aspect: project.aspect,
     mp: project.resolutionMP ?? 1,
-    fps: project.ruleSet?.generation?.fps ?? 30,
+    ...(project.videoSpecDefaults?.linkedOutput ? {frame:projectFrame(project),fps:projectFps(project)} : {fps:project.ruleSet?.generation?.fps ?? 30}),
     fit: pt?.fit ?? "contain",
     clips: project.scenes.flatMap((sc) => sc.segments).map((seg) => {
       const take = seg.takes?.find((t) => t.id === seg.approvedTakeId);
@@ -57,11 +58,13 @@ export function directorProjectSignature(project: DirectorProject): string {
     titles: [...(pt?.titleCards ?? [])].sort((a, b) => a.atSec - b.atSec).map((t) => ({
       kind: t.kind, text: t.text, asset: t.assetId, at: t.atSec, duration: t.durSec,
     })),
+    ...(pt?.subtitleStyle ? {subtitleStyle:pt.subtitleStyle} : {}),
+    ...(pt?.subtitlesAuthored && !pt.subtitles.length ? {subtitlesAuthored:true} : {}),
     subtitles: [...(pt?.subtitles ?? [])].sort((a, b) => a.startSec - b.startSec).map((s) => ({
       start: s.startSec, end: s.endSec, text: s.text,
     })),
     audio: (project.audioTracks ?? []).filter((tr) => !tr.muted || tr.text?.trim() || tr.assetId).map((tr) => ({
-      segment: tr.segmentId, kind: tr.kind,
+      segment: tr.segmentId, kind: tr.kind, ...(tr.dialogueOffsetSec ? {offset:tr.dialogueOffsetSec}:{}),
       // 自动字幕也读取静音轨的对白；显式字幕存在时轨道文案不进入渲染。
       text: !explicitSubs && (tr.kind === "dialogue" || tr.kind === "narration") ? tr.text : undefined,
       duration: !explicitSubs && (tr.kind === "dialogue" || tr.kind === "narration")

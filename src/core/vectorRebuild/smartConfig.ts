@@ -34,6 +34,9 @@ export function normalizeSmartVectorConfig(value: unknown): SmartVectorConfig {
     pathPrecision: Math.round(number("pathPrecision", 2, 0, 4)), geometry: c.geometry === true,
     quality: choice("quality", ["fast", "balanced", "high-fidelity", "few-nodes"] as const, "balanced"),
     flatColors: Math.round(number("flatColors", 12, 2, 64)), exportScale: number("exportScale", 4, 1, 8),
+    ...(typeof c.simpleColors === 'boolean' ? {simpleColors:c.simpleColors} : {}),
+    ...(typeof c.removeBackground === 'boolean' ? {removeBackground:c.removeBackground} : {}),
+    ...(typeof c.groupColors === 'boolean' ? {groupColors:c.groupColors} : {}),
     ...(c.exportWidthMm !== undefined ? { exportWidthMm: number("exportWidthMm", 1, 1, 20000) } : {}),
   };
 }

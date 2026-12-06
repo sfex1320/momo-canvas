@@ -1,9 +1,11 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P10d2：按组件调用点及组/上游功能发现现有回归；只启动隔离浏览器服务。 */
 import {readdir,readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {join,resolve} from 'node:path';
-import {createServer} from './qa/p13-integ-vite.mjs';
+import {createServer} from './qa/test-lifecycle.mjs';
 const root=process.cwd(),out=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/canvas-subscriptions'),temp=process.env.TEMP,port=Number(process.env.MOMO_QA_PORT??1430);
 const baseline=process.argv.includes('--baseline-failures'),retry=process.argv.includes('--retry-failures'),extraUI=process.argv.includes('--extra-ui'),resultFile=join(out,baseline?'regressions-baseline.json':'regressions.json');
 const match=process.argv.find(a=>a.startsWith('--match='))?.slice(8);
@@ -32,15 +34,17 @@ try{for(const {file,source} of files){
  if(/operation-snapshot-bounded-layout-native-stopped-final|fixtures\/agent-runtime-run8-decision-cancel|variant-native-resumed\/normal-reopen-state/.test(source)){results.push({file,status:'NOT_RUN',reason:'未执行（需原生环境）',detail:'依赖原生快照，worktree 未携带且禁止访问主仓'});console.log('NOT_RUN '+file+'：未执行（需原生环境）');continue;}
  const needsVite=file.startsWith('scripts/qa/')||(/MOMO_QA_(PORT|URL)|\[::1\]:1430/.test(source)&&!source.includes('createServer'));
  if(needsVite)await startVite();else await stopVite();
- const env={...process.env,TEMP:temp,TMP:temp,TMPDIR:temp,MOMO_QA_BASELINE:baseline?'1':'0',MOMO_SOURCE_ROOT:root.replaceAll('\\','/'),MOMO_TEST_SOURCE_ROOT:root.replaceAll('\\','/'),MOMO_TEST_DEPENDENCY_ROOT:root.replaceAll('\\','/'),MOMO_TEST_OUTPUT_DIR:evidence.replaceAll('\\','/'),MOMO_QA_PORT:String(port),MOMO_QA_URL:`http://[::1]:${port}`,MOMO_QA_EVIDENCE:evidence,P9D_EVIDENCE:evidence,STRUCTURED_HOTKEYS_EVIDENCE:evidence};
+ const env={...process.env,TEMP:temp,TMP:temp,TMPDIR:temp,MOMO_QA_BASELINE:baseline?'1':'0',MOMO_SOURCE_ROOT:root.replaceAll('\\','/'),MOMO_TEST_SOURCE_ROOT:root.replaceAll('\\','/'),MOMO_TEST_DEPENDENCY_ROOT:root.replaceAll('\\','/'),MOMO_TEST_OUTPUT_DIR:evidence.replaceAll('\\','/'),MOMO_QA_PORT:String(port),MOMO_QA_URL:`http://[::1]:${port}`,MOMO_QA_EVIDENCE:evidence,MOMO_QA_CACHE:evidence,MOMO_QA_VITE_CACHE:join(evidence,'vite'),P9D_EVIDENCE:evidence,STRUCTURED_HOTKEYS_EVIDENCE:evidence};
  for(const parent of source.matchAll(/['"](work\/agent-runs\/[^'"]+(?:-worker))['"]/g))await mkdir(resolve(parent[1]),{recursive:true});
  const extra=file.endsWith('group-interactions.mjs')?['p10d2','--verify']:file.endsWith('test-agent-input-consumer-discovery.mjs')?[root,root,evidence]:[];
  if(/startsWith\(['"]--out=/.test(source))extra.push('--out=p10d2-'+Date.now());
  if(/startsWith\(['"]--label=/.test(source))extra.push('--label=p10d2-'+Date.now());
  const args=['--import','./scripts/ts-resolve.mjs','--import','./scripts/qa/canvas-subscription-worktree.mjs',file,...extra],start=Date.now(),log=join(out,(baseline?'baseline-':'')+label+'.log'),stream=createWriteStream(log);
- const code=await new Promise((done,reject)=>{const child=spawn(process.execPath,args,{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});child.stdout.pipe(stream,{end:false});child.stderr.pipe(stream,{end:false});child.on('error',reject);child.on('exit',(code,signal)=>done({code,signal}));});
+ const code=await new Promise((done,reject)=>{const child=spawn(process.execPath,args,{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});child.stdout.pipe(stream,{end:false});child.stderr.pipe(stream,{end:false});child.on('error',reject);child.on('close',(code,signal)=>done({code,signal}));});
  await new Promise(done=>stream.end(done));const row={file,...code,durationMs:Date.now()-start,status:code.code===0?'PASS':'FAIL',log};results.push(row);console.log(row.status+' '+file+' '+row.durationMs+'ms');
  await writeFile(resultFile,JSON.stringify(results,null,2));
 }}finally{await stopVite();await writeFile(resultFile,JSON.stringify(results,null,2));}
 console.log(JSON.stringify({pass:results.filter(r=>r.status==='PASS').length,fail:results.filter(r=>r.status==='FAIL').length,notRun:results.filter(r=>r.status==='NOT_RUN'&&r.reason==='未执行（需原生环境）').length}));
 if(results.some(r=>r.status!=='PASS'&&!(r.status==='NOT_RUN'&&r.reason==='未执行（需原生环境）')))process.exitCode=1;
+
+await finishSuite(process.exitCode??0);

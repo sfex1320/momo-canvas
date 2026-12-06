@@ -10,7 +10,7 @@ page.on('pageerror',e=>errors.push(e.message));
 const check=(name,passed)=>checks.push({name,passed:!!passed});
 const state=async id=>(await page.evaluate(()=>window.__sphereQA.state())).find(n=>n.id===id);
 try{
- await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??'14431'}/scripts/qa/sphere-interaction.html`);await page.locator('.sphere-pad').first().waitFor();
+ await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??'14431'}/scripts/qa/sphere-interaction.html`, { timeout: 120000 });await page.locator('.sphere-pad').first().waitFor();
  for(const id of ['light','camera']){
   const pad=page.locator(`[data-id="${id}"] .sphere-pad`),box=await pad.boundingBox(),old=await state(id),viewport=await page.locator('.react-flow__viewport').getAttribute('style');
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();

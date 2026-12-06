@@ -434,7 +434,7 @@
 .vr-smart-controls .ed-switch-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .vr-smart-controls .ed-switch-row em { display: block; font-size: var(--fs-xs); color: var(--text-3); font-style: normal; }
 .vr-smart-result .vr-tool-row { flex-wrap: wrap; margin-top: 8px; }
-.vr-smart-result .input { max-width: 100px; }
+.vr-export-fields { margin-top: 8px; }
 
 .vr-quality-title { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .vr-compute-device { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--sp-2); margin-block: var(--sp-2); font-size: var(--fs-xs); }

@@ -15,7 +15,7 @@ import { localAssetPath } from "../services/assetFiles";
 import { compactError } from "../errorText";
 import { uid } from "../utils";
 import type { AppNode, NodeKind } from "../types";
-import { assertFreeEnhance, hasImageOutput, hasVideoOutput, validateProcessingData } from "./processing";
+import { FREE_ENHANCE_ENGINES, assertFreeEnhance, hasImageOutput, hasVideoOutput, validateProcessingData } from "./processing";
 import { getAgentDerivedCapability } from "../agentRuntime/derivedCapabilities";
 import { AGENT_IMAGE_OUTPUT_FIELDS, validateAgentImageOutputData, validateAgentImageOutputModel } from '../agentRuntime/imageOutputOptions';
 
@@ -233,11 +233,11 @@ export function submitLocalTask(value: unknown) {
     if (node.data.status === "running") throw Error("节点正在运行，请查询原任务");
     assertRunKinds(nodeId);
     frozen = { nodeId }; title = "运行画布节点";
-    const label = node.type === "enhanceLocal" ? `本地放大（${node.data.engine === "seedvr" ? "SeedVR2" : node.data.engine === "vector" ? "矢量放大" : node.data.engine === "hybrid" ? "分区放大（实验）" : "本地放大"}）` : node.type === "vectorize" ? "智能矢量" : node.type === "imageEdit" ? ({ crop: "裁剪", resize: "改尺寸", gridSplit: "切图", cutout: "抠图" } as Record<string, string>)[String(node.data.operation)] : node.type === "videoEnhance" ? "视频放大" : node.data.name ?? node.type;
+    const label = node.type === "enhanceLocal" ? `放大（${FREE_ENHANCE_ENGINES.find(engine => engine.value === (node.data.engine ?? 'local'))?.label ?? '本地放大'}）` : node.type === "vectorize" ? "智能矢量" : node.type === "imageEdit" ? ({ crop: "裁剪", resize: "改尺寸", gridSplit: "切图", cutout: "抠图" } as Record<string, string>)[String(node.data.operation)] : node.type === "videoEnhance" ? "视频放大" : node.data.name ?? node.type;
     const cutout = flowRunNodeIds(nodeId).map(id => board.nodes.find(v => v.id === id)).find(n => n?.type === "imageEdit" && n.data.operation === "cutout");
     const chatModel = cutout ? resolveModelCard("chat", cutout.data.modelId as string | undefined) : undefined;
     const cutoutNotice = chatModel ? `本次抠图使用识图对话模型 ${chatModel.name} · ${chatModel.model} 定位对象，最多调用一次，费用可能未知；点击审阅并执行即允许本次调用。` : "";
-    review = `运行 ${label}（${nodeId}）及需要运行的上游。放大仅开放免费方式，SeedVR2 需本机 ComfyUI；远程生成按软件设置计费，预算限制仍生效。${cutoutNotice}`;
+    review = `运行 ${label}（${nodeId}）及需要运行的上游。放大仅开放免费方式，VOSR 超分与视频放大需本机 ComfyUI；远程生成按软件设置计费，预算限制仍生效。${cutoutNotice}`;
   } else throw Error("此能力未开放给外部任务；请通过建立工作流和运行节点操作");
   const taskId = `mcp_${uid(16)}`, now = Date.now();
   const processing = capability === "canvas.run_node" && flowRunNodeIds(String(frozen.nodeId)).some(id => ["enhanceLocal", "vectorize", "imageEdit", "videoEnhance"].includes(board.nodes.find(n => n.id === id)?.type ?? "")) ? processingSignature() : undefined;
@@ -296,6 +296,12 @@ export async function approveLocalTask(id: string): Promise<void> {
           const source = current.type === "videoEnhance" ? upstream.videos[0] : upstream.images[0];
           await assertAgentNewDerivedAvailable(current.type, current.data, "", controller.signal, source);
           controller.signal.throwIfAborted();
+        }
+        if (current?.type === "enhanceLocal" && current.data.engine === "vosr") {
+          const { checkVosrAvailability } = await import("../enhanceVosr");
+          const availability = await checkVosrAvailability({ host: useSettings.getState().settings.comfy.host, signal: controller.signal, refresh: true });
+          controller.signal.throwIfAborted();
+          if (!availability.ok) throw Error(availability.message);
         }
         if (current?.type !== "enhanceLocal" || current.data.engine !== "seedvr") continue;
         const { checkSeedvrAvailability } = await import("../enhanceSeedvr");

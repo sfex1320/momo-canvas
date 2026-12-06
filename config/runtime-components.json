@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "localsr-photo-s",
+      "engineId": "gpuUpscale",
+      "name": "LocalSR Photo S",
+      "relativePath": "models/4xLocalSRPhoto_PULSE-64x8.onnx",
+      "sourceKind": "githubRelease",
+      "officialUrl": "https://github.com/HerRei/localsr-models/releases/download/v1/4xLocalSRPhoto_PULSE-64x8.onnx",
+      "size": 2490785,
+      "sha256": "ad4a2484e61f08298ac02838134fffabceb369932111ead60ed29837a0d11cd9",
+      "description": "DirectML 本地照片超分核心模型，权重采用 CC BY 4.0。"
+    },
+    {
+      "id": "uv-win-x64",
+      "engineId": "pythonCore",
+      "name": "uv 0.9.18（Windows x64）",
+      "relativePath": "python/uv-x86_64-pc-windows-msvc.zip",
+      "sourceKind": "pythonStandalone",
+      "officialUrl": "https://github.com/astral-sh/uv/releases/download/0.9.18/uv-x86_64-pc-windows-msvc.zip",
+      "maxSize": 25000000,
+      "sha256": "28cbe5d30907a774bfe27a517a39b494ec6f7d3816bda8bbf6f9645490449182",
+      "description": "绿色 Python 的依赖安装和环境管理工具。"
+    },
+    {
+      "id": "python-313-win-x64",
+      "engineId": "pythonCore",
+      "name": "嵌入式 Python 3.13.11（Windows x64）",
+      "relativePath": "python/python-3.13.11-embeddable-amd64.zip",
+      "sourceKind": "pythonStandalone",
+      "officialUrl": "https://www.python.org/ftp/python/3.13.11/python-3.13.11-embeddable-amd64.zip",
+      "domesticUrls": [
+        "https://repo.huaweicloud.com/python/3.13.11/python-3.13.11-embeddable-amd64.zip"
+      ],
+      "size": 10928716,
+      "sha256": "admin-prewarm",
+      "description": "Windows 绿色解释器，预热时从官方文件计算 SHA-256 并校验国内镜像。"
+    },
+    {
+      "id": "comfyui-source",
+      "engineId": "comfyCore",
+      "name": "ComfyUI v0.3.76 精简源码",
+      "relativePath": "comfy/ComfyUI-v0.3.76.zip",
+      "sourceKind": "githubRelease",
+      "officialUrl": "https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/v0.3.76.zip",
+      "maxSize": 40000000,
+      "sha256": "admin-prewarm",
+      "description": "仅缓存源码，运行依赖与 VOSR 权重由本机按需取得。",
+      "dependencies": {
+        "comfyRequirements": "requirements.txt",
+        "vosr": {
+          "pluginUrl": "https://github.com/ylchen333/ComfyUI-VOSR2",
+          "packages": [
+            "torch",
+            "safetensors",
+            "einops",
+            "huggingface_hub"
+          ],
+          "weightsRepo": "CSWRY/VOSR"
+        }
+      }
+    },
+    {
+      "id": "ffmpeg-win-x64",
+      "engineId": "mediaTools",
+      "name": "FFmpeg 8.0.1 静态精简版（Windows x64）",
+      "relativePath": "media/ffmpeg-8.0.1-essentials_build.zip",
+      "sourceKind": "githubRelease",
+      "officialUrl": "https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-essentials_build.zip",
+      "maxSize": 120000000,
+      "sha256": "e2aaeaa0fdbc397d4794828086424d4aaa2102cef1fb6874f6ffd29c0b88b673",
+      "description": "由 Gyan 发布的静态 FFmpeg 与 FFprobe。"
+    }
+  ]
+}

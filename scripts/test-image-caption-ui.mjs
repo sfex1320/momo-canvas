@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {createServer,transformWithEsbuild} from './qa/p13-integ-vite.mjs';
+import {createServer} from './qa/p13-integ-vite.mjs';
 
 const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/stk-caption/ui-test');
 const evidence=resolve(process.env.MOMO_QA_EVIDENCE??join(cache,'evidence'));
@@ -13,7 +13,7 @@ const port=Number(process.env.MOMO_QA_PORT);
 assert.ok(Number.isInteger(port)&&port>0&&port<=65535,'通过 MOMO_QA_PORT 提供合法端口');
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','playwright'));
 const origin=`http://127.0.0.1:${port}`,checks=[],errors=[],blocked=[],screenshots=[],pixelResults=[],fontResults=[];
-const stopNodeEdit=`const stop=()=>{throw Error('配字界面测试禁止调用其他图片编辑执行边界')};export const applyCropToNewNode=stop,applyGridSplitFractional=stop,applyInpaint=stop,applyMark=stop,applyOutpaint=stop,applyResize=stop,createStoryboardGroup=stop,redrawElementImage=stop,retouchElementText=stop,spawnAiPresetNode=stop;export const nodeMainImage=n=>n?.data?.src??n?.data?.results?.[n?.data?.picked??0];`;
+const stopNodeEdit=`const stop=()=>{throw Error('配字界面测试禁止调用其他图片编辑执行边界')};export const applyCropToNewNode=stop,applyDenoiseLocal=stop,applyGridSplitFractional=stop,applyInpaint=stop,applyMark=stop,applyOutpaint=stop,applyResize=stop,createStoryboardGroup=stop,redrawElementImage=stop,retouchElementText=stop,saveNodeImageToAssets=stop,spawnAiPresetNode=stop;export const nodeMainImage=n=>n?.data?.src??n?.data?.results?.[n?.data?.picked??0];`;
 const entry=`
 import {createRoot} from 'react-dom/client';
 import {useBoard} from '/src/core/stores/boardStore';
@@ -105,7 +105,9 @@ function Fixture(){
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
 `;
-const server=await createServer({root,configFile:false,cacheDir:join(cache,'vite'),logLevel:'error',esbuild:{jsx:'automatic'},optimizeDeps:{entries:['scripts/qa/image-caption.html']},server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},plugins:[{name:'caption-ui-isolated',enforce:'pre',resolveId(id){if(id==='/caption-ui-entry.tsx')return '\0caption-ui:entry.tsx';if(id.startsWith('caption-ui:'))return '\0'+id;},async load(id){if(id==='\0caption-ui:entry.tsx')return (await transformWithEsbuild(entry,'caption-ui-entry.tsx',{loader:'tsx',jsx:'automatic'})).code;if(id==='\0caption-ui:node-edit')return stopNodeEdit;if(id==='\0caption-ui:runner')return 'export const collectUpstreamParts=()=>[];';},transform(source,id){const file=id.replaceAll('\\','/').split('?')[0];if(file.endsWith('/src/modules/canvas/NodeEditMenu.tsx'))return source.replace('"../../core/nodeEdit"','"caption-ui:node-edit"').replace('"../../core/runner"','"caption-ui:runner"');}}]});
+// 依赖扫描与页面共用真实入口；空字符虚拟入口会被 Vite 扫描器当作外部模块。
+const entryFile=join(cache,'caption-ui-entry.tsx').replaceAll('\\','/');await writeFile(entryFile,entry);
+const server=await createServer({root,configFile:false,cacheDir:join(cache,'vite'),logLevel:'error',esbuild:{jsx:'automatic'},optimizeDeps:{entries:[entryFile]},server:{host:'127.0.0.1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},plugins:[{name:'caption-ui-isolated',enforce:'pre',resolveId(id){if(id==='/caption-ui-entry.tsx')return entryFile;if(id.startsWith('caption-ui:'))return '\0'+id;},async load(id){if(id==='\0caption-ui:node-edit')return stopNodeEdit;if(id==='\0caption-ui:runner')return 'export const collectUpstreamParts=()=>[];';},transform(source,id){const file=id.replaceAll('\\','/').split('?')[0];if(file.endsWith('/src/modules/canvas/NodeEditMenu.tsx'))return source.replace('"../../core/nodeEdit"','"caption-ui:node-edit"').replace('"../../core/runner"','"caption-ui:runner"');}}]});
 let browser,page;
 const check=async(name,run)=>{try{await run();checks.push({name,passed:true});console.log('PASS '+name);}catch(e){checks.push({name,passed:false,error:e.stack});console.error('FAIL '+name+': '+e.message);}};
 const settle=()=>page.evaluate(async()=>{for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);});
@@ -119,9 +121,13 @@ const assertSourceUnchanged=async()=>{
 try{
  await server.listen();browser=await chromium.launch({headless:true,executablePath:process.env.MOMO_QA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe',downloadsPath:join(cache,'downloads'),args:['--disk-cache-dir='+join(cache,'chrome-cache')]});
  page=await browser.newPage({viewport:{width:1280,height:940}});page.setDefaultTimeout(5000);page.on('pageerror',e=>errors.push(e.stack??e.message));
+ const startupDiagnostics=[];
+ page.on('console',message=>{if(message.type()==='error')startupDiagnostics.push(message.text());});
+ page.on('requestfailed',request=>startupDiagnostics.push(`${request.url()}：${request.failure()?.errorText}`));
+ page.on('response',response=>{if(response.status()>=400)startupDiagnostics.push(`${response.status()} ${response.url()}`);});
  await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(blocked.push(r.request().url()),r.abort()));
  await page.goto(origin+'/scripts/qa/image-caption.html',{waitUntil:'domcontentloaded',timeout:120000});// Vite 首次编译是启动准备；沿页面加载的120秒期限等待真实入口，控件断言仍为5秒。
- await page.waitForFunction(()=>window.captionUi,undefined,{timeout:120000});
+ try{await page.waitForFunction(()=>window.captionUi,undefined,{timeout:120000});}catch(error){throw Error(`${error.message}；启动诊断：${JSON.stringify({errors,startupDiagnostics})}`);}
  await check('编辑菜单配字入口与裁剪、切图并列且保留既有入口',async()=>{
   await openMenu();for(const name of ['裁剪','切图','配字'])assert.equal(await page.getByRole('button',{name:new RegExp('^'+name)}).isVisible(),true);
   const caption=page.getByRole('button',{name:/^配字/});assert.ok(await caption.locator('svg').count()>0);await caption.click();

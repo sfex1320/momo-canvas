@@ -1,3 +1,4 @@
+import {guardPageRoutes,installBrowserCleanup} from './qa/test-lifecycle.mjs';
 /** P7 真实①组件；本地模型响应与 Codex 桩，无外部生成请求。 */
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -7,18 +8,19 @@ const require=createRequire(import.meta.url),runtime=process.env.MOMO_QA_NODE_MO
 assert.ok(runtime,'请设置 MOMO_QA_NODE_MODULES');
 const {chromium}=require(join(runtime,'playwright')),{createCanvas}=require(join(runtime,'@napi-rs/canvas'));
 const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-planar-step-runtime");await mkdir(out,{recursive:true});
+installBrowserCleanup({browser:()=>browser});
 const origin=`http://[::1]:${process.env.MOMO_QA_PORT??1497}`,browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}});
 const checks=[],errors=[],shots=[];let calls=[],outputSize;
 const check=async(name,fn)=>{await fn();checks.push(name);console.log(`通过：${name}`);};
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultNavigationTimeout(120000);
 await page.addInitScript(()=>{window.__p7Confirm=0;window.__p7Ask=0;window.__p7Codex=0;window.confirm=()=>{window.__p7Confirm++;return false;};});
-await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||r.request().url().startsWith('http://127.0.0.1:1494/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
-await page.route('**/@tauri-apps_plugin-dialog*',r=>r.fulfill({contentType:'text/javascript',body:'export async function ask(){window.__p7Ask++;return false;} export const confirm=ask, message=ask;export const open=async()=>null,save=async()=>null;'}));
-await page.route('**/src/core/imageGeneration.ts*',async r=>{
+await guardPageRoutes(page).route('**/*',r=>r.request().url().startsWith(origin+'/')||r.request().url().startsWith('http://127.0.0.1:1494/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
+await guardPageRoutes(page).route('**/@tauri-apps_plugin-dialog*',r=>r.fulfill({contentType:'text/javascript',body:'export async function ask(){window.__p7Ask++;return false;} export const confirm=ask, message=ask;export const open=async()=>null,save=async()=>null;'}));
+await guardPageRoutes(page).route('**/src/core/imageGeneration.ts*',async r=>{
  const response=await r.fetch(),body=await response.text(),marker='function generateImage(card, req) {';assert.ok(body.includes(marker));
  await r.fulfill({response,body:body.replace(marker,marker+' if(card.protocol === "codex"){window.__p7Codex++; return Promise.resolve([window.qeQA.source]);}')});
 });
-await page.route('http://127.0.0.1:1494/**',async r=>{
+await guardPageRoutes(page).route('http://127.0.0.1:1494/**',async r=>{
  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'}});
  const body=r.request().postDataBuffer().toString('utf8');calls.push(body);
  const size=body.match(/name="size"\r\n\r\n(\d+)x(\d+)/),c=createCanvas(outputSize?.[0]??(size?+size[1]:1024),outputSize?.[1]??(size?+size[2]:1024)),ctx=c.getContext('2d');ctx.fillStyle='#358452';ctx.fillRect(20,20,c.width-40,c.height-40);

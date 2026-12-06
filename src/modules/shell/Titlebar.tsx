@@ -1,8 +1,9 @@
 import { ComfyLaunchButton } from "../../ui/ComfyLaunchButton";
+import { triggerThemeWithRipple } from "../../core/themeRippleTransition";
 /**
  * 自绘标题栏 — 品牌 / 画板切换 / 主题 / 设置 / 窗口控制
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {abortNode,abortNodeTasks,useRunTasks,runTaskLabel,trackRunCommand,mergeRunTasks} from "../../core/runControl";
 import {PopLayer} from "../../ui/PopSelect";
 import { useBoard } from "../../core/stores/boardStore";
@@ -112,7 +113,7 @@ export function BoardHistoryPop({
     <div
       className="board-pop glass bhist"
       // 弹窗宽度跟着卡片数走：每列 158px + 间距，最多 6 列
-      style={{ width: cols * 158 + (cols - 1) * 8 + 20 }}
+      style={{ width: Math.max(360, cols * 158 + (cols - 1) * 8 + 24) }}
       onWheel={(e) => {
         if (pages < 2) return;
         e.preventDefault();
@@ -196,18 +197,166 @@ export function BoardHistoryPop({
   );
 }
 
-/** 浏览器式画布标签：单击切换 · 双击重命名 · × 关闭进历史 · + 新建 · 历史可恢复 */
-function BoardTabs() {
-  const order = useBoard((s) => s.order);
-  const boards = useBoard((s) => s.boards);
+/** 跨项目常驻固定画布标签的持久化存储键 */
+export const PINNED_BOARDS_STORAGE_KEY = "momo.pinnedBoardIds";
+
+export type PinStorageLike = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+let memoryPinnedIds: string[] = [];
+const pinnedListeners = new Set<() => void>();
+
+function defaultPinStorage(): PinStorageLike | undefined {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage && typeof localStorage.getItem === "function") {
+      return localStorage;
+    }
+  } catch {
+    /* 禁用存储时退回内存态 */
+  }
+  return undefined;
+}
+
+export function subscribePinnedBoards(listener: () => void): () => void {
+  pinnedListeners.add(listener);
+  return () => {
+    pinnedListeners.delete(listener);
+  };
+}
+
+function notifyPinnedBoards() {
+  for (const fn of pinnedListeners) fn();
+}
+
+export function normalizePinnedBoardIds(
+  raw: unknown,
+  validBoardIds?: Iterable<string>,
+  archivedBoardIds?: Iterable<string>,
+): string[] {
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  const validSet = validBoardIds ? new Set(validBoardIds) : null;
+  const archivedSet = archivedBoardIds ? new Set(archivedBoardIds) : null;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of parsed) {
+    if (typeof item !== "string") continue;
+    const id = item.trim();
+    if (!id || seen.has(id)) continue;
+    if (archivedSet?.has(id)) continue;
+    if (validSet && !validSet.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+export function readPinnedBoardIds(
+  storage?: Pick<PinStorageLike, "getItem">,
+  validBoardIds?: Iterable<string>,
+  archivedBoardIds?: Iterable<string>,
+): string[] {
+  const target = storage ?? defaultPinStorage();
+  if (target) {
+    try {
+      const raw = target.getItem(PINNED_BOARDS_STORAGE_KEY);
+      if (raw !== null) {
+        return normalizePinnedBoardIds(raw, validBoardIds, archivedBoardIds);
+      }
+      return normalizePinnedBoardIds([], validBoardIds, archivedBoardIds);
+    } catch {
+      /* 忽略读取失败 */
+    }
+  }
+  return normalizePinnedBoardIds(memoryPinnedIds, validBoardIds, archivedBoardIds);
+}
+
+export function writePinnedBoardIds(
+  ids: readonly string[],
+  storage?: Pick<PinStorageLike, "setItem">,
+): string[] {
+  const clean = normalizePinnedBoardIds(ids);
+  memoryPinnedIds = clean;
+  const target = storage ?? defaultPinStorage();
+  if (target) {
+    try {
+      target.setItem(PINNED_BOARDS_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      /* 忽略写入配额错误 */
+    }
+  }
+  notifyPinnedBoards();
+  return clean;
+}
+
+export function togglePinnedBoardId(
+  boardId: string,
+  currentPinnedIds?: readonly string[],
+  storage?: PinStorageLike,
+): { pinnedIds: string[]; pinned: boolean } {
+  const id = boardId.trim();
+  const base = currentPinnedIds ? normalizePinnedBoardIds(currentPinnedIds) : readPinnedBoardIds(storage);
+  if (!id) return { pinnedIds: base, pinned: false };
+  const exists = base.includes(id);
+  const next = exists ? base.filter((x) => x !== id) : [...base, id];
+  const saved = writePinnedBoardIds(next, storage);
+  return { pinnedIds: saved, pinned: !exists };
+}
+
+export function sortBoardOrderWithPins(
+  order: readonly string[],
+  pinnedIds: readonly string[],
+  boards?: Record<string, unknown>,
+  archived?: Record<string, unknown>,
+): string[] {
+  const openOrder = order.filter((id) => typeof id === "string" && id && (!boards || Boolean(boards[id])) && (!archived || !archived[id]));
+  const openSet = new Set(openOrder);
+  const effectivePins = normalizePinnedBoardIds(
+    pinnedIds,
+    openSet,
+    archived ? Object.keys(archived) : undefined,
+  );
+  const pinSet = new Set(effectivePins);
+  const unpinned = openOrder.filter((id) => !pinSet.has(id));
+  return [...effectivePins, ...unpinned];
+}
+
+export function canCloseBoardTab(boardId: string, pinnedIds: readonly string[]): boolean {
+  return !pinnedIds.includes(boardId);
+}
+
+function PinGlyph({ pinned }: { pinned: boolean }) {
+  return (
+    <svg width={11} height={11} viewBox="0 0 16 16" fill={pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9.8 2.2 13.8 6.2 12.1 7.9 10.9 7.5 8.4 10l.5 2.4-1.2 1.2-2.8-2.8-2.7 2.7m6.4-6.4L6.1 4.6 3.7 5.1 2.5 3.9l2.8-2.8" />
+      <path d="M5.5 10.5 2.2 13.8" />
+    </svg>
+  );
+}
+
+/** 浏览器式画布标签：支持跨项目左侧常驻固定（Pin）· 单击切换 · 双击重命名 · × 关闭进历史 · + 新建 · 历史可恢复 */
+export function BoardTabs({ onOpen, projectScoped = false }: { onOpen?: () => void; projectScoped?: boolean }) {
+  const allBoardIds = useBoard((s) => s.order) ?? [];
+  const boards = useBoard((s) => s.boards) ?? {};
   const activeId = useBoard((s) => s.activeId);
-  const archived = useBoard((s) => s.archived);
+  const projectId = boards[activeId]?.meta.projectId;
+  const archived = useBoard((s) => s.archived) ?? {};
   const switchBoard = useBoard((s) => s.switchBoard);
   const newBoard = useBoard((s) => s.newBoard);
   const renameBoard = useBoard((s) => s.renameBoard);
   const archiveBoard = useBoard((s) => s.archiveBoard);
   const restoreBoard = useBoard((s) => s.restoreBoard);
   const purgeBoard = useBoard((s) => s.purgeBoard);
+  const [pinnedRaw, setPinnedRaw] = useState<string[]>(() => readPinnedBoardIds());
   const [editing, setEditing] = useState<string | null>(null);
   const [histOpen, setHistOpen] = useState(false);
   const [overflow, setOverflow] = useState(false);
@@ -215,7 +364,52 @@ function BoardTabs() {
   const allRef = useRef<HTMLButtonElement>(null);
   const [pendingClose, setPendingClose] = useState<string | null>(null);
   const [busyBoard, setBusyBoard] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setPinnedRaw(readPinnedBoardIds());
+    const unsub = subscribePinnedBoards(sync);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === PINNED_BOARDS_STORAGE_KEY) sync();
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("storage", onStorage);
+    }
+    return () => {
+      unsub();
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("storage", onStorage);
+      }
+    };
+  }, []);
+
+  const effectivePinnedIds = useMemo(
+    () => normalizePinnedBoardIds(pinnedRaw, allBoardIds.filter((id) => Boolean(boards[id])), Object.keys(archived)),
+    [pinnedRaw, allBoardIds, boards, archived],
+  );
+  const pinnedSet = useMemo(() => new Set(effectivePinnedIds), [effectivePinnedIds]);
+  const order = useMemo(
+    () =>
+      projectScoped && projectId
+        ? allBoardIds.filter((id) => boards[id]?.meta.projectId === projectId || pinnedSet.has(id))
+        : allBoardIds,
+    [allBoardIds, boards, projectId, projectScoped, pinnedSet],
+  );
+  const displayOrder = useMemo(
+    () => sortBoardOrderWithPins(order, effectivePinnedIds, boards, archived),
+    [order, effectivePinnedIds, boards, archived],
+  );
+
+  const handleTogglePin = (id: string, boardName: string) => {
+    const { pinnedIds: nextIds, pinned } = togglePinnedBoardId(id, effectivePinnedIds);
+    setPinnedRaw(nextIds);
+    toast(pinned ? `已固定「${boardName}」在左侧常驻` : `已取消固定「${boardName}」`, "ok");
+  };
+
   const closeBoard = async (id: string, confirmed = false) => {
+    if (!canCloseBoardTab(id, effectivePinnedIds)) {
+      toast("该画布已固定在左侧，请先取消固定后再关闭", "info");
+      return;
+    }
     if (busyBoard) return;
     setBusyBoard(id);
     try {
@@ -240,7 +434,6 @@ function BoardTabs() {
       const active = scroll.querySelector<HTMLElement>(".btab.on");
       const menuWidth = allRef.current?.getBoundingClientRect().width ?? 0;
       const gap = parseFloat(getComputedStyle(tabs).gap);
-      // 用不含菜单的可用宽度判断，避免菜单本身挤窄滚动区后无法收起。
       const nextOverflow = scroll.scrollWidth > scroll.clientWidth + (menuWidth ? menuWidth + gap : 0) + 1;
       setOverflow(nextOverflow);
       if (!nextOverflow) setAllOpen(false);
@@ -253,19 +446,21 @@ function BoardTabs() {
     measure();
     reveal();
     return () => resize.disconnect();
-  }, [activeId, order]);
+  }, [activeId, displayOrder]);
 
-  // 仅在切换、恢复/新建或溢出入口改变时定位，不在横向滚动时追着当前标签跑。
   useLayoutEffect(() => {
     scrollRef.current?.querySelector(".btab.on")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-  }, [activeId, order, overflow]);
+  }, [activeId, displayOrder, overflow]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setHistOpen(false);
     };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("mousedown", onDown);
+      return () => window.removeEventListener("mousedown", onDown);
+    }
+    return undefined;
   }, []);
 
   const histList = Object.values(archived).sort((a, b) => b.meta.updatedAt - a.meta.updatedAt);
@@ -273,17 +468,23 @@ function BoardTabs() {
   return (
     <div className="board-tabs" ref={ref}>
       <div className="bt-scroll" ref={scrollRef}>
-        {order.map((id) => {
+        {displayOrder.map((id) => {
           const b = boards[id];
           if (!b) return null;
           const on = id === activeId;
+          const isPinned = pinnedSet.has(id);
           return (
             <div
               key={id}
-              className={`btab ${on ? "on" : ""}`}
-              title={`${b.meta.name}（双击重命名）`}
-              onClick={() => switchBoard(id)}
+              className={`btab ${on ? "on" : ""}${isPinned ? " pinned" : ""}`}
+              data-pinned={isPinned ? "true" : undefined}
+              title={`${b.meta.name}${isPinned ? "（已固定在左侧 · 右键可取消固定）" : "（双击重命名 · 右键可固定到左侧）"}`}
+              onClick={() => { switchBoard(id); onOpen?.(); }}
               onDoubleClick={() => setEditing(id)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                handleTogglePin(id, b.meta.name);
+              }}
             >
               {editing === id ? (
                 <input
@@ -306,21 +507,36 @@ function BoardTabs() {
                 <span className="bt-name">{b.meta.name}</span>
               )}
               <button
-                className="bt-close"
-                title="关闭画布（任务记录会一起收起，恢复画布即可找回）"
-                disabled={busyBoard !== null}
+                type="button"
+                className={`bt-pin${isPinned ? " on" : ""}`}
+                aria-label={isPinned ? "取消固定画布" : "固定画布"}
+                aria-pressed={isPinned}
+                title={isPinned ? "取消固定画布" : "固定画布到左侧常驻"}
                 onClick={(e) => {
                   e.stopPropagation();
-                  void closeBoard(id);
+                  handleTogglePin(id, b.meta.name);
                 }}
               >
-                <IcClose size={12} />
+                <PinGlyph pinned={isPinned} />
               </button>
+              {!isPinned ? (
+                <button
+                  className="bt-close"
+                  title="关闭画布（任务记录会一起收起，恢复画布即可找回）"
+                  disabled={busyBoard !== null}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void closeBoard(id);
+                  }}
+                >
+                  <IcClose size={12} />
+                </button>
+              ) : null}
             </div>
           );
         })}
       </div>
-      <button className="bt-add" title="新建画布" onClick={() => newBoard()}>
+      <button className="bt-add" title="新建画布" onClick={() => { newBoard(); onOpen?.(); }}>
         <IcPlus size={15} />
       </button>
       <button
@@ -332,15 +548,15 @@ function BoardTabs() {
       </button>
       {overflow ? <button ref={allRef} className="bt-all-trigger" title="全部画布：点击名称切换，当前画布已打勾" aria-label="全部画布" aria-expanded={allOpen} aria-haspopup="menu"
         onClick={() => { setHistOpen(false); setAllOpen(!allOpen); }}>
-        <span>{order.length} 个画布</span><IcChevronD size={13} />
+        <span>{displayOrder.length} 个画布</span><IcChevronD size={13} />
       </button> : null}
       {overflow && allOpen ? <PopLayer anchorRef={allRef} onClose={() => setAllOpen(false)} className="bt-all-menu">
-        <div className="pop-title">全部画布 · {order.length}</div>
+        <div className="pop-title">全部画布 · {displayOrder.length}</div>
         <div className="pop-list" role="menu" aria-label="全部画布">
-          {order.map(id => boards[id] ? <button key={id} className={`pop-item ${id === activeId ? "on" : ""}`} role="menuitemradio" aria-checked={id === activeId}
-            onClick={() => { switchBoard(id); setAllOpen(false); }}>
+          {displayOrder.map(id => boards[id] ? <button key={id} className={`pop-item ${id === activeId ? "on" : ""}`} role="menuitemradio" aria-checked={id === activeId}
+            onClick={() => { switchBoard(id); setAllOpen(false); onOpen?.(); }}>
             <span className="pi-icon"><IcFlow size={15} /></span>
-            <span className="pi-text"><span className="pi-label">{boards[id].meta.name}</span></span>
+            <span className="pi-text"><span className="pi-label">{boards[id].meta.name}{pinnedSet.has(id) ? " · 已固定" : ""}</span></span>
             {id === activeId ? <IcCheck size={15} /> : null}
           </button> : null)}
         </div>
@@ -360,6 +576,7 @@ function BoardTabs() {
           onPick={async (id) => {
             await restoreBoard(id);
             setHistOpen(false);
+            if (useBoard.getState().activeId === id && useBoard.getState().boards[id]) onOpen?.();
           }}
           onPurge={purgeBoard}
         />
@@ -618,7 +835,21 @@ function RunLogCenter() {
 }
 
 
-export function Titlebar() {
+export const CloudTitlebarSlots = createContext<{ space: ReactNode; account: ReactNode } | null>(null);
+
+type WorkbenchTitlebar = {
+  navigation: ReactNode;
+  viewSwitcher?: ReactNode;
+  onOpenBoard: () => void;
+  onAssets?: () => void;
+  onResults: () => void;
+  assetsOpen?: boolean;
+  showCanvasTools: boolean;
+};
+
+export function Titlebar({ workbench }: { workbench?: WorkbenchTitlebar } = {}) {
+  const [assetDropHover, setAssetDropHover] = useState(false);
+  const cloud = useContext(CloudTitlebarSlots);
   const theme = useSettings((s) => s.settings.theme);
   const hotkeys = useSettings((s) => s.settings.hotkeys);
   const update = useSettings((s) => s.update);
@@ -641,6 +872,7 @@ export function Titlebar() {
   const { maximized, call } = useWindowControls();
   const titlebarRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
+  const [extras, setExtras] = useState(false);
   useLayoutEffect(() => {
     const bar = titlebarRef.current;
     if (!bar) return;
@@ -650,7 +882,8 @@ export function Titlebar() {
       const comfy = bar.querySelector<HTMLElement>(".comfy-launch"), comfyLabel = bar.querySelector<HTMLElement>(".comfy-launch-label");
       if (!tabs || !scroll || !brand || !label || !comfy || !comfyLabel) return;
       const css = getComputedStyle(bar), comfyCss = getComputedStyle(comfy);
-      const children = [...bar.children];
+      const children = [...bar.children].flatMap(child => child.classList.contains("tb-extra-wrap") && getComputedStyle(child).display === "contents"
+        ? [...(child.querySelector(".tb-extra-menu")?.children ?? [])] : [child]);
       // 隐藏文字仍保留自然 scrollWidth，宽窄两种状态使用同一份完整尺寸，避免来回跳动。
       const brandWidth = 24 + 9 + label.scrollWidth;
       const comfyWidth = comfyLabel.scrollWidth + parseFloat(comfyCss.getPropertyValue("--comfy-label-padding")) +
@@ -669,16 +902,21 @@ export function Titlebar() {
   }, []);
 
   return (
-    <div className={`titlebar${compact ? " compact" : ""}`} ref={titlebarRef} data-tauri-drag-region>
+    <div className={`titlebar${cloud ? " web-titlebar" : ""}${compact ? " compact" : ""}${workbench ? " workbench-titlebar" : ""}`} ref={titlebarRef} data-tauri-drag-region>
       <div className="brand" title="MOMO 智能画布" data-tauri-drag-region>
         <IcLogo size={24} />
         <span className="brand-label" data-tauri-drag-region>
           MOMO <span className="grad-text">智能画布</span>
         </span>
       </div>
-      <BoardTabs />
+      {workbench?.navigation}
+      {cloud?.space}
+      {(!workbench || workbench.showCanvasTools) && <BoardTabs onOpen={workbench?.onOpenBoard} projectScoped={!!workbench} />}
       <div className="spacer" data-tauri-drag-region />
-      <ComfyLaunchButton />
+      {workbench?.viewSwitcher}
+      {!cloud && <div className="tb-extra-wrap">
+      <button className="icon-btn tb-extra-trigger" type="button" aria-label="更多工具" aria-expanded={extras} onClick={() => setExtras(!extras)}>⋯</button>
+      <div className={`tb-extra-menu${extras ? " is-open" : ""}`}><ComfyLaunchButton />
       {(() => {
         // Comfy 同步入口（规格 §6.1：状态点 灰=未配置 绿=正常 蓝=有新 黄=警告 红=失败）
         const dotTitle: Record<string, string> = {
@@ -702,26 +940,48 @@ export function Titlebar() {
       })()}
       <MemFreeBtn />
       <RunLogCenter />
-      <ErrCenter />
-      <button
+      <ErrCenter /></div></div>}
+      {(!workbench || workbench.showCanvasTools) && <button
         className={`icon-btn ${agentOpen ? "on" : ""}`}
         title={(agentOpen ? "收起创作助手" : "创作助手") + hk("agent")}
         onClick={() => setAgentOpen(!agentOpen)}
       >
         <IcSparkles size={19} />
-      </button>
+      </button>}
       <RunningNodes />
-      <button className={`icon-btn ${libOpen ? "on" : ""}`} title={`资产库${hk("assets")}`} onClick={() => setLibOpen(!libOpen)}>
-        <IcLibrary size={19} />
-      </button>
-      <button
-        className={`icon-btn ${galleryOpen ? "on" : ""}`}
-        title={`生成记录${galleryCount ? `（${galleryCount}）` : ""}${hk("gallery")}`}
-        onClick={() => setGalleryOpen(!galleryOpen)}
-      >
-        <IcGallery size={19} />
-      </button>
-      {(() => {
+      {(!workbench || workbench.showCanvasTools) && <>
+        <button
+          className={`icon-btn ${workbench ? "tb-tool-label" : ""} ${(workbench?.onAssets ? workbench.assetsOpen : libOpen) ? "on" : ""}${assetDropHover ? " is-drop-target" : ""}`}
+          title={`资产库${hk("assets")}（也可将素材拖放到此处收藏入库）`}
+          onClick={workbench?.onAssets ?? (() => setLibOpen(!libOpen))}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("momo/asset-id")) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              if (!assetDropHover) setAssetDropHover(true);
+            }
+          }}
+          onDragLeave={() => setAssetDropHover(false)}
+          onDrop={(e) => {
+            setAssetDropHover(false);
+            const assetId = e.dataTransfer.getData("momo/asset-id");
+            if (assetId) {
+              e.preventDefault();
+              const item = useAssets.getState().items?.find((it) => it.id === assetId);
+              useAssets.getState().patchItem?.(assetId, { fav: true });
+              toast(`已将「${item?.name ?? "素材"}」存入全局资产库`, "ok");
+            }
+          }}
+        >
+          <IcLibrary size={19} />{workbench && <span>素材</span>}
+        </button>
+        <button className={`icon-btn ${workbench ? "tb-tool-label" : ""} ${galleryOpen ? "on" : ""}`}
+          title={`生成记录${galleryCount ? `（${galleryCount}）` : ""}${hk("gallery")}`} aria-pressed={workbench ? galleryOpen : undefined}
+          onClick={workbench?.onResults ?? (() => setGalleryOpen(!galleryOpen))}>
+          <IcGallery size={19} />{workbench && <span>结果</span>}
+        </button>
+      </>}
+      {!cloud && (() => {
         // 三态轮换：云白 → 深空蓝 → 深邃黑 → 云白
         const Icon = theme === "light" ? IcSun : theme === "dark" ? IcMoon : IcBlack;
         const title =
@@ -734,7 +994,10 @@ export function Titlebar() {
           <button
             className="icon-btn"
             title={title + hk("theme")}
-            onClick={() => update("theme", theme === "light" ? "dark" : theme === "dark" ? "black" : "light")}
+            onClick={(event) => {
+              const nextTheme = theme === "light" ? "dark" : theme === "dark" ? "black" : "light";
+              triggerThemeWithRipple(event, () => update("theme", nextTheme));
+            }}
           >
             <Icon size={19} />
           </button>
@@ -743,6 +1006,7 @@ export function Titlebar() {
       <button className="icon-btn" title={`设置${hk("settings")}`} onClick={() => openSettings()}>
         <IcGear size={19} />
       </button>
+      {cloud?.account}
       {isTauri ? (
         <div className="win-ctrls">
           <button title="最小化" onClick={() => void call("minimize")}>

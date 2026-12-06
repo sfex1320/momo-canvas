@@ -12,6 +12,8 @@ import { uid, errMsg } from "../../../core/utils";
 import { SecHelp } from "../shared";
 import { LocalMcpCard } from "../LocalMcpCard";
 import { SetCard, SetPage } from "../SetUI";
+import { getPlatformCapabilities } from "../../../platform/env";
+import { LOCAL_MCP_HOSTS, type LocalMcpHost } from "../../../core/services/localMcpHosts";
 
 export function McpTab() {
   const settings = useSettings((s) => s.settings);
@@ -25,6 +27,12 @@ export function McpTab() {
 
   const servers = settings.mcp.servers;
   const patch = (next: McpServerCfg[]) => update("mcp", { ...settings.mcp, servers: next });
+  const desktop = getPlatformCapabilities().nativeDesktopIntegrations;
+  const addHost = (kind: LocalMcpHost) => {
+    const host = LOCAL_MCP_HOSTS[kind];
+    patch([...servers, { id: uid(6), localHost: kind, name: host.title, url: host.url, enabled: false }]);
+    setLastTest(`已添加「${host.title}」。启动宿主后可测试连接并启用。`);
+  };
 
   /** 「Authorization: Bearer xxx」单行鉴权头 → headers（写回时也渲染成单行） */
   const headerLine = (s: McpServerCfg) => {
@@ -57,7 +65,7 @@ export function McpTab() {
     setLastTest("");
     try {
       const r = await testMcpServer(s);
-      setLastTest(r.ok ? `「${s.name}」连接成功，发现 ${r.toolCount} 个工具（已注册进创作助手）` : `「${s.name}」连接失败：${r.error}`);
+      setLastTest(r.ok ? `「${s.name}」连接成功，发现 ${r.toolCount} 个可用工具${s.enabled ? "" : "，启用后可在创作助手调用"}` : `「${s.name}」连接失败：${r.error}`);
     } catch (e) {
       setLastTest(`「${s.name}」连接失败：${errMsg(e)}`);
     } finally {
@@ -68,11 +76,19 @@ export function McpTab() {
   return (
     <SetPage title="MCP 工具" desc="让外部 Agent 连接 MOMO，或为创作助手接入外部工具。">
       <LocalMcpCard />
+      {desktop && <SetCard title="本机工具接入" desc="连接正在本机运行的工具宿主。创作助手会在调用前显示操作与参数。">
+        <div className="mcp-add-fields">
+          {(Object.keys(LOCAL_MCP_HOSTS) as LocalMcpHost[]).map(kind => <button className="btn sm" key={kind}
+            disabled={servers.some(server => server.localHost === kind)} onClick={() => addHost(kind)}>
+            <IcPlus size={13} />{LOCAL_MCP_HOSTS[kind].title}
+          </button>)}
+        </div>
+      </SetCard>}
       <SetCard
         title="外部工具服务器"
         badge={<span className="set-badge dim">{servers.length} 个</span>}
         desc="接入外部 MCP 服务器后，创作助手即可调用它的工具。"
-        help={<>只支持 Streamable HTTP 端点（形如 https://…/mcp 的地址）；本地 stdio 服务器暂不支持。<br /><br />连接成功后工具按「服务器·工具名」注册（mcp__ 前缀），只读性质：它们作用于你配置的外部服务，不能写 MOMO 数据，也不能触发扣费。鉴权头支持一行「Header: 值」，如 Authorization: Bearer xxx。</>}
+        help={<>填写 Streamable HTTP 端点。外部工具可能读取或操作对应的应用，请连接可信的宿主。鉴权头可填一行 Header。</>}
       >
         {servers.length ? (
           <div className="mcp-servers">
@@ -118,6 +134,7 @@ export function McpTab() {
                     value={headerLine(s)}
                     onChange={(e) => patch(servers.map((x) => (x.id === s.id ? { ...x, headers: parseHeader(e.target.value) } : x)))}
                   />
+                  {s.localHost && <p className="set-hint">{LOCAL_MCP_HOSTS[s.localHost].title}，可用操作将在助手中确认。 <a href={LOCAL_MCP_HOSTS[s.localHost].source} target="_blank" rel="noreferrer">宿主说明</a></p>}
                   {st?.state === "error" ? <p className="set-hint warn">{(st.error ?? "").slice(0, 120)}</p> : null}
                 </div>
               );

@@ -12,7 +12,8 @@ const task = (kind, data = {}, extra = {}) => ({ id: 'derived', kind, data, goal
 const draft = (...tasks) => ({ summary: '派生能力测试', assumptions: [], questions: [], tasks });
 const validate = (...tasks) => validateAgentPlan(draft(...tasks), ['source']);
 assert.equal(validate(task('enhanceLocal', { target: '4k', engine: 'local' })).tasks[0].kind, 'enhanceLocal'); checks++;
-for (const engine of ['local', 'vector', 'seedvr', 'model']) { assert.equal(validate(task('enhanceLocal', { target: { longEdge: 3840 }, engine })).tasks[0].data.engine, engine); checks++; }
+for (const engine of ['local', 'vector', 'vosr', 'model']) { assert.equal(validate(task('enhanceLocal', { target: { longEdge: 3840 }, engine })).tasks[0].data.engine, engine); checks++; }
+assert.throws(() => validate(task('enhanceLocal', { target: '4k', engine: 'seedvr' })), /SeedVR2 图片增强已下架.*vosr.*local/); checks++;
 const modelData = { target: '4k', engine: 'model', modelId: 'fixed::image', imageModelId: 'fixed::image', modelFocus: 'flat' };
 assert.deepEqual(validate(task('enhanceLocal', modelData)).tasks[0].data, { contentMode: 'auto', ...modelData }); checks++;
 assert.equal(validate(task('enhanceLocal', { factor: 2 })).tasks[0].data.factor, 2); checks++;
@@ -31,11 +32,19 @@ assert.throws(() => validate(prompt, task('vectorize', {}, { dependsOn: ['prompt
 const image = task('imageGen', { prompt: '图片' }, { id: 'image', inputs: [] });
 assert.equal(validate(image, task('enhanceLocal', { target: '4k' }, { dependsOn: ['image'], inputs: [] })).tasks.length, 2); checks++;
 const resources = { skills: [], comfyTemplates: [], imageNodeIds: ['source'] };
-assert.throws(() => validateAgentPlanResources(validate(task('enhanceLocal', { engine: 'seedvr', target: '4k' })), resources), /SeedVR2|队列|显存/); checks++;
-for (const seedvr of [{ available: false, reason: 'ComfyUI 离线' }, { available: false, reason: '队列忙' }]) {
-  assert.throws(() => validateAgentPlanResources(validate(task('enhanceLocal', { engine: 'seedvr', target: '4k' })), { ...resources, seedvr }), /离线|队列/); checks++;
+assert.throws(() => validateAgentPlanResources(validate(task('enhanceLocal', { engine: 'vosr', target: '4k' })), resources), /VOSR|队列|显存/); checks++;
+for (const vosr of [{ available: false, reason: 'ComfyUI 离线' }, { available: false, reason: '队列忙' }]) {
+  assert.throws(() => validateAgentPlanResources(validate(task('enhanceLocal', { engine: 'vosr', target: '4k' })), { ...resources, vosr }), /离线|队列/); checks++;
 }
-assert.doesNotThrow(() => validateAgentPlanResources(validate(task('enhanceLocal', { engine: 'seedvr', target: '4k' })), { ...resources, seedvr: { available: true } })); checks++;
+assert.doesNotThrow(() => validateAgentPlanResources(validate(task('enhanceLocal', { engine: 'vosr', target: '4k' })), { ...resources, vosr: { available: true } })); checks++;
+// 资源检查也须拒绝绕过规划校验的旧图片请求；本机可用不能重新开放下架方式。
+for (const available of [false, true]) {
+  assert.throws(() => validateAgentPlanResources(draft(task('enhanceLocal', { engine: 'seedvr', target: '4k' })), { ...resources, seedvr: { available } }), /SeedVR2 图片增强已下架.*vosr.*local/); checks++;
+}
+const video = validate(task('videoEnhance', { resolution: 1080, keepAudio: true }));
+const videoResources = { ...resources, imageNodeIds: [], videoNodeIds: ['source'] };
+assert.doesNotThrow(() => validateAgentPlanResources(video, { ...videoResources, seedvr: { available: true } })); checks++;
+assert.throws(() => validateAgentPlanResources(video, { ...videoResources, seedvr: { available: false, reason: 'ComfyUI 离线' } }), /视频放大.*离线/); checks++;
 assert.throws(() => validateAgentPlanResources(validate(task('vectorize')), { ...resources, imageNodeIds: [] }), /图片/); checks++;
 assert.throws(() => validateAgentPlanResources(validate(task('enhanceLocal', { target: { longEdge: 32768 } })), { ...resources, imageSizes: { source: { w: 1000, h: 1000 } } }), /安全上限/); checks++;
 assert.throws(() => validateAgentPlanResources(validate(task('enhanceLocal', { factor: 16 })), { ...resources, imageSizes: { source: { w: 4000, h: 3000 } } }), /安全上限/); checks++;
@@ -54,4 +63,10 @@ const landed = { id: 'run', boardId: 'board', modelsSignature: 'models', context
 landingModule.exports.validateAgentNodes(landed); assert.equal(board.nodes.length, 1); checks++;
 landingModule.exports.applyAgentNodes(landed); assert.deepEqual(board.nodes.map(n => n.id), ['source', 'run_up', 'run_vec']); assert.equal(board.nodes[1].data.factor, 2); assert.equal(board.nodes[1].data.agentFactorTarget, '4k'); assert.equal(board.nodes[2].data.preset, 'line-art'); assert.deepEqual(board.edges.map(e => [e.source, e.target]), [['source', 'run_up'], ['run_up', 'run_vec']]); checks += 5;
 const nodeSnapshot = JSON.stringify(board.nodes); assert.throws(() => landingModule.exports.applyAgentNodes(landed), /已存在|重复/); assert.equal(JSON.stringify(board.nodes), nodeSnapshot); checks += 2;
+const edgeSnapshot = JSON.stringify(board.edges);
+assert.throws(() => {
+  const rejected = { ...landed, tasks: validate(task('enhanceLocal', { target: '4k', engine: 'seedvr' })).tasks };
+  landingModule.exports.applyAgentNodes(rejected);
+}, /SeedVR2 图片增强已下架.*vosr.*local/);
+assert.equal(JSON.stringify(board.nodes), nodeSnapshot); assert.equal(JSON.stringify(board.edges), edgeSnapshot); checks += 3;
 console.log(`PASS ${checks} derived plan checks`);

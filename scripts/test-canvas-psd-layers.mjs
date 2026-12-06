@@ -33,8 +33,9 @@ await test('当前成员隐藏状态与隐藏参考层保留，不补回已删�
 await test('普通选中节点按实际图片内容尺寸排版，父组坐标只加一次', async () => {
   const nodes = [n('group', 'group', 100, 200, {}), n('bg', 'image', 0, 0, { name: '背景', src: background }, 'group'), n('subject', 'image', 400, 30, { name: '主体', src: subject }, 'group')];
   const result = await collectCanvasPsdLayers(nodes, ['subject', 'group']);
-  assert.equal(result.width, 661); assert.equal(result.height, 422); assert.deepEqual(result.layers.map(l => l.name), ['背景', '主体']);
-  assert.equal(Math.round(result.layers[1].box[0] * result.width), 400); assert.equal(Math.round(result.layers[1].box[1] * result.height), 30);
+  assert.equal(result.width, 101); assert.equal(result.height, 65); assert.deepEqual(result.layers.map(l => l.name), ['背景', '主体']);
+  assert.equal(Math.round(result.layers[1].box[0] * result.width), 61); assert.equal(Math.round(result.layers[1].box[1] * result.height), 5);
+  assert.match(result.resolutionNote, /按原图分辨率导出.*101×65/);
 });
 await test('文字说明生成独立文字层，无字体仍保留位图及可说明的原文', async () => {
   const result = await collectCanvasPsdLayers([n('words', 'note', 0, 0, { text: '秋日限定\n限定美好' })], ['words']);
@@ -87,9 +88,14 @@ await test('视频和失效选区明确拒绝，不冒充完成海报', async ()
   await assert.rejects(collectCanvasPsdLayers([n('v', 'video', 0, 0, { src: 'test.mp4' })], ['v']), /视频|支持/);
   await assert.rejects(collectCanvasPsdLayers([], ['missing']), /不存在|删除|选中/);
 });
-await test('超过128层或画布内存上限明确拒绝，不静默裁图', async () => {
+await test('超过128层仍拒绝，超大普通布局整体缩小并说明，不静默裁图', async () => {
   const nodes = Array.from({ length: 129 }, (_, i) => n('n' + i, 'image', i * 10, 0, { src: subject }));
   await assert.rejects(collectCanvasPsdLayers(nodes, nodes.map(n => n.id)), /128|图层/);
-  await assert.rejects(collectCanvasPsdLayers([n('a', 'image', 0, 0, { src: subject }), n('b', 'image', 9000, 0, { src: subject })], ['a', 'b']), /8192|尺寸|上限/);
+  const bounded = await collectCanvasPsdLayers([n('a', 'image', 0, 0, { src: subject }), n('b', 'image', 9000, 0, { src: subject })], ['a', 'b']);
+  assert.equal(bounded.width, 1418); assert.equal(bounded.height, 60);
+  assert.match(bounded.resolutionNote, /按原图分辨率导出/);
+  const huge = await collectCanvasPsdLayers([n('a', 'image', 0, 0, { src: subject }), n('b', 'image', 90000, 0, { src: subject })], ['a', 'b']);
+  assert.equal(huge.width, 8192); assert.ok(huge.height > 0 && huge.width * huge.height <= 24_000_000);
+  assert.match(huge.resolutionNote, /为不超过 PSD 尺寸上限，已缩小到/);
 });
 await writeFile(join(evidence, 'result.json'), JSON.stringify({ status: 'PASS', checks, newModelCalls: 0 }, null, 2));

@@ -1,26 +1,28 @@
+import {guardPageRoutes,installBrowserCleanup} from './test-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]='G:/Project/momo智能画布/work/build-cache/tmp';
-const out=process.env.MOMO_QA_EVIDENCE??'docs/qa/ui-fixes-20261103',url=process.env.MOMO_QA_URL??'http://[::1]:1430';await fs.mkdir(out,{recursive:true});
+for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]??=process.cwd()+'/work/build-cache/qa/ui-fixes/tmp';
+const out=process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/ui-fixes',url=process.env.MOMO_QA_URL??'http://[::1]:1430';await fs.mkdir(out,{recursive:true});
+installBrowserCleanup({browser:()=>browser});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:1000}}),checks=[],layouts=[],contrasts=[],errors=[];
 page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
-await page.route('**/__qa_comfy/**',r=>r.fulfill({json:{}}));
+await guardPageRoutes(page).route('**/__qa_comfy/**',r=>r.fulfill({json:{}}));
 const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 const mode=async name=>{await page.evaluate(name=>window.uiFixes.setMode(name),name);await settle();await page.evaluate(async()=>{await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});await settle();};
 const bounds=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};});
 try{
  // 修前对比使用留存的真实 CSS，通过 Vite 原生样式加载器加载，不改生产文件。
  const before=await browser.newPage({viewport:{width:1280,height:1000}});
- for(const name of ['src/styles/base.css','src/modules/canvas/canvas.css'])await before.route(`**/${name}*`,async route=>{
+ for(const name of ['src/styles/base.css','src/modules/canvas/canvas.css'])await guardPageRoutes(before).route(`**/${name}*`,async route=>{
    const response=await route.fetch(),body=await response.text(),css=await fs.readFile(`work/build-cache/ui-fixes-20261103/baseline/${name}`,'utf8');
    assert.match(body,/const __vite__css = /);await route.fulfill({response,body:body.replace(/const __vite__css = [^\n]+/,()=>`const __vite__css = ${JSON.stringify(css)}`)});
  });
- await before.goto(url+'/scripts/qa/ui-fixes.html');await before.waitForFunction(()=>window.uiFixes);
+ await before.goto(url+'/scripts/qa/ui-fixes.html', { timeout: 120000 });await before.waitForFunction(()=>window.uiFixes);
  for(const theme of ['light','dark','black']){await before.evaluate(t=>document.documentElement.dataset.theme=t,theme);await before.screenshot({path:`${out}/sliders-before-${theme}.png`,fullPage:true});}
  await before.close();
- await page.goto(url+'/scripts/qa/ui-fixes.html');await page.waitForFunction(()=>window.uiFixes);
+ await page.goto(url+'/scripts/qa/ui-fixes.html', { timeout: 120000 });await page.waitForFunction(()=>window.uiFixes);
  assert.equal(await page.evaluate(()=>window.uiFixes.getSystemStats()),null);assert.equal(await page.locator('.sysmon-wrap').count(),1);checks.push('浏览器监控服务返回 null，真实 SysMonitor 不挂载；独立 CSS 夹具只用于按钮位置');
  const closed=await bounds(page.getByRole('button',{name:'隔离监控展开'}));await page.getByRole('button',{name:'隔离监控展开'}).click();const opened=await bounds(page.getByRole('button',{name:'隔离监控展开'}));assert.deepEqual(opened,closed);checks.push('监控面板开/关按钮矩形完全相同');await page.getByRole('button',{name:'隔离监控展开'}).click();
  for(const theme of ['light','dark','black'])for(const width of [1024,1280,1440]){

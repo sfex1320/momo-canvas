@@ -1,5 +1,6 @@
 // P18-G2：真实纯模块与能力工厂；无网络、模型、桌面数据或历史夹具依赖。
 import assert from 'node:assert/strict';
+import { isolateLocalGoalTemplates } from './qa/agent-test-support.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
@@ -77,6 +78,7 @@ let decisionApi;
 async function decisionModule(){
   if(decisionApi)return decisionApi;
   const result=await build({stdin:{contents:"export {runAgentGoalSupervisor,assertDistinctAgentGoalOptions} from './src/core/agentRuntime/goalSupervisor';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'隔离规划副作用',setup(b){
+    isolateLocalGoalTemplates(b);
     b.onResolve({filter:/goalPlan$/},()=>({path:'plan-boundary',namespace:'g2-wait'}));
     b.onLoad({filter:/.*/,namespace:'g2-wait'},()=>({contents:"export const appendAgentGoalPlan=()=>{throw Error('禁止规划写入')};export const freezeAgentGoalManifest=()=>{throw Error('禁止冻结写入')};export const verifyAgentGoalCompletion=()=>{throw Error('禁止完成写入')};export const agentGoalCurrentPassedTexts=()=>{throw Error('禁止交付证据查询')};",loader:'ts'}));
   }}]});

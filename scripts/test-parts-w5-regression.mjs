@@ -1,3 +1,5 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P11-W5：顺序运行全部拆件回归；仅在 G 盘快照适配启动、缓存和产物路径，保留断言。 */
 import {spawn,execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -107,7 +109,7 @@ async function copyLogs(source,dest){await walk(source,async file=>{if(!file.end
 async function execute(root,script,kind){
  const name=script.split('/').at(-1).replace('.mjs',''),evidence=join(runRoot,kind+'-evidence',name);await mkdir(evidence,{recursive:true});let server;
  try{
-  if(shared.has(script)){const require=createRequire(import.meta.url),{createServer}=await import(pathToFileURL(require.resolve('vite')).href);server=await createServer({root,configLoader:'runner',cacheDir:join(cache,'vite',runId,kind),server:{host:'::1',port,strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});await server.listen();}
+  if(shared.has(script)){const require=createRequire(import.meta.url),{createServer}=await import("./qa/test-lifecycle.mjs");server=await createServer({root,configLoader:'runner',cacheDir:join(cache,'vite',runId,kind),server:{host:'::1',port,strictPort:true,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});await server.listen();}
   console.log(`开始 ${kind} ${script}`);const logFile=join(logDir,kind+'-'+name+'.log');
   const result=await command(process.execPath,[join(root,script)],{cwd:root,childEnv:{...env,MOMO_QA_EVIDENCE:evidence},logFile});
   console.log(`结束 ${kind} ${script}: exit=${result.exitCode} ${result.seconds.toFixed(1)}s`);
@@ -134,3 +136,5 @@ await save();
 const counts=report.results.reduce((out,row)=>(out[row.classification]=(out[row.classification]??0)+1,out),{});
 if(report.results.some(row=>row.current.exitCode!==0))process.exitCode=1;
 console.log(JSON.stringify({complete:report.complete,counts,report:reportFile},null,2));
+
+await finishSuite(process.exitCode??0);

@@ -107,11 +107,11 @@ export function AspectSelector({
             </button>
           ))}
         </div>
+        {!qualityNotice ? <>
         <div className="gp-sec-title">质量</div>
         <div className="gp-seg">
           {gptQualities(model).map((q) => (
             <button
-              disabled={Boolean(qualityNotice)}
               key={q.value}
               className={(quality ?? "auto") === q.value ? "on" : ""}
               onClick={() => patch({ quality: q.value })}
@@ -120,7 +120,7 @@ export function AspectSelector({
             </button>
           ))}
         </div>
-        {qualityNotice && <p className="gp-hint">{qualityNotice}</p>}
+        </> : quality && quality !== "auto" ? <div className="gp-foot" role="status">此模型不支持：生成质量（原值保留，不发送）。</div> : null}
       </>
     );
   }

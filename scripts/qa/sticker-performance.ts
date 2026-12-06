@@ -66,7 +66,7 @@ async function compare() {
     const rendered = await renderCaption(cell.src, { text: settings.captions[index], position: 'bottom', captionStyle: settings.captionStyle });
     const pixels = await readImagePixels(rendered.src); let transparent = 0;
     for (let p = 3; p < pixels.data.length; p += 4) if (pixels.data[p] < IMAGE_OPAQUE_ALPHA) transparent++;
-    expected.push({ ...cell, src: rendered.src, transparentRatio: transparent / (pixels.width * pixels.height), caption: { text: settings.captions[index], fontUsed: rendered.fontUsed, fontSize: rendered.fontSize, box: rendered.box, captionStyle: settings.captionStyle, ...(rendered.fontFallback !== undefined ? { fontFallback: rendered.fontFallback } : {}) } });
+    expected.push({ ...cell, src: rendered.src, transparentRatio: transparent / (pixels.width * pixels.height), caption: { text: settings.captions[index], fontUsed: rendered.fontUsed, fontSize: rendered.fontSize, box: rendered.box, lines: rendered.lines, color: '#ffffff', strokeColor: '#000000', strokeWidth: settings.captionStyle === 'cartoon' ? .22 : .14, bold: true, captionStyle: settings.captionStyle, ...(rendered.fontFallback !== undefined ? { fontFallback: rendered.fontFallback } : {}) } });
     await wait();
   }
   const rows = [];

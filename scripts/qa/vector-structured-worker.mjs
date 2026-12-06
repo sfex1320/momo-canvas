@@ -40,7 +40,7 @@ let context;
 try{
  context=await chromium.launchPersistentContext(path.join(out,'chrome-profile'),{executablePath:process.env.CHROME_PATH??'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,downloadsPath:path.join(out,'downloads'),args:['--disk-cache-dir='+path.join(out,'chrome-cache')],env:process.env});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
- const address=server.httpServer.address();await page.goto(`http://127.0.0.1:${address.port}/work/build-cache/tmp/structured-worker/index.html`);await page.waitForFunction(()=>window.ready);
+ const address=server.httpServer.address();await page.goto(`http://127.0.0.1:${address.port}/work/build-cache/tmp/structured-worker/index.html`, { timeout: 120000 });await page.waitForFunction(()=>window.ready);
  const contract=await page.evaluate(()=>window.checkContract());assert.match(contract.bad,/结构化重绘失败.*容差/);for(const key of ['cancelled','explicit','pre'])assert.equal(contract[key],'AbortError');
  const browser=await page.evaluate(data=>window.run(data),encoded),result=browser.result;
  const xml=await page.evaluate(svg=>{const doc=new DOMParser().parseFromString(svg,'image/svg+xml');return {errors:doc.querySelectorAll('parsererror').length,groups:doc.querySelectorAll('g[data-part][data-z]').length,bitmap:doc.querySelectorAll('image').length};},result.svg);

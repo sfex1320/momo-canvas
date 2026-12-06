@@ -22,7 +22,14 @@ try{
  await page.goto(origin+'/scripts/qa/p9d.html');await page.waitForFunction(()=>window.p9d);await page.locator('.a-card').waitFor();
  await check('资产原图支持滚轮、拖动、按钮、双击、键盘与夹边，拖动不会关闭预览',async()=>{
   await open();assert.equal(await page.locator('.ap-stage img').getAttribute('src'),await page.evaluate(()=>window.p9d.stores.useAssets.getState().items[0].path));
-  const img=page.locator('.ap-stage img'),box=await img.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,-120);await settle();assert.equal(await scale(),120);
+  const img=page.locator('.ap-stage img'),box=await img.boundingBox();
+  const anchor={x:box.x+box.width*.73,y:box.y+box.height*.32};
+  await page.mouse.move(anchor.x,anchor.y);await page.mouse.wheel(0,-120);await settle();
+  const enlarged=await img.boundingBox();
+  assert.ok(Math.abs(enlarged.x+enlarged.width*.73-anchor.x)<1);
+  assert.ok(Math.abs(enlarged.y+enlarged.height*.32-anchor.y)<1);
+  await page.keyboard.press('0');
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,-120);await settle();assert.equal(await scale(),120);
   const b=page.locator('.a-preview .lb-zoom');await b.getByRole('button',{name:'放大',exact:true}).click();assert.equal(await scale(),144);
   await page.mouse.move(480,400);await page.mouse.down();await page.mouse.move(560,460,{steps:8});await page.mouse.up();await settle();assert.equal(await page.locator('.a-preview').count(),1);const moved=await transform();assert.ok(Math.abs(moved.x)>1||Math.abs(moved.y)>1);
   await page.mouse.move(400,400);await page.mouse.down();await page.mouse.move(1150,850,{steps:6});await page.mouse.up();const clamped=await transform();assert.ok(Math.abs(clamped.x)<=Math.max(0,(clamped.w*clamped.s-clamped.sw)/2)+1);assert.ok(Math.abs(clamped.y)<=Math.max(0,(clamped.h*clamped.s-clamped.sh)/2)+1);

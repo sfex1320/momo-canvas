@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
+const require=createRequire(import.meta.url);const {build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+
+const out=path.resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/ux-h/adapter-test');await mkdir(out,{recursive:true});
+const runtime={projects:[],skills:[{id:'compiler',enabled:true,purpose:'compile-video-prompt',name:'User Compiler',version:'1',instructionFingerprint:'trace',instructions:'rule',contexts:['director.project'],variables:[]}],queue:[],calls:[],errors:[],beforeReturn:null,streamSignals:[],hangStream:false,commands:[]};
+globalThis.__uxhAdapter=runtime;
+const global='const r=globalThis.__uxhAdapter;';
+const modules={
+  'runControl':`${global}export const trackRunCommand=async(a,b,f)=>{r.commands.push({label:a,...b});return f();};export const useRunTasks={getState:()=>({tasks:[]})};export const updateTask=()=>{};`,
+  'services/llm':`${global}export async function chatOnce(card,system,user){r.calls.push({system,user});const next=r.queue.shift();if(next instanceof Error)throw next;if(r.beforeReturn)await r.beforeReturn();return next;}export async function chatStream(card,messages,opts){r.streamSignals.push(opts.signal);if(r.hangStream)return new Promise((resolve,reject)=>{if(opts.signal?.aborted)reject(opts.signal.reason);else opts.signal?.addEventListener("abort",()=>reject(opts.signal.reason),{once:true});});return {text:await chatOnce(card,opts.system,JSON.stringify(messages))};}`,
+  'stores/settingsStore':`export const resolveModelCard=()=>({id:'mock',model:'mock'});`,
+  'stores/directorStore':`${global}export const useDirector={getState:()=>({getById:id=>r.projects.find(p=>p.id===id),updateProject:(id,patch)=>{const i=r.projects.findIndex(p=>p.id===id);r.projects[i]={...r.projects[i],...patch};}})};`,
+  'stores/skillStore':`${global}export const useSkills={getState:()=>({skills:r.skills,init:async()=>{},getById:id=>r.skills.find(s=>s.id===id)})};`,
+  'stores/uiStore':`${global}export const useUi={getState:()=>({directorProjectId:'p',toast:()=>{}})};export const pushError=(...a)=>r.errors.push(a);`,
+  'skillEngine':`export const prepareSkillReferences=async s=>s;export const SKILL_REFERENCE_BUDGET_CHARS=32000;`,
+  'studio/skillRoute':`${global}export const planningSkillSystem=()=> 'story rules';export const prepareProjectSkillReferences=async()=>{};export const routeCtxOfRecipe=()=>({engine:'local'});export const routeSkillBindings=()=>r.skills.map(s=>({binding:{skillId:s.id,values:{}},system:s.instructions,skillName:s.name,purpose:s.purpose,usedReferences:['ref-en.txt'],omittedReferences:[],warnings:[]}));`,
+  'directorRecipeSupport':`export const directorRecipeForTemplate=()=>({});`,
+  'directorRefs':`export const refsNoteFromSnapshot=()=>'';export const effectiveSlots=()=>[];export const resolveSlotMedia=async()=>null;`,
+  'studio/authoring':`export const selectedDefinitions=()=>[];`,
+  'directorContinuity':`export const markStaleCapsules=()=>{};`,
+  'studio/microRef':`export const ensureMicroReference=()=>{};`,
+  'studio/h3ValidatorSettings':`export const useH3ValidatorSettings={getState:()=>({init:async()=>{},enabledFor:()=>({})})};`,
+  'studio/h3Validation':`export const h3ReferenceSnapshot=()=>({slots:[]});export const validateProjectSegment=(p,s)=>s.promptOverride?.startsWith('subject_definitions:')?[]:[{validatorId:'h3-structure',ruleId:'H3-STRUCTURE',severity:'error',message:'第一行缺少 subject_definitions:',autoFixable:true,line:1}];`,
+};
+await build({entryPoints:['src/core/studio/h3FirstStep.ts'],outfile:path.join(out,'adapter.mjs'),bundle:true,format:'esm',platform:'node',plugins:[{name:'isolated-boundaries',setup(b){b.onResolve({filter:/.*/},a=>{const n=(a.path.startsWith('.')?path.resolve(path.dirname(a.importer),a.path):a.path).replaceAll('\\','/').replace(/\.ts$/,'');const key=Object.keys(modules).find(k=>n.endsWith('/'+k));return key?{path:key,namespace:'uxh'}:undefined;});b.onLoad({filter:/.*/,namespace:'uxh'},a=>({contents:modules[a.path],loader:'js'}));}}]});
+const api=await import(pathToFileURL(path.join(out,'adapter.mjs')).href);
+const valid='subject_definitions:\nA person.\nsummary:\nWalk.\nretention_analysis:\nNone.\ndetailed_description:\n00:00.000-00:08.000 A person walks.\noverall_soundscape:\nWind.\nnon_diegetic_music:\nNone.';
+const reset=(extra={})=>{runtime.calls=[];runtime.errors=[];runtime.queue=[];runtime.beforeReturn=null;runtime.streamSignals=[];runtime.hangStream=false;runtime.commands=[];runtime.projects=[{id:'p',targetDurationSec:16,characters:[],scenes:[{id:'sc',location:'room',segments:[{id:'a',sceneId:'sc',durationSec:8,summary:'walking',dialogue:[],shots:[{id:'sh',startSec:0,endSec:8,action:'walk'}],...extra}]}],recipes:[{id:'h3',engine:'comfy',mode:'r2v'}],defaultRecipeId:'h3',skillBindings:[{skillId:'compiler',enabled:true,values:{}}]}];};
+reset();runtime.queue=['private preface\ninvalid H3 draft',valid,valid,valid];
+let report=await api.runH3FirstStep('p');
+assert.equal(report.ok,1);assert.equal(report.segments[0].corrected,true);assert.equal(runtime.calls.length,4);assert.match(runtime.calls[2].user,/第一行缺少 subject_definitions/);assert.equal(runtime.projects[0].promptRevisions.length,2);assert.match(runtime.projects[0].promptRevisions[0].note,/ref-en.txt/);
+reset();runtime.queue=['bad nonempty draft',valid,'still invalid',valid];report=await api.runH3FirstStep('p');assert.equal(report.failed,1);assert.equal(runtime.calls.length,4,'最多纠正一次');
+reset({locked:true,locks:{structure:false,executionEn:false,reviewZh:false}});runtime.queue=[valid,valid];report=await api.runH3FirstStep('p');assert.equal(report.ok,1,'显式解锁优先旧 locked');
+reset();const ac=new AbortController();runtime.queue=[valid];runtime.beforeReturn=()=>ac.abort();report=await api.runH3FirstStep('p',{signal:ac.signal});assert.equal(report.cancelled,true);assert.equal(runtime.projects[0].scenes[0].segments[0].promptOverride,undefined,'取消拒绝迟到写回');
+reset();runtime.queue=[valid];runtime.beforeReturn=()=>{runtime.projects[0].scenes[0].segments[0]={...runtime.projects[0].scenes[0].segments[0],promptOverride:'manual change'};};report=await api.runH3FirstStep('p');assert.equal(report.failed,1);assert.equal(runtime.projects[0].scenes[0].segments[0].promptOverride,'manual change');
+reset({locks:{structure:true,executionEn:false,reviewZh:false}});report=await api.runH3FirstStep('p');assert.equal(report.skipped,1);assert.equal(runtime.calls.length,0);
+reset();runtime.projects[0].scenes=[];runtime.queue=[JSON.stringify({characters:[],scenes:[{id:'scene',location:'room',segments:[{id:'seg',summary:'start',durationSec:8,shots:[],dialogue:[]}]}]})];const plan=await api.planH3Story('p','A story.');assert.equal(runtime.projects[0].scenes.length,0,'规划暂停，确认前不写');api.applyH3StoryPlan('p',plan);assert.equal(runtime.projects[0].scenes[0].segments.length,1);assert.throws(()=>api.applyH3StoryPlan('p',plan),/已有分段/);
+
+await build({entryPoints:['src/core/studio/h3Authoring.ts'],outfile:path.join(out,'manual.mjs'),bundle:true,format:'esm',platform:'node',plugins:[{name:'isolated-boundaries',setup(b){b.onResolve({filter:/.*/},a=>{const n=(a.path.startsWith('.')?path.resolve(path.dirname(a.importer),a.path):a.path).replaceAll('\\','/').replace(/\.ts$/,'');const key=Object.keys(modules).find(k=>n.endsWith('/'+k));return key?{path:key,namespace:'uxh'}:undefined;});b.onLoad({filter:/.*/,namespace:'uxh'},a=>({contents:modules[a.path],loader:'js'}));}}]});
+const manual=await import(pathToFileURL(path.join(out,'manual.mjs')).href);
+reset({h3Authoring:{zh:'中文故事',rules:''}});runtime.queue=[JSON.stringify({zh:valid,en:valid})];await manual.draftEnglishH3('p','a',new AbortController().signal);assert.match(runtime.calls[0].system,/00:00\.000-00:03\.000/);assert.equal(runtime.projects[0].promptRevisions.length,1);assert.match(runtime.projects[0].promptRevisions[0].note,/h3-skill-draft/);await manual.adoptEnglishH3('p','a');assert.equal(runtime.projects[0].promptRevisions.length,2);assert.match(runtime.projects[0].promptRevisions[1].note,/"h3-skill"/);assert.match(runtime.projects[0].promptRevisions[1].note,/ref-en.txt/);
+reset({h3Authoring:{zh:'中文故事',rules:''}});runtime.queue=[JSON.stringify({zh:valid,en:valid})];const cancelManual=new AbortController();runtime.beforeReturn=()=>cancelManual.abort();await assert.rejects(manual.draftEnglishH3('p','a',cancelManual.signal));assert.equal(runtime.projects[0].scenes[0].segments[0].h3Authoring.enDraft,undefined);
+reset({shots:[]});runtime.queue=[JSON.stringify({summary:'analyzed',durationSec:8,dialogue:[],shots:[{startSec:0,endSec:8,shotSize:'medium',camera:'still',action:'walk',audio:'wind'}]}),valid,valid];const allSignal=new AbortController().signal;const allPhases=await api.runH3FirstStep('p',{signal:allSignal});assert.equal(allPhases.ok,1);assert.equal(runtime.streamSignals.length,3,'精读、精炼和中文均走可取消流式调用');assert(runtime.streamSignals.every(signal=>signal===allSignal));
+reset();runtime.hangStream=true;const cancelFlight=new AbortController();const pending=api.runH3FirstStep('p',{signal:cancelFlight.signal});setTimeout(()=>cancelFlight.abort(),10);let timeout;const cancelled=await Promise.race([pending,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('取消后仍等待模型')),500);})]).finally(()=>clearTimeout(timeout));assert.equal(cancelled.cancelled,true);assert.equal(runtime.streamSignals[0],cancelFlight.signal,'信号传递到真实流式调用边界');assert.equal(runtime.projects[0].scenes[0].segments[0].promptOverride,undefined);
+reset();runtime.projects[0].scenes=[];runtime.hangStream=true;const cancelPlan=new AbortController();const planning=api.planH3Story('p','A story.',cancelPlan.signal);setTimeout(()=>cancelPlan.abort(),10);await assert.rejects(planning);assert.equal(runtime.streamSignals[0],cancelPlan.signal);assert.equal(runtime.commands.find(c=>c.label==='剧本拆分')?.projectId,'p');
+await writeFile(path.join(out,'result.json'),JSON.stringify({passed:true,cases:12,streamCancellation:true},null,2));
+console.log('通过：真实第一步 adapter + 真实精炼/中文链， malformed→具体错误纠正一次、仍失败、锁兼容、取消、改稿保护、规划确认；chat/存储为替身。');

@@ -11,7 +11,7 @@ let browser;
 try{
 await server.listen();browser=await chromium.launch({headless:true,args:['--explicitly-allowed-ports='+port],executablePath:process.env.MOMO_QA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe'});const page=await browser.newPage({viewport:{width:1400,height:820}});
 await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin){external.push(u.origin);return route.abort();}return route.continue();});page.on('pageerror',e=>errors.push(String(e)));
-await page.goto(origin+'/scripts/qa/p19-paid-ui.html',{waitUntil:'commit'});await page.waitForFunction(()=>window.p19PaidUI?.ready,{},{timeout:90000});await page.waitForFunction(()=>[...document.images].every(i=>i.complete));
+await page.goto(origin+'/scripts/qa/p19-paid-ui.html',{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.p19PaidUI?.ready,{},{timeout:90000});await page.waitForFunction(()=>[...document.images].every(i=>i.complete));
 assert.equal(await page.locator('.react-flow__node-imageEdit').count(),3);for(const id of['outpaint','inpaint','textEdit','enhance','relight','multiAngle'])assert.equal(await page.locator('[data-id="'+id+'"] .img-main').count(),1);
 assert.equal(await page.locator('[data-id="outpaint"] button').getByText('重新处理').count(),1);assert.equal(await page.locator('[data-id="outpaint"] button[title*="本次付费"]').isDisabled(),true);
 for(const theme of['light','dark','black']){

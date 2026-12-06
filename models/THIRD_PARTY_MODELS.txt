@@ -1,17 +1,17 @@
-MOMO Canvas 内置模型声明
-========================
+MOMO Canvas 内置超分与矢量参考模型
 
-公开发行包仅内置 scripts/production-models.json 白名单中的模型。
-这些模型由 Philip Hofmann（Helaman）发布，采用 CC BY 4.0 许可：
+LocalSR Photo S (4xLocalSRPhoto_PULSE-64x8)
+Copyright (c) 2026 Hermes Reisner. Unmodified FP32 ONNX from release v1.
+https://github.com/HerRei/localsr-models/releases/tag/v1
 
-- 4xNomosWebPhoto ESRGAN
-- 4xNomosWebPhoto RealPLKSR
-- 4xNomosUni SPAN multijpg
-- 1xDeJPG RealPLKSR OTF 60
+1x-DeJPG RealPLKSR OTF 60 (用于矢量重建高清参考)
+Philip Hofmann (Helaman), ONNX conversion by nesaorg.
+https://openmodeldb.info/models/1x-DeJPG-realplksr-otf
 
-许可全文：https://creativecommons.org/licenses/by/4.0/
-模型资料：https://openmodeldb.info/
-发行包使用 nesaorg 提供的 ONNX 转换版本，并在应用中保留模型名、架构与许可标识。
+Both model weights are provided under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
 
-UltraSharp V2 / UltraSharp V2 Lite 采用 CC BY-NC-SA 4.0，不进入公开商业发行包；
-仅当用户明确启用细节强度时按需下载使用。商用软件内置或分发前应另行取得许可。
+FFDNet Color (ffdnet-color.onnx, 可选源图结构保护去噪模型)
+Kai Zhang et al., KAIR (https://github.com/cszn/KAIR).
+SHA-256: cf0045292fb3b1ba5fd2ce6a01afb338b6bcb4388c33a0d1abd02a5de7feecb0
+Provided under the MIT License.

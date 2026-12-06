@@ -1,0 +1,3 @@
+https://potrace.sourceforge.net/download/1.16/potrace-1.16.win64.zip
+https://potrace.sourceforge.net/download/SHA1SUMS
+sha1 7e360015c8ac0e6efdffa6c26974daf65ab596e9

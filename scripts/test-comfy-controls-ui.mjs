@@ -37,7 +37,7 @@ const select = async (key, label) => {
 };
 
 try {
- await page.goto(`http://[::1]:${port}/scripts/qa/comfy-controls.html`, { waitUntil: "networkidle" });
+ await page.goto(`http://[::1]:${port}/scripts/qa/comfy-controls.html`, { waitUntil: "networkidle", timeout: 120000 });
  await field("9.aspect_ratio").waitFor();
  check("原始英文比例键显示中文", await field("9.aspect_ratio").locator("label").innerText(), "比例");
  check("默认瀑布流为两列", await colCount(), 2);

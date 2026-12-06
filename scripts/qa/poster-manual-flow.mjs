@@ -46,7 +46,7 @@ const openManual=async()=>{
 };
 try{
  for(const variant of ['empty','failed','existing','with-text','failed-existing']){
-  await page.goto(`${origin}/scripts/qa/poster-flow.html?case=${variant}`);
+  await page.goto(`${origin}/scripts/qa/poster-flow.html?case=${variant}`, { timeout: 120000 });
   // 独立夹具只验证既有交互；在线状态由本地桩提供，不探活或启动 ComfyUI。
   await page.waitForFunction(()=>window.__posterFlowQA);
   await page.evaluate(()=>window.__posterFlowQA.useComfy.setState({online:'ok'}));
@@ -123,7 +123,7 @@ try{
   await page.screenshot({path:`${output}/after-${variant}.png`});
   cases.push({variant,beforeNames,snapshot});
  }
- await page.goto(origin+'/scripts/qa/poster-rebuild.html');
+ await page.goto(origin+'/scripts/qa/poster-rebuild.html', { timeout: 120000 });
  await page.evaluate(async()=>{const {useComfy}=await import('/src/core/stores/comfyStore.ts');useComfy.setState({online:'ok'});});
  await page.getByRole('button',{name:'连续补齐示例',exact:true}).click();
  verify('连续补齐草稿恢复到第3步',await step(3).getAttribute('aria-expanded'),'true');

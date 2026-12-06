@@ -1,0 +1,103 @@
+:root[data-ui-density] {
+  --ui-density-factor: 1;
+  --ui-step: calc(var(--ui-scale) * var(--ui-density-factor));
+  --tb-h: calc(var(--ui-titlebar-base, 46px) * var(--ui-step));
+  --r-lg: calc(15px * var(--ui-step));
+  --r-md: calc(11px * var(--ui-step));
+  --r-sm: calc(8px * var(--ui-step));
+  --fs-base: calc(14px * var(--ui-step));
+  --fs-sm: calc(12.5px * var(--ui-step));
+  --fs-lg: calc(15.5px * var(--ui-step));
+  --fs-title: calc(17px * var(--ui-step));
+  --fs-11: calc(11px * var(--ui-step));
+  --fs-12: calc(12px * var(--ui-step));
+  --fs-13: calc(13px * var(--ui-step));
+  --fs-14: calc(14px * var(--ui-step));
+  --fs-16: calc(16px * var(--ui-step));
+  --fs-20: calc(20px * var(--ui-step));
+  --sp-1: calc(4px * var(--ui-step));
+  --sp-2: calc(8px * var(--ui-step));
+  --sp-3: calc(12px * var(--ui-step));
+  --sp-4: calc(16px * var(--ui-step));
+  --sp-5: calc(20px * var(--ui-step));
+  --sp-6: calc(24px * var(--ui-step));
+  --sp-8: calc(32px * var(--ui-step));
+}
+:root[data-ui-density="compact"] { --ui-density-factor: .94; }
+:root[data-ui-density="spacious"] { --ui-density-factor: 1.06; }
+
+/* 图标只跟随 --ui-icon-scale 温和调节，避免与 --ui-step 重复叠乘导致图标过小、与文字比例失衡 */
+:is(.titlebar, .set-page, .settings-nav, .canvas-toolbar, .gen-panel, .dock, .view-ctrl) :is(button, .icon-btn, .pop-trigger, .di-ic) > svg {
+  scale: var(--ui-icon-scale, 1);
+}
+
+:root[data-ui-density] .settings-nav { width: min(30vw, calc(196px * var(--ui-step))); }
+:root[data-ui-density] .settings-nav button[data-tab] { height: calc(34px * var(--ui-step)); font-size: var(--fs-13); }
+:where(.set-page, .titlebar) .btn { min-height: calc(34px * var(--ui-step)); padding-inline: var(--sp-3); font-size: var(--fs-13); }
+:where(.set-page, .titlebar) .btn.sm { min-height: calc(29px * var(--ui-step)); padding-inline: var(--sp-2); font-size: var(--fs-12); }
+
+/* Web 线上版统一视觉比例：让生成浮层、胶囊、输入框、工具条、画布标签全部和谐协调缩小 */
+:root:has(.web-titlebar) .btab {
+  height: calc(29px * var(--ui-step));
+  font-size: var(--fs-12);
+  padding: 0 6px 0 10px;
+}
+:root:has(.web-titlebar) .titlebar .icon-btn {
+  width: calc(30px * var(--ui-step));
+  height: calc(30px * var(--ui-step));
+}
+:root:has(.web-titlebar) .titlebar .icon-btn > svg {
+  width: 15px;
+  height: 15px;
+}
+:root:has(.web-titlebar) .dock .dock-item {
+  font-size: max(10.5px, var(--fs-11));
+  gap: 3px;
+}
+:root:has(.web-titlebar) .dock .dock-item .di-ic {
+  width: 26px;
+  height: 26px;
+}
+:root:has(.web-titlebar) .dock .dock-item .di-ic > svg {
+  width: 15px;
+  height: 15px;
+}
+:root:has(.web-titlebar) .gen-panel {
+  width: min(940px, calc(100% - 32px));
+}
+:root:has(.web-titlebar) .gen-panel .gd-main {
+  width: 100%;
+  padding: 10px 12px;
+  gap: 7px;
+}
+:root:has(.web-titlebar) .gen-panel textarea,
+:root:has(.web-titlebar) .gen-panel input {
+  font-size: var(--fs-13);
+}
+:root:has(.web-titlebar) .gen-panel .gd-toolbar {
+  gap: 5px;
+}
+:root:has(.web-titlebar) .gen-panel .gd-toolbar :is(.pop-trigger, button, .gp-chip, .gp-pill) {
+  min-height: calc(28px * var(--ui-step));
+  padding: 3px 9px;
+  font-size: var(--fs-12);
+  gap: 5px;
+}
+:root:has(.web-titlebar) .gen-panel .gd-toolbar :is(.pop-trigger, button) > svg {
+  width: calc(14px * var(--ui-scale, 1) * var(--ui-icon-scale, 1));
+  height: calc(14px * var(--ui-scale, 1) * var(--ui-icon-scale, 1));
+}
+:root:has(.web-titlebar) .gen-panel .gp-hint,
+:root:has(.web-titlebar) .gen-panel small {
+  font-size: var(--fs-11);
+}
+:root:has(.web-titlebar) .web-titlebar.titlebar {
+  height: calc(36px * var(--ui-scale, 1));
+  min-height: calc(36px * var(--ui-scale, 1));
+}
+:root:has(.web-titlebar) .web-titlebar :is(.icon-btn, .cloud-pill, .cloud-space, .btab) svg {
+  width: calc(14px * var(--ui-scale, 1) * var(--ui-icon-scale, 1));
+  height: calc(14px * var(--ui-scale, 1) * var(--ui-icon-scale, 1));
+}
+
+:root[data-theme="black"] :focus-visible { outline: 2px solid #c5ccda; outline-offset: 2px; }

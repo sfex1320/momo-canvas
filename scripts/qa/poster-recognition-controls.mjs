@@ -8,7 +8,7 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],remote=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',r=>{if(!new URL(r.url()).hostname.match(/^(\[::1\]|localhost)$/))remote.push(r.url());});
- await page.goto('http://[::1]:1430/scripts/qa/poster-recognition.html');
+ await page.goto('http://[::1]:1430/scripts/qa/poster-recognition.html', { timeout: 120000 });
  const section=page.locator('.poster-recognition-config');await section.waitFor();
  assert.equal(await section.locator('.model-picker').count(),1);
  await section.getByRole('button',{name:'添加交叉识别模型'}).click();

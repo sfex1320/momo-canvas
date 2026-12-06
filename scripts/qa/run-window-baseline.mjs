@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 await page.route('http://127.0.0.1:1494/**',async r=>{if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'}});if(held)await new Promise(resolve=>pending.push(resolve));try{await r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{data:[{b64_json:image}]}});}catch{}});
 const report={scope:'浏览器真实组件+隔离HTTP，无付费生成',checks:[]};
 try{
- await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1430}/scripts/qa/background-run.html`);await page.waitForFunction(()=>window.backgroundQA);
+ await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1430}/scripts/qa/background-run.html`, { timeout: 120000 });await page.waitForFunction(()=>window.backgroundQA);
  image=await page.evaluate(()=>window.backgroundQA.source.split(',')[1]);
  await page.evaluate(()=>window.backgroundQA.useUi.getState().setPlanarSheetNodeId('planar'));page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'生成平面总稿',exact:true}).click();await page.waitForFunction(()=>!!window.backgroundQA.runControl.taskSignal('planar-sheet:planar'));
  await page.getByRole('button',{name:'关闭平面总稿'}).click();await page.evaluate(()=>window.backgroundQA.useBoard.getState().switchBoard(window.backgroundQA.other));

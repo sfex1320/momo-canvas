@@ -20,7 +20,7 @@ const structureBundle=await build({stdin:{contents:[
 const browser=await chromium.launch({headless:true}),page=await browser.newPage(),results=[];
 // localhost 安全上下文供真实引擎的 WebCrypto 指纹使用；页面本身由测试隔离响应。
 await page.route('http://127.0.0.1/v2b-audit',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>V2b SVG 审计回归</title>'}));
-await page.goto('http://127.0.0.1/v2b-audit');
+await page.goto('http://127.0.0.1/v2b-audit', { timeout: 120000 });
 await page.addScriptTag({content:bundle.outputFiles[0].text});
 await page.addScriptTag({content:structureBundle.outputFiles[0].text});
 after(async()=>{await browser.close();await fs.writeFile(out+'/audit-results.json',JSON.stringify({scope:'Chromium 原生 DOMParser/XMLSerializer + 生产 auditSvg',results},null,2));});

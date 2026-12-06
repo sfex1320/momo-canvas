@@ -5,7 +5,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import ts from 'typescript';
 import {createDependencyHasher} from './compiled-fingerprint.mjs';
-import {serialModules,parallelModules,sharedServers,fixtureExcludes,producerOutputs,historicalFailures,continuousKnownFailures,policyVersion,classifyExit,classifyContinuous,runWithTimingRetry} from './p13-integ-policy.mjs';
+import {timingNamePattern,serialModules,parallelModules,sharedServers,fixtureExcludes,producerOutputs,historicalFailures,continuousKnownFailures,policyVersion,classifyExit,classifyContinuous,runWithTimingRetry} from './p13-integ-policy.mjs';
 import {dependencySchemaVersion} from './deps-hook.mjs';
 import {fingerprintParts,packFingerprintParts,expandFingerprintParts,explainFingerprint} from './cache-fingerprint.mjs';
 import {testFile,classifyOutsideFailure} from './p18-integ-discovery.mjs';
@@ -112,7 +112,7 @@ function auditResources(script,closure,group,option){
    if(/(?:\.listen|port:)\s*\(?\s*\d{4,5}/.test(line)&&!/MOMO_QA_PORT|QA_PORT/.test(line))reasons.push(file+'：固定端口');
   }
  }
- const timing=/perf|benchmark|bench|vspeed-timings|redraw-budget/.test(script);
+ const timing=timingNamePattern.test(script);
  if(timing)reasons.push('计时/性能测量独占');if(native)reasons.push('真实环境或原生编译独占');
  return {lane:reasons.length?'serial':browser?'browser':'cpu',audit:sort(reasons),timing,browser};
 }

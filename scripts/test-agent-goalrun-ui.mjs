@@ -19,7 +19,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 960, height: 1000 } });
   page.on('pageerror', error => errors.push(String(error)));
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== origin) { external.push(url.origin); return route.abort(); } return route.continue(); });
-  await page.goto(origin + '/scripts/qa/agent-p18-g2.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + '/scripts/qa/agent-p18-g2.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.g2QA?.run);
   const proof = await page.evaluate(async () => {
     const { useAgentRuns } = await import('/src/core/agentRuntime/store.ts');

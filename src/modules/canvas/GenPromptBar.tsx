@@ -4,14 +4,17 @@
  * 生成图像的参考图胶囊可点击在光标处插入 @ 引用；生成视频的第 1/2 路胶囊标注首帧/尾帧。
  * 「历史」与「上游」打开时在主体卡右侧弹出贴底的小侧面板（内容少时收小，最高 340px 内部滚动）。
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useBoard } from "../../core/stores/boardStore";
 import { collectUpstream, collectUpstreamParts, runFlow } from "../../core/runner";
 import { Thumb } from "../../ui/Thumb";
 import { PromptAiTools } from "../../ui/PromptAiTools";
 import { PROMPT_HISTORY_LIMIT, usePromptHist } from "../../core/stores/promptHistStore";
 import { AtTextArea, useOwnUpstreamImageRefs, type AtTextAreaHandle } from "../../ui/AtTextArea";
-import { IcClose, IcHistory, IcLoading, IcSend, IcTrash } from "../../ui/icons";
+import { IcClose, IcHistory, IcLoading, IcPromptExpand, IcSend, IcTrash } from "../../ui/icons";
+import type { CreativeContextData } from "../../core/workbenchCreative";
+
+const GenerationContext = lazy(() => import("../workbench/GenerationContext"));
 
 export function GenPromptBar({
   nodeId,
@@ -36,6 +39,8 @@ export function GenPromptBar({
   const upImgN = useBoard(() => collectUpstream(nodeId).images.length);
   const [upOpen, setUpOpen] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
+  const [expandedNode, setExpandedNode] = useState<string>();
+  const expanded = expandedNode === nodeId;
   const editorRef = useRef<AtTextAreaHandle>(null);
   if (!node) return null;
   const d = node.data as Record<string, unknown>;
@@ -57,8 +62,50 @@ export function GenPromptBar({
           : "输入要朗读的文本 / 音乐描述…";
   return (
     <>
-      <div className="gd-main glass">
+      <div className={`gd-main glass gd-composer${expanded ? " is-expanded" : ""}`} onKeyDown={e => {
+        if (e.key === "Escape" && expanded && !e.defaultPrevented) {
+          e.preventDefault();
+          e.stopPropagation();
+          setExpandedNode(undefined);
+        }
+      }}>
         <div className="gd-prompt">
+          <div className="gd-composer-head">
+            {kind !== "audioGen" && <Suspense fallback={null}>
+              <GenerationContext key={nodeId} nodeId={nodeId} video={kind === "videoGen"} context={d.creativeContext as CreativeContextData | undefined} disabled={running} />
+            </Suspense>}
+            <div className="gd-side">
+              {upTextN > 0 || upImgN > 0 ? (
+                <button
+                  className={`gd-up-toggle${upOpen ? " on" : ""}`}
+                  title="查看上游传入的提示词与图片"
+                  onClick={() => {
+                    setUpOpen((v) => !v);
+                    setHistOpen(false);
+                  }}
+                >
+                  上游{upTextN > 0 ? ` ${upTextN}段` : ""}{upImgN > 0 ? ` ${upImgN}图` : ""}
+                </button>
+              ) : null}
+              <PromptAiTools value={value} image={refs[0]?.src} onApply={set} up />
+              {kind !== "audioGen" ? (
+                <button
+                  className={`btn sm ${histOpen ? "on" : ""}`}
+                  title="提示词历史：生成成功的提示词自动收录，点选回填；⭐ 收藏置顶"
+                  onClick={() => {
+                    setHistOpen((v) => !v);
+                    setUpOpen(false);
+                  }}
+                >
+                  <IcHistory size={15} /> 提示词历史
+                </button>
+              ) : null}
+              <button className="btn sm gd-expand" aria-label={expanded ? "收起提示词" : "展开提示词"} aria-expanded={expanded} title={expanded ? "收起提示词" : "展开提示词"}
+                onClick={() => { setExpandedNode(expanded ? undefined : nodeId); setUpOpen(false); setHistOpen(false); }}>
+                <IcPromptExpand size={16} expanded={expanded} />
+              </button>
+            </div>
+          </div>
           {refs.length ? (
             <div className="gd-refs">
               {refs.map((r, i) => (
@@ -95,33 +142,6 @@ export function GenPromptBar({
               onChange={set}
               refs={kind === "imageGen" ? refs : []}
             />
-            <div className="gd-side">
-              {upTextN > 0 || upImgN > 0 ? (
-                <button
-                  className={`gd-up-toggle${upOpen ? " on" : ""}`}
-                  title="查看上游传入的提示词与图片"
-                  onClick={() => {
-                    setUpOpen((v) => !v);
-                    setHistOpen(false);
-                  }}
-                >
-                  上游{upTextN > 0 ? ` ${upTextN}段` : ""}{upImgN > 0 ? ` ${upImgN}图` : ""}
-                </button>
-              ) : null}
-              <PromptAiTools value={value} image={refs[0]?.src} onApply={set} up />
-              {kind !== "audioGen" ? (
-                <button
-                  className={`btn sm ${histOpen ? "on" : ""}`}
-                  title="提示词历史：生成成功的提示词自动收录，点选回填；⭐ 收藏置顶"
-                  onClick={() => {
-                    setHistOpen((v) => !v);
-                    setUpOpen(false);
-                  }}
-                >
-                  <IcHistory size={15} /> 提示词历史
-                </button>
-              ) : null}
-            </div>
           </div>
           <div className="gd-toolbar nodrag">
             {toolbar}

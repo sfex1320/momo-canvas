@@ -1,6 +1,6 @@
 [package]
 name = "momo-canvas"
-version = "0.7.0"
+version = "0.8.2"
 description = "MOMO 智能画布 - AI 创作智能画布工作站"
 authors = ["PENG"]
 edition = "2021"
@@ -58,6 +58,7 @@ windows = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_
 ort = { version = "2.0.0-rc.13", features = ["directml"] }
 ndarray = "0.17"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff", "ico"] }
+png = "0.18.1"
 # 图像转矢量（阶段一）：纯 Rust，CPU。走文件接口 convert_image_to_svg，绕开它内部 image 0.23 与本项目 0.25 的版本差异。
 vtracer = "0.6.5"
 # PathSimplifyMode（少节点档的多边形模式）在 visioncortex 里，vtracer 未 re-export；

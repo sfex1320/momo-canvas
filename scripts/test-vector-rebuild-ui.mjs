@@ -2,7 +2,7 @@
 /**
  * VEC-04 矢量重建面板检查：
  * [1] 静态合同/接线/安全（辅助——不是行为测试）；
- * [2] 真实 DOM 行为测试：bundled Playwright + 系统 Chrome headless + 隔离 Vite（--[::1]:14390），
+ * [2] 真实 DOM 行为测试：bundled Playwright + 系统 Chrome headless + 隔离 Vite（[::1]，端口可由 MOMO_QA_PORT 指定），
  *     只装载 scripts/qa/vector-rebuild.html 的 DEV 布局页，不启动/重启正常软件。
  *     覆盖：焦点进入/Tab 圈禁/Esc 关闭并恢复触发控件、锁定色板失焦校验（非法保留不提交）、
  *     缩放 25/100/200% 真实像素与等比（含竖图/宽条）、运行中输入冻结、保护框数字联合裁限、
@@ -13,11 +13,11 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
-import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+import { createServer } from "./qa/p13-integ-vite.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const evidenceDir = process.env.VECTOR_REBUILD_EVIDENCE_DIR || join(root, "work", "agent-runs", "20261021-vector-rebuild");
+const evidenceDir = process.env.MOMO_QA_EVIDENCE || process.env.VECTOR_REBUILD_EVIDENCE_DIR || join(root, "work", "agent-runs", "20261021-vector-rebuild");
 const read = (...p) => readFileSync(join(root, ...p), "utf8");
 let failed = 0;
 let behaviorFailed = 0;
@@ -89,8 +89,38 @@ ok("问题定位：bounds 裁限后图上定位框 + 滚动到可见（只读不
 ok("编辑结构统计：权威共享锚点去重，无文档不伪造锚点", panel.includes("docStats") && panel.includes("nodes.size + interior") && panel.includes("共享锚点") && panel.includes("未统计") && !panel.includes("路径命令口径"));
 ok("fixture 仅供只读布局且DEV限定，动作测试不扩大产品权限", panel.includes("const layoutOnly = !!fixture;") && !panel.includes("actionsMode") && /if \(fixture && !import\.meta\.env\.DEV\) throw/.test(panel));
 ok("生产 fixture 拒绝 + QA 只读不假造成功", panel.includes('import.meta.env.DEV') && !panel.includes("示例面板：核心未接入"));
-const hasOrOperand=(node,name)=>!!node&&(ts.isIdentifier(node)&&node.text===name||ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.BarBarToken&&(hasOrOperand(node.left,name)||hasOrOperand(node.right,name))||ts.isParenthesizedExpression(node)&&hasOrOperand(node.expression,name));
-ok("FAIL 禁止应用", astNodes.some(n => ts.isJsxOpeningElement(n) && n.tagName.getText(panelAst)==="button" && n.attributes.properties.some(a=>ts.isJsxAttribute(a)&&a.name.getText(panelAst)==="onClick"&&a.initializer?.getText(panelAst).includes("apply(")) && n.attributes.properties.some(a=>ts.isJsxAttribute(a)&&a.name.getText(panelAst)==="disabled"&&ts.isJsxExpression(a.initializer)&&hasOrOperand(a.initializer.expression,"failBlock"))) && hasOrOperand(variable("frozen"),"running") && panel.includes("质量不达标（FAIL）：不能应用"));
+// 只沿正向 || 操作数展开一层具名变量；&&、取反、字符串和无关引用不能证明冻结。
+const hasOrOperand = (node, name, aliases = 0, resolve = variable) => {
+  if (!node) return false;
+  if (ts.isIdentifier(node)) return node.text === name || aliases > 0 && hasOrOperand(resolve(node.text), name, aliases - 1, resolve);
+  if (ts.isParenthesizedExpression(node)) return hasOrOperand(node.expression, name, aliases, resolve);
+  return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
+    (hasOrOperand(node.left, name, aliases, resolve) || hasOrOperand(node.right, name, aliases, resolve));
+};
+const operandCase = (code, expected) => {
+  const ast = ts.createSourceFile("冻结条件.ts", code, ts.ScriptTarget.Latest, true);
+  const declarations = descendants(ast).filter(ts.isVariableDeclaration);
+  const resolve = name => declarations.find(n => ts.isIdentifier(n.name) && n.name.text === name)?.initializer;
+  return hasOrOperand(resolve("frozen"), "running", 1, resolve) === expected;
+};
+ok("冻结条件 AST 检查接受直接/一层别名，拒绝非充分条件和无关字符串", [
+  ["const frozen = other || (running);", true],
+  ["const busy = other || (running); const frozen = busy || backgroundBusy;", true],
+  ["const busy = other && running; const frozen = busy || backgroundBusy;", false],
+  ["const busy = !running; const frozen = busy || backgroundBusy;", false],
+  ['const frozen = "running" || other;', false],
+  ["const unrelated = running; const frozen = other || backgroundBusy;", false],
+  ["const busy = running; const frozen = busy && other;", false],
+  ["const busy = frozen; const frozen = busy || other;", false],
+  ["const busy = running; const next = busy; const frozen = next || other;", false],
+].every(([code, expected]) => operandCase(code, expected)));
+const applyButtons = astNodes.filter(n => ts.isJsxOpeningElement(n) && n.tagName.getText(panelAst) === "button" &&
+  n.attributes.properties.some(a => ts.isJsxAttribute(a) && a.name.getText(panelAst) === "onClick" &&
+    ts.isJsxExpression(a.initializer) && calls(descendants(a.initializer.expression), "apply").length === 1));
+const applyDisabledBy = name => applyButtons.length === 2 && applyButtons.every(n => n.attributes.properties.some(a =>
+  ts.isJsxAttribute(a) && a.name.getText(panelAst) === "disabled" && ts.isJsxExpression(a.initializer) && hasOrOperand(a.initializer.expression, name)));
+ok("FAIL 禁止应用", applyDisabledBy("failBlock") && applyDisabledBy("frozen") && hasOrOperand(variable("frozen"), "running", 1) && panel.includes("质量不达标（FAIL）：不能应用"));
+ok("背景调整忙碌时禁止替换/另存", applyDisabledBy("frozen") && hasOrOperand(variable("frozen"), "backgroundBusy", 1));
 ok("运行中关闭后台继续（文案明确）", panel.includes("关闭面板，任务在后台继续，草稿保留"));
 ok("不用 dangerouslySetInnerHTML / 原生 select", !panel.includes("dangerouslySetInnerHTML") && !panel.includes("<select"));
 const bodySelectors = [...css.matchAll(/(^|\n)\s*([^{}@][^{}]*)\{/g)].map((m) => m[2].trim()).filter((s) => /^(html|body|\*)/.test(s));
@@ -103,13 +133,24 @@ const RUNTIME_NM = "C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/d
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = Number(process.env.MOMO_QA_PORT??1430);
 const BASE = `http://[::1]:${PORT}`;
-let viteProc = null;
+let server = null;
 let browser = null;
 try {
   if (!existsSync(join(RUNTIME_NM, "playwright", "index.mjs"))) throw Error(`bundled Playwright 不存在：${RUNTIME_NM}/playwright`);
   if (!existsSync(CHROME)) throw Error(`Chrome 不存在：${CHROME}`);
   const { chromium } = await import(pathToFileURL(join(RUNTIME_NM, "playwright", "index.mjs")).href);
 
+  // 集成驱动已在本测试端口启动共享 QA 服务，独立运行才自行创建。
+  if (process.env.MOMO_P13_INTEG !== "1") {
+  server = await createServer({
+    root, configFile: false, configLoader: "runner", logLevel: "error",
+    cacheDir: process.env.MOMO_QA_VITE_CACHE ?? join(process.env.MOMO_QA_CACHE ?? evidenceDir, "vite"),
+    esbuild: { jsx: "automatic" },
+    optimizeDeps: { entries: ["scripts/qa/vector-rebuild.html"] },
+    server: { host: "::1", port: PORT, strictPort: true, hmr: false, open: false },
+  });
+  await server.listen();
+  }
   browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const pageErrors = [];
@@ -249,10 +290,7 @@ async function vrTip(page, locator) {
   console.log("  （若为环境阻塞请如实记录；不得以桩替换过关）");
 } finally {
   if (browser) await browser.close().catch(() => {});
-  if (viteProc) {
-    viteProc.kill();
-    await new Promise((r) => setTimeout(r, 300));
-  }
+  if (server) await server.close();
 }
 
 console.log("[3] 依赖状态");

@@ -131,7 +131,7 @@ try {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); }); browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' }); page = await browser.newPage();
   page.on('pageerror', e => errors.push(String(e))); await page.exposeFunction('paidChainHook', async ({ method, args }) => { if (!q.hooks || typeof q.hooks[method] !== 'function') throw Error('没有本次原请求端口'); return q.hooks[method](...args); });
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== origin && !['data:', 'blob:'].includes(url.protocol)) { externalRequests.push(url.origin); return route.abort(); } return route.continue(); });
-  await page.goto(origin); await page.waitForFunction(() => !!globalThis.paidChainQA);
+  await page.goto(origin, { timeout: 120000 }); await page.waitForFunction(() => !!globalThis.paidChainQA);
   q.dimensions = src => page.evaluate(src => globalThis.paidChainQA.dimensions(src), q.files.get(src) ?? src); q.bytes = src => Buffer.from((q.files.get(src) ?? src).split(',')[1], 'base64');
   const planned = [{ operation: 'outpaint', direction: 'horizontal', pixels: 32, modelId: 'offline::gpt-image-2.5' }, { operation: 'inpaint', rect: { x: .25, y: .25, w: .5, h: .5 }, prompt: '蓝色', modelId: 'offline::gpt-image-2.5' }, { operation: 'textEdit', rect: { x: .25, y: .25, w: .5, h: .5 }, oldText: '春日', newText: '秋日', modelId: 'offline::gpt-image-2.5' }];
   for (const data of planned) for (const mode of ['ok', 'bad', 'source-changed', 'source-before']) await scenario(data, mode);

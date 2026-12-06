@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 const out=resolve(process.env.MOMO_QA_EVIDENCE??"work/build-cache/qa/test-run-chips-runtime"),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p13-runchips');
 await mkdir(out,{recursive:true});await mkdir(cache,{recursive:true});
-for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
+for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=process.env.TEMP??cache;
 const checks=[],metrics={};
 const ok=(name,fn)=>{fn();checks.push(name);console.log('PASS '+name);};
 // 从基线实际执行同一条长任务，记录原问题；不改当前功能断言。
@@ -69,7 +69,7 @@ const server=await createServer({configFile:false,root:process.cwd(),cacheDir:jo
  // 本轮在原隔离画布里挂载真实拆件面板，验证第三步的查看判定；不修改夹具文件。
  if(id.replaceAll('\\','/').endsWith('/scripts/qa/run-chips.tsx'))source='import {LayerEditor} from "../../src/modules/canvas/LayerEditor";\n'+source.replace('<SmartCanvas/><Surfaces/>','<SmartCanvas/><Surfaces/><LayerEditor/>');
  if(baseline){const file=id.replaceAll('\\','/').split('/src/')[1]?.split('?')[0];if(file&&['core/runControl.ts','core/stores/uiStore.ts','core/quickElements.ts','modules/shell/Titlebar.tsx','modules/canvas/SysMonitor.tsx','modules/canvas/canvas.css'].includes(file)){if(!baselineSources.has(file))baselineSources.set(file,execFileSync('git',['show',`2f6083e:src/${file}`],{encoding:'utf8'}));source=baselineSources.get(file);}}
- if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/SysMonitor.tsx'))source=source.replace('if (!isTauri) return null;','');
+ if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/SysMonitor.tsx'))source=source.replace(/if \(!isTauri\) return (?:null|<div className="sysmon-wrap sysmon-browser-runs">[\s\S]*?<\/div>);/,'');
  for(const [file,signature,key] of [['SmartCanvas.tsx',/export function SmartCanvas\([^)]*\)\s*\{/,'canvasRenders'],['SysMonitor.tsx',/export function SysMonitor\([^)]*\)\s*\{/,'monitorRenders'],['RunChips.tsx',/export function RunChips\([^)]*\)\s*\{/,'chipsRenders'],['RunChips.tsx','const RunChip=memo(function RunChip({taskKey}:{taskKey:string}){','chipRenders']]){
   if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/'+file))source=source.replace(signature,match=>match+`(window as any).${key}=((window as any).${key}??0)+1;`);
  }
@@ -105,6 +105,30 @@ try{
  ok('100 次进度更新不重渲染 SmartCanvas、监控容器或其他小窗',()=>{assert.equal(after.canvas-before.canvas,0);assert.equal(after.monitor-before.monitor,0);assert.equal(after.list-before.list,0);assert.equal(after.rows-before.rows,100);});
  await page.locator('.run-chip').first().click();await page.waitForFunction(()=>window.chipsQA.useUi.getState().vectorRebuildNodeId==='n1'&&!window.chipsQA.useUi.getState().runNavigation);assert.equal(await page.evaluate(()=>window.chipsQA.useBoard.getState().nodes.find(n=>n.id==='n1').selected),true);ok('点击小窗经真实 navigateRun 选中聚焦并打开二级界面',()=>{});
  await page.evaluate(()=>{const q=window.chipsQA;q.reset();q.run.beginTask('remote','vectorRebuild',{nodeId:'remote',boardId:q.other,editor:'vector',percent:61});});await settle();await page.locator('.run-chip').click();await page.waitForFunction(()=>window.chipsQA.useBoard.getState().activeId==='chips-B'&&window.chipsQA.useUi.getState().vectorRebuildNodeId==='remote'&&!window.chipsQA.useUi.getState().runNavigation);ok('其他画布任务也能切板、定位并打开',()=>{});
+
+ metrics.navigation=[];
+ for(const [agent,gallery,remote,fromToast] of [[false,false,false,false],[true,false,false,false],[false,true,false,false],[false,true,true,false],[false,false,true,true]]){
+  await page.evaluate(({agent,gallery,remote,fromToast})=>{const q=window.chipsQA;q.reset();q.useUi.setState({agentOpen:agent,galleryOpen:gallery,genPanelSuppressed:true});const nodeId=remote?'remote':'n1',boardId=remote?q.other:q.boardId;const signal=q.run.beginTask('navigation-prompt','提示词工具',{nodeId,boardId});if(fromToast){q.run.endTask('navigation-prompt',signal);q.run.flushRunNotifications();}},{agent,gallery,remote,fromToast});
+  await settle();await page.locator(fromToast?'.toast-action':'.run-chip').click();
+  await page.waitForFunction(({remote})=>{const q=window.chipsQA;return !q.useUi.getState().runNavigation&&q.useBoard.getState().activeId===(remote?q.other:q.boardId)&&q.useBoard.getState().nodes.some(n=>n.id===(remote?'remote':'n1')&&n.selected);},{remote});
+  const state=await page.evaluate(()=>{const ui=window.chipsQA.useUi.getState();return {agent:ui.agentOpen,gallery:ui.galleryOpen,suppressed:ui.genPanelSuppressed};});
+  assert.deepEqual(state,{agent,gallery,suppressed:false});metrics.navigation.push({agent,gallery,remote,fromToast,...state});
+ }
+ ok('节点运行条与完成查看保持助手和生成记录状态，跨画布定位后恢复底部参数面板',()=>{});
+ metrics.nodeReopens=[];
+ for(const agent of [false,true]){
+  await page.evaluate(agent=>{const q=window.chipsQA;q.reset();q.useUi.setState({agentOpen:agent,galleryOpen:false,genPanelSuppressed:true});window.navigationReopens=0;window.reopenTarget=null;q.run.beginTask('precision:n1','精细蒙版',{nodeId:'n1',boardId:q.boardId,editor:'quick',reopen:()=>{window.navigationReopens++;const ui=q.useUi.getState();window.reopenTarget={editor:ui.layerEditorNodeId,selected:q.useBoard.getState().nodes.some(n=>n.id==='n1'&&n.selected),itemId:'mask-layer'};}});},agent);
+  await settle();await page.locator('.run-chip').click();
+  await page.waitForFunction(()=>!window.chipsQA.useUi.getState().runNavigation);
+  await settle();
+  const state=await page.evaluate(()=>{const ui=window.chipsQA.useUi.getState();return {agent:ui.agentOpen,gallery:ui.galleryOpen,suppressed:ui.genPanelSuppressed,reopens:window.navigationReopens,target:window.reopenTarget};});
+  assert.deepEqual(state,{agent,gallery:false,suppressed:false,reopens:1,target:{editor:'n1',selected:true,itemId:'mask-layer'}});
+  metrics.nodeReopens.push(state);
+ }
+ ok('精细蒙版节点定位并打开编辑器后只执行一次目标图层回调，保持助手状态',()=>{});
+ await page.evaluate(()=>{const q=window.chipsQA;q.reset();q.useUi.getState().setGalleryOpen(true);q.run.beginTask('assistant-only','助手对话',{scope:'global',editView:'assistant',reopen:()=>q.useUi.getState().setAgentOpen(true)});});await settle();
+ await page.locator('.run-chip').click();assert.deepEqual(await page.evaluate(()=>{const ui=window.chipsQA.useUi.getState();return {agent:ui.agentOpen,gallery:ui.galleryOpen};}),{agent:true,gallery:false});
+ ok('没有画布节点的真实助手任务仍从运行条打开助手',()=>{});
 
  // 真实拆件执行器，零网络的两件原像素提取；观察账本实际发送的进度。
  const progress=await page.evaluate(async()=>{const q=window.chipsQA;q.reset();let job=await q.quick.newQuickElements('n1',q.source,new AbortController().signal);job=q.quick.editQuickElements(job,{items:[{id:'a',name:'左侧',role:'subject',description:'左侧色块',box:[.08,.08,.3,.84],selected:true,status:'idle'},{id:'b',name:'右侧',role:'subject',description:'右侧色块',box:[.6,.08,.3,.84],selected:true,status:'idle'}]});const values=[],fingerprints=job.items.map(i=>q.quickElementFingerprint(job,i)),unsub=q.run.useRunTasks.subscribe(s=>{const task=Object.values(s.tasks).find(t=>t.nodeId==='n1');if(task?.percent!==undefined&&values.at(-1)!==task.percent)values.push(task.percent);});try{const done=await q.quick.runQuickElements(job,['a','b'],'crop',()=>{});return {values,status:done.items.map(i=>i.status),unchanged:done.items.every((i,index)=>q.quickElementFingerprint(done,i)===fingerprints[index])};}finally{unsub();q.reset();}});

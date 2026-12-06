@@ -1,3 +1,4 @@
+import { StudioHelp } from "../shared/StudioHelp";
 /**
  * 角色库工位（导演台 3.0 · 方案 §6.3）— 角色是一级实体，不再只是 name + continuity
  *
@@ -149,19 +150,19 @@ export function CharacterLibraryStation({ project }: { project: DirectorProject 
           </div>
           <div className="st-panel-b" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="st-field">
-              <label>基础身份（年龄 / 体型 / 气质一句话）</label>
+              <label>基础身份</label>
               <input className="st-input" value={ch.identity ?? ""} onChange={(e) => patchCh({ identity: e.target.value })} placeholder="如：二十岁出头的瘦高少女，警觉而克制" />
             </div>
             <div className="st-field">
-              <label>外貌锚点（固定特征，独立于服装——连续性的关键）</label>
+              <label>固定外貌特征</label>
               <textarea className="st-area" rows={2} value={ch.appearanceAnchors ?? ""} onChange={(e) => patchCh({ appearanceAnchors: e.target.value })} placeholder="发型 / 发色 / 眼睛 / 肤色 / 标志性配饰" />
             </div>
             <div className="st-field">
-              <label>服装与外观说明（连续性约束，进提示词）</label>
+              <label>服装与外观说明</label>
               <textarea className="st-area" rows={3} value={ch.continuity} onChange={(e) => patchCh({ continuity: e.target.value })} />
             </div>
             <div className="st-field">
-              <label>服装组（多套外观；每套独立说明与参考图）</label>
+              <label>服装组</label>
               {(ch.outfits ?? []).map((o) => (
                 <div key={o.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <input className="st-input" style={{ width: 90 }} value={o.name} onChange={(e) => patchCh({ outfits: (ch.outfits ?? []).map((x) => (x.id === o.id ? { ...x, name: e.target.value } : x)) })} />
@@ -174,7 +175,7 @@ export function CharacterLibraryStation({ project }: { project: DirectorProject 
               </button>
             </div>
             <div className="st-field">
-              <label>参考图（分类：正面 / 侧面 / 全身 / 表情 / 动作）</label>
+              <label>角色参考图</label>
               <div className="st-row">
                 <PopSelect value={viewKey} onChange={(v) => setViewKey(String(v))} triggerIcon
                 options={REF_VIEWS.map((r) => ({ value: r.key, label: r.label, icon: r.key === "action" ? SI.video : SI.image }))} />
@@ -225,11 +226,9 @@ export function CharacterLibraryStation({ project }: { project: DirectorProject 
       <DockPanel className="ch-right" title="出场片段" projectId={project.id} widthKey="chRight" width={project.studioUi?.panelWidths?.chRight ?? 280}>
         {ch ? (
           <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="st-hint" style={{ lineHeight: 1.7 }}>
-              修改角色后，这些片段下次生成会自动编译新外观；
-              <b>锁定最终稿</b>的片段不会被改写，只在这里提示差异。
-            </span>
-            {appearances.length === 0 ? <span className="st-hint">该角色暂无出场片段（按名字在片段文案中命中）。</span> : null}
+            <div className="sc-field-title"><span>{appearances.length ? `共 ${appearances.length} 个片段` : "暂无出场"}</span>
+              <StudioHelp label="出场片段说明">按片段文案中的角色名查找出场。修改外观后，下次生成会使用新设定。已锁定的最终稿保留原文，并提示差异。</StudioHelp>
+            </div>
             {appearances.map((v) => (
               <div
                 key={v.segment.id}

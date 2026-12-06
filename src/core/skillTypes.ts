@@ -121,18 +121,36 @@ export type MomoSkill = {
   /** Agent 路由提示（自然语言触发条件，workflow 型 Skill 用）：
    *  只用于能力层提名候选，绝不作为扣费/写入动作的放行依据——放行只认确定性链（purpose/scope + 信封闸门） */
   triggers?: string[];
+  /** 用户显式调用的快捷指令，如 /角色。 */
+  command?: string;
   /** 适用上下文（决定 Skill 出现在哪些入口） */
   contexts: SkillContext[];
   /** 执行阶段（同一阶段可多个 Skill，用户可排序） */
   phase: SkillPhase;
   /** 职能（3.3 §7 任务选择器；缺省由路由启发式推断） */
   purpose?: SkillPurpose;
+  /** 多职能声明；purpose 保留为旧调用方的主职能。路由按本次任务选择其中一项。 */
+  purposes?: SkillPurpose[];
+  /** 内置声明式校验器名称；绝不执行包内脚本。 */
+  validators?: string[];
   /** 输出合同类型 */
   output: SkillOutput;
   /** 完整指令文本（SKILL.md / instructions.md 内容） */
   instructions: string;
   /** 参考资料文件名列表（内容在导入时落盘到 Skill 目录，执行时读取） */
   references?: string[];
+  /** 导入暂存；安装后正文独立落盘，主索引不保存该字段。 */
+  referenceContents?: Record<string, string>;
+  /** 资料正文的独立持久化键（按内容指纹，不随名称变化）。 */
+  referenceStorageKey?: string;
+  /** 只读来源；importedFingerprint 用于保护在 MOMO 内编辑过的内容。 */
+  sourceDirectory?: {
+    path: string;
+    fingerprint: string;
+    importedFingerprint: string;
+    referenceNames: string[];
+    instructionLength: number;
+  };
   /** 变量定义 */
   variables: SkillVariable[];
   /** 是否启用（禁用的 Skill 不出现在选择器，但已绑定的历史快照仍保留） */
@@ -165,6 +183,9 @@ export type SkillRunSnapshot = {
   version: string;
   instructionFingerprint: string;
   values: Record<string, unknown>;
+  usedReferences?: string[];
+  omittedReferences?: Array<{ name: string; reason: string }>;
+  warnings?: string[];
 };
 
 /** 海报结构化输出（SkillOutput = "poster-plan" 时） */

@@ -16,8 +16,8 @@ fn append(path: &Path, event: &str) {
 pub fn record(event: &str) {
     if let Some(path) = LOG_PATH.get() { append(path, event); }
 }
-pub fn install(app: &tauri::AppHandle) {
-    if let Ok(dir) = app.path().app_data_dir() {
+pub fn install(app: &tauri::AppHandle, profile: Option<&Path>) {
+    if let Ok(dir) = profile.map(Path::to_path_buf).map(Ok).unwrap_or_else(|| app.path().app_data_dir()) {
         let _ = std::fs::create_dir_all(&dir);
         if LOG_PATH.set(dir.join("runtime.log")).is_err() { return; }
         record("启动");

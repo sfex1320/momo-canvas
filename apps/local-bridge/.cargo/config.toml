@@ -1,0 +1,6 @@
+[build]
+target-dir = "target"
+[env]
+TEMP = { value = "G:/CodexData/tmp", force = true }
+TMP = { value = "G:/CodexData/tmp", force = true }
+TMPDIR = { value = "G:/CodexData/tmp", force = true }

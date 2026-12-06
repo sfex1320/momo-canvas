@@ -3,9 +3,13 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { ModelCatalogTools } from "../ModelCatalogTools";
+import { PROTO_PRESETS, presetProtoId } from "../../../core/protoPresets";
+import { cloudApiBaseUrl, isWebCloudApp } from "../../../platform/env";
+import { useCloudSession } from "../../../platform/cloudSession";
+import { ProtocolParameterInfo } from '../ProtocolParameterInfo';
 import { SetCollapse } from "../SetUI";
 import { createPortal } from "react-dom";
-import { Field, Row, Switch } from "../../../ui/kit";
+import { Field, Modal, Row, Switch } from "../../../ui/kit";
 import { PopSelect } from "../../../ui/PopSelect";
 import { ModelPicker } from "../../../ui/ModelPicker";
 import { describeModelSelection, modelKey, providersOfRole, splitModelKey, useSettings } from "../../../core/stores/settingsStore";
@@ -93,6 +97,588 @@ function PresetCard({ p, onPick }: { p: ProviderPreset; onPick: (p: ProviderPres
 }
 
 export function ModelsTab() {
+  return isWebCloudApp && import.meta.env?.VITE_APP_MODE === "web" ? <CloudModelsTab /> : <DesktopModelsTab />;
+}
+
+const cloudCategories = { chat: "对话", image: "绘图", video: "视频", audio: "音频" } as const;
+const cloudRoles = Object.keys(cloudCategories) as (keyof typeof cloudCategories)[];
+
+function CloudModelsTab() {
+  const accountId = useCloudSession(s => s.authenticated && s.user?.id);
+  return accountId ? <AccountModels key={accountId} /> : <div className="set-page">请登录后查看此账号的模型。</div>;
+}
+
+type CloudRole = keyof typeof cloudCategories;
+type PersonalProvider = { id: string; displayName: string; category?: string; protocol?: string; baseUrl?: string; models: string[]; visionModels?: string[] };
+type PersonalProviderRecord = Omit<PersonalProvider, "models"> & { models?: string[]; upstreamModel?: string; visionModels?: string[] };
+type GroupedPersonalProvider = {
+  key: string;
+  displayName: string;
+  baseUrl: string;
+  slots: Partial<Record<CloudRole, PersonalProvider>>;
+};
+type ConnectionResult = { ok?: boolean; latencyMs?: number; modelCount?: number; message?: string; models?: (string | { id?: string; upstreamModel?: string })[] };
+
+const cloudRoleTitles: Record<CloudRole, string> = {
+  chat: "语言模型",
+  image: "图像模型",
+  video: "视频模型",
+  audio: "音频模型",
+};
+
+function guessCloudRole(id: string): CloudRole {
+  if (/video|sora|seedance|veo|kling|wan[-_.]?2|hailuo|runway|luma|pika/i.test(id)) return "video";
+  if (/audio|whisper|speech|tts|music|suno|udio|minimax-speech/i.test(id)) return "audio";
+  if (/image|dall-e|flux|imagen|midjourney|mj|ideogram|seedream|kolors|recraft|stable-diffusion|sdxl|banana|gpt-image/i.test(id)) return "image";
+  return "chat";
+}
+
+function guessVisionCapable(id: string): boolean {
+  return /gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|o1|o3|o4|gemini|claude-3|claude-4|claude-sonnet|claude-opus|qwen.*vl|qvq|kimi-vl|glm-4v|glm-4\.5v|doubao.*vision|pixtral|llava|vision|vl\b/i.test(id);
+}
+
+function protocolOptions(role: CloudRole) {
+  return [...PROTOCOLS[role], ...PROTO_PRESETS.filter(p => p.proto.role === role).map(p => ({
+    value: "custom:" + presetProtoId(p.key), label: p.label,
+  }))];
+}
+
+async function byokRequest<T>(path = "", method = "GET", body?: unknown): Promise<T> {
+  const response = await fetch(cloudApiBaseUrl() + "/api/user/providers" + path, {
+    method, credentials: "include", redirect: "error", cache: "no-store",
+    ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  }).catch(() => { throw Error("无法连接云端服务，请检查网络连接。"); });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.ok === false) {
+    throw Error(typeof data?.message === "string" ? data.message : "服务请求失败（" + response.status + "），请检查服务地址、密钥和协议。");
+  }
+  if (data === null && response.status !== 204) throw Error("服务返回的数据格式有误。");
+  return data;
+}
+
+async function byokTest(body: object) {
+  const start = performance.now();
+  const result = await byokRequest<ConnectionResult>("/test", "POST", body);
+  const latency = result.latencyMs ?? Math.round(performance.now() - start);
+  const count = result.modelCount ?? result.models?.length;
+  return "连接成功 · " + latency + " ms" + (count == null ? "" : " · 发现 " + count + " 个模型");
+}
+
+function groupPersonalProviders(list: PersonalProvider[]): GroupedPersonalProvider[] {
+  const groups = new Map<string, GroupedPersonalProvider>();
+  for (const item of list) {
+    const role = (cloudRoles.includes(item.category as CloudRole) ? item.category : "chat") as CloudRole;
+    const gkey = (item.displayName || "").trim() + "||" + (item.baseUrl || "").trim().replace(/\/+$/, "");
+    let group = groups.get(gkey);
+    if (!group || group.slots[role]) {
+      const uniqueKey = group ? gkey + "::" + item.id : gkey;
+      group = { key: uniqueKey, displayName: item.displayName, baseUrl: item.baseUrl ?? "", slots: {} };
+      groups.set(uniqueKey, group);
+    }
+    group.slots[role] = item;
+  }
+  return Array.from(groups.values());
+}
+
+function PersonalEditor({ group, onClose, onSaved, onDeletedAll }: {
+  group: GroupedPersonalProvider | null;
+  onClose(): void;
+  onSaved(): void;
+  onDeletedAll?(ids: string[]): Promise<void>;
+}) {
+  const [activeRole, setActiveRole] = useState<CloudRole>(() => cloudRoles.find(r => group?.slots[r]?.models.length) || "chat");
+  const [name, setName] = useState(group?.displayName ?? "");
+  const [url, setUrl] = useState(group?.baseUrl ?? "");
+  const [secret, setSecret] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [protocols, setProtocols] = useState<Record<CloudRole, string>>(() => ({
+    chat: group?.slots.chat?.protocol || protocolOptions("chat")[0].value,
+    image: group?.slots.image?.protocol || protocolOptions("image")[0].value,
+    video: group?.slots.video?.protocol || protocolOptions("video")[0].value,
+    audio: group?.slots.audio?.protocol || protocolOptions("audio")[0].value,
+  }));
+  const [slotModels, setSlotModels] = useState<Record<CloudRole, string[]>>(() => ({
+    chat: group?.slots.chat?.models ?? [],
+    image: group?.slots.image?.models ?? [],
+    video: group?.slots.video?.models ?? [],
+    audio: group?.slots.audio?.models ?? [],
+  }));
+  const [visionSet, setVisionSet] = useState<Set<string>>(() => {
+    const init = group?.slots.chat?.visionModels;
+    if (init && init.length) return new Set(init);
+    return new Set((group?.slots.chat?.models ?? []).filter(guessVisionCapable));
+  });
+  const [available, setAvailable] = useState<{ id: string; role: CloudRole }[]>([]);
+  const [fetchFilter, setFetchFilter] = useState<CloudRole | "all">("all");
+  const [keyword, setKeyword] = useState("");
+  const [custom, setCustom] = useState("");
+  const [busy, setBusy] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
+
+  const existingIds = cloudRoles.map(r => group?.slots[r]?.id).filter((x): x is string => Boolean(x));
+  const anyExisting = existingIds[0]?.replace(/^user::/, "");
+  const urlChanged = !!group && url.trim() !== group.baseUrl;
+  const needsSecretForExisting = !group || urlChanged;
+
+  function clearDiscovery() {
+    setAvailable([]);
+    setFeedback(null);
+  }
+  function addCustom() {
+    const id = custom.trim();
+    if (!id) return;
+    setSlotModels(prev => ({ ...prev, [activeRole]: [...new Set([...prev[activeRole], id])] }));
+    if (activeRole === "chat" && guessVisionCapable(id)) {
+      setVisionSet(prev => new Set([...prev, id]));
+    }
+    setCustom("");
+  }
+  function togglePicked(id: string, role: CloudRole, checked: boolean) {
+    setSlotModels(prev => ({
+      ...prev,
+      [role]: checked ? [...new Set([...prev[role], id])] : prev[role].filter(m => m !== id),
+    }));
+    if (role === "chat" && checked && guessVisionCapable(id)) {
+      setVisionSet(prev => new Set([...prev, id]));
+    }
+  }
+  function toggleVision(id: string) {
+    setVisionSet(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function run(action: "save" | "test" | "fetch") {
+    if (busy) return;
+    const baseUrl = url.trim();
+    const apiKey = secret.trim();
+    const pendingCustom = custom.trim();
+    const mergedSlots: Record<CloudRole, string[]> = {
+      chat: [...new Set([...slotModels.chat, ...(activeRole === "chat" && pendingCustom ? [pendingCustom] : [])])],
+      image: [...new Set([...slotModels.image, ...(activeRole === "image" && pendingCustom ? [pendingCustom] : [])])],
+      video: [...new Set([...slotModels.video, ...(activeRole === "video" && pendingCustom ? [pendingCustom] : [])])],
+      audio: [...new Set([...slotModels.audio, ...(activeRole === "audio" && pendingCustom ? [pendingCustom] : [])])],
+    };
+    setFeedback(null);
+    setBusy(action);
+    try {
+      if (!baseUrl || (needsSecretForExisting && !apiKey)) throw Error("请填写服务地址和对应的 API Key。");
+      const probePayload = { category: activeRole, protocol: protocols[activeRole], baseUrl, ...(apiKey && { apiKey }) };
+      if (action === "test") {
+        setFeedback({ ok: true, text: await byokTest({ ...(anyExisting && !urlChanged ? { id: anyExisting } : {}), ...probePayload }) });
+      } else if (action === "fetch") {
+        const data = await byokRequest<ConnectionResult | NonNullable<ConnectionResult["models"]>>("/fetch-models", "POST", {
+          ...(anyExisting && !urlChanged ? { id: anyExisting } : {}),
+          ...probePayload,
+        });
+        const entries = Array.isArray(data) ? data : data.models;
+        if (!Array.isArray(entries)) throw Error("服务未返回可用模型列表。");
+        const foundIds = [...new Set(entries.flatMap(m => (typeof m === "string" ? m : m.upstreamModel || m.id) || []))];
+        const categorized = foundIds.map(id => ({ id, role: guessCloudRole(id) }));
+        setAvailable(categorized);
+        setFetchFilter("all");
+        const counts = cloudRoles.map(r => `${cloudRoleTitles[r]} ${categorized.filter(c => c.role === r).length}`).join(" · ");
+        setFeedback({ ok: true, text: `已自动拉取并分类 ${categorized.length} 个模型（${counts}）。` });
+      } else {
+        const totalModels = cloudRoles.reduce((n, r) => n + mergedSlots[r].length, 0);
+        if (!totalModels) throw Error("请至少在语言、图像、视频或音频中添加一个模型。");
+        const newSlotNeedsKey = cloudRoles.some(r => mergedSlots[r].length > 0 && !group?.slots[r]);
+        if (newSlotNeedsKey && !apiKey) {
+          throw Error("为该服务商新增了其他用途的模型分类，请重新输入一次 API Key 以便加密写入新用途槽位。");
+        }
+        for (const r of cloudRoles) {
+          const existing = group?.slots[r];
+          const chosen = mergedSlots[r];
+          const rawId = existing?.id.replace(/^user::/, "");
+          if (chosen.length > 0) {
+            await byokRequest(rawId ? "/" + encodeURIComponent(rawId) : "", rawId ? "PATCH" : "POST", {
+              category: r,
+              protocol: protocols[r],
+              baseUrl,
+              ...(apiKey ? { apiKey } : {}),
+              name: name.trim(),
+              displayName: name.trim(),
+              models: chosen,
+              upstreamModel: chosen[0],
+              ...(r === "chat" ? { visionModels: chosen.filter(m => visionSet.has(m)) } : {}),
+            });
+          } else if (rawId) {
+            await byokRequest("/" + encodeURIComponent(rawId), "DELETE");
+          }
+        }
+        onSaved();
+      }
+    } catch (error) {
+      setFeedback({ ok: false, text: errMsg(error) });
+    } finally { setBusy(""); }
+  }
+
+  const activeOptions = protocolOptions(activeRole);
+  const filteredAvailable = available.filter(item =>
+    (fetchFilter === "all" || item.role === fetchFilter) &&
+    item.id.toLowerCase().includes(keyword.trim().toLowerCase()),
+  );
+
+  return createPortal(<Modal width={740} title={group ? `编辑自配服务商 · ${group.displayName}` : "添加自配服务商"} onClose={() => { if (!busy) onClose(); }}>
+    <form autoComplete="off" onSubmit={event => { event.preventDefault(); void run("save"); }}>
+      <fieldset className="cloud-form" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }} disabled={!!busy}>
+        <div className="cloud-field-grid">
+          <label>服务商名称<input className="input" name="providerDisplayName" autoComplete="off" placeholder="例如：我的中转站 / OpenAI" required value={name} onChange={e => setName(e.target.value)} /></label>
+          <label>服务地址（Base URL）<input className="input" name="providerBaseUrl" autoComplete="off" type="url" placeholder="https://api.example.com/v1" required value={url}
+            onChange={e => { setUrl(e.target.value); setSecret(""); clearDiscovery(); }} /></label>
+        </div>
+        <label>API Key（一次填写，同时供本服务商下语言/图像/视频/音频模型使用）
+          <div className="cloud-input-row">
+            <input className="input" type={showKey ? "text" : "password"} name="providerApiKey" autoComplete="new-password" required={needsSecretForExisting}
+              placeholder={needsSecretForExisting ? "填写服务商密钥（由 NAS 加密保存）" : "留空则保留现有密钥（新增用途分类时需重填一次）"} value={secret} onChange={e => { setSecret(e.target.value); clearDiscovery(); }} />
+            <button type="button" className="btn sm" aria-label={showKey ? "隐藏密钥" : "显示密钥"} onClick={() => setShowKey(v => !v)}>
+              {showKey ? <IcEyeOff size={14} /> : <IcEye size={14} />}
+            </button>
+          </div>
+        </label>
+
+        {/* 一键在线拉取并自动分类（语言/图像/视频/音频） */}
+        <div className="cloud-sec-box">
+          <div className="cloud-actions" style={{ justifyContent: "space-between", marginBlock: 0 }}>
+            <strong style={{ fontSize: "var(--fs-12)", color: "var(--text-1)" }}>在线拉取与自动分类（语言 / 图像 / 视频 / 音频）</strong>
+            <div className="cloud-actions" style={{ marginBlock: 0 }}>
+              <button className="btn sm" type="button" onClick={() => void run("test")}>{busy === "test" ? "正在测试…" : "测试连接"}</button>
+              <button className="btn sm primary" type="button" onClick={() => void run("fetch")}><IcDownload size={14}/>{busy === "fetch" ? "正在拉取…" : "拉取并分类模型"}</button>
+            </div>
+          </div>
+
+          {!!available.length && <>
+            <div className="cloud-actions" style={{ marginBlock: "2px 0" }}>
+              <input type="search" className="input" style={{ flex: "1 1 160px" }} autoComplete="off" placeholder="搜索已拉取的模型…" value={keyword} onChange={e => setKeyword(e.target.value)} />
+              <button type="button" className={`btn sm ${fetchFilter === "all" ? "primary" : ""}`} onClick={() => setFetchFilter("all")}>全部 ({available.length})</button>
+              {cloudRoles.map(r => (
+                <button key={r} type="button" className={`btn sm ${fetchFilter === r ? "primary" : ""}`} onClick={() => setFetchFilter(r)}>
+                  {cloudRoleTitles[r]} ({available.filter(a => a.role === r).length})
+                </button>
+              ))}
+            </div>
+            <div style={{ maxHeight: 168, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))", gap: 6 }}>
+              {filteredAvailable.map(item => {
+                const picked = slotModels[item.role].includes(item.id);
+                const hasVision = item.role === "chat" && (picked ? visionSet.has(item.id) : guessVisionCapable(item.id));
+                return (
+                  <label key={item.id} className="cloud-check-inline" style={{ padding: "4px 6px", borderRadius: 6, background: picked ? "var(--hover)" : "transparent" }}>
+                    <input type="checkbox" checked={picked} onChange={e => togglePicked(item.id, item.role, e.target.checked)} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }} title={item.id}>{item.id}</span>
+                    <small className="cloud-badge" style={{ padding: "1px 5px", fontSize: 10 }}>{cloudCategories[item.role]}{hasVision ? "·👁" : ""}</small>
+                  </label>
+                );
+              })}
+              {!filteredAvailable.length && <small className="cloud-muted">当前分类下没有匹配的模型。</small>}
+            </div>
+          </>}
+        </div>
+
+        {/* 分用途槽位：可为语言 / 图像 / 视频 / 音频分别设置协议、增删模型、并标记语言模型的识图视觉能力 */}
+        <div className="cloud-sec-box">
+          <div className="cloud-actions" style={{ marginBlock: 0 }}>
+            {cloudRoles.map(r => (
+              <button key={r} type="button" className={`btn sm ${activeRole === r ? "primary" : ""}`} onClick={() => setActiveRole(r)}>
+                {ROLE_ICON[r]} {cloudRoleTitles[r]} ({slotModels[r].length})
+              </button>
+            ))}
+          </div>
+          <div className="cloud-field-grid">
+            <label>{cloudRoleTitles[activeRole]}接入协议
+              <select className="input" value={protocols[activeRole]} onChange={e => setProtocols(p => ({ ...p, [activeRole]: e.target.value }))}>
+                {!activeOptions.some(p => p.value === protocols[activeRole]) && <option value={protocols[activeRole]}>{protocols[activeRole]}</option>}
+                {activeOptions.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </label>
+            <label>手工添加{cloudRoleTitles[activeRole]} ID
+              <div className="cloud-input-row">
+                <input className="input" name="providerModelId" autoComplete="off" placeholder="输入模型 ID 后按回车" value={custom}
+                  onChange={e => setCustom(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addCustom(); } }} />
+                <button type="button" className="btn sm" disabled={!custom.trim()} onClick={addCustom}>添加</button>
+              </div>
+            </label>
+          </div>
+          {slotModels[activeRole].length > 0 ? (
+            <div className="pe-chips">
+              {slotModels[activeRole].map(id => {
+                const isVis = activeRole === "chat" && visionSet.has(id);
+                return (
+                  <span className="pe-chip" key={id}>
+                    {id}
+                    {activeRole === "chat" && (
+                      <button
+                        type="button"
+                        title={isVis ? "已开启识图/视觉能力（点击切换为纯文本）" : "纯文本语言模型（点击开启识图/视觉能力）"}
+                        onClick={() => toggleVision(id)}
+                        style={{ marginLeft: 4, fontSize: 10, opacity: isVis ? 1 : 0.45, color: isVis ? "var(--accent)" : "inherit" }}
+                      >
+                        {isVis ? "👁识图" : "纯文"}
+                      </button>
+                    )}
+                    <button type="button" aria-label={"移除 " + id}
+                      onClick={() => setSlotModels(prev => ({ ...prev, [activeRole]: prev[activeRole].filter(m => m !== id) }))}>
+                      <IcClose size={12} />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <small className="cloud-muted">当前「{cloudRoleTitles[activeRole]}」尚未添加模型，可在上方一键拉取勾选或手工输入。</small>
+          )}
+        </div>
+
+        {feedback && <span role={feedback.ok ? "status" : "alert"} style={{ color: feedback.ok ? "var(--ok, #66ba8b)" : "var(--danger)", fontSize: "var(--fs-12)" }}>{feedback.text}</span>}
+        <div className="cloud-dialog-foot">
+          <div>
+            {group && onDeletedAll && existingIds.length > 0 && (confirmDel
+              ? <span className="cloud-actions" style={{ marginBlock: 0 }}>
+                  <button type="button" className="btn sm danger" onClick={async () => { setBusy("delete"); try { await onDeletedAll(existingIds); } finally { setBusy(""); } }}>确认删除</button>
+                  <button type="button" className="btn sm" onClick={() => setConfirmDel(false)}>取消</button>
+                </span>
+              : <button type="button" className="btn sm danger" onClick={() => setConfirmDel(true)}><IcTrash size={13} />删除服务商</button>)}
+          </div>
+          <div className="cloud-actions" style={{ marginBlock: 0 }}>
+            <button type="button" className="btn" onClick={onClose}>取消</button>
+            <button className="btn primary" type="submit">保存服务商</button>
+          </div>
+        </div>
+      </fieldset>
+    </form>
+  </Modal>, document.body);
+}
+
+function AccountModels() {
+  const user = useCloudSession(s => s.user);
+  const managed = useCloudSession(s => s.managedModels);
+  const catalog = useCloudSession(s => s.userProviders);
+  const models = useSettings(s => s.settings.models);
+  const [providers, setProviders] = useState<PersonalProvider[]>([]);
+  const [revision, setRevision] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<GroupedPersonalProvider | null>(null);
+  const [managedDetailOpen, setManagedDetailOpen] = useState(false);
+  const admin = user?.role === "admin";
+  const canByok = admin || user?.allowByok !== 0;
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    byokRequest<PersonalProviderRecord[]>().then(records => {
+      if (active) setProviders(records.map(({ id, displayName, category, models, upstreamModel, protocol, baseUrl, visionModels }) =>
+        ({ id, displayName, category, models: models?.length ? models : upstreamModel ? [upstreamModel] : [], protocol, baseUrl, visionModels })));
+    }).catch(() => { if (active) setMessage("自配服务商详情加载失败，请重新加载后编辑。"); });
+    return () => { active = false; };
+  }, [catalog, revision]);
+
+  const grouped = groupPersonalProviders(providers);
+
+  async function removeGroup(ids: string[]) {
+    setBusy(true);
+    setMessage("");
+    try {
+      for (const id of ids) {
+        await useCloudSession.getState().deleteUserProvider(id);
+      }
+      setAdding(false);
+      setEditing(null);
+      setRevision(v => v + 1);
+      setMessage("自配服务商已删除。");
+    } catch {
+      setMessage("删除失败，请检查网络连接后重试。");
+    } finally { setBusy(false); }
+  }
+
+  return <div className="set-page">
+    <div className="set-page-h">
+      <div className="set-page-t">模型与服务商</div>
+      <div className="set-page-d">先配置服务商并分类勾选语言/图像/视频/音频模型，再为每类用途选定默认模型。</div>
+    </div>
+
+    <div className="set-card">
+      <div className="set-card-h">
+        <span className="set-card-title">服务商</span>
+        <span className="set-badge dim">{grouped.length + (managed.length ? 1 : 0)} 个</span>
+        <span className="sec-h-tail">
+          {admin && <button className="btn sm" onClick={() => {
+            useUi.getState().closeSettings();
+            window.dispatchEvent(new CustomEvent("momo:cloud-open", { detail: { panel: "models" } }));
+          }}>管理平台渠道</button>}
+          <SecHelp>
+            一格 = 一个服务商，可同时配置语言（含视觉识图标记）、图像、视频、音频模型。管理员统一配置的服务商带「锁定」标记，普通成员不可删除。
+          </SecHelp>
+        </span>
+      </div>
+
+      {!canByok && <p className="set-hint">管理员已关闭当前账号的自配模型权限，如需开启请联系管理员。</p>}
+
+      <div className="prov-grid">
+        {canByok && <button type="button" className="pcard add" disabled={busy} onClick={() => { setEditing(null); setAdding(true); setMessage(""); }}>
+          <IcPlus size={22} />
+          <span>添加自配服务商</span>
+        </button>}
+
+        {managed.length > 0 && (
+          <button
+            type="button"
+            className={`pcard fixed ${managedDetailOpen ? "on" : ""}`}
+            title="由管理员统一配置并锁定，普通成员不可编辑或删除；点击展开查看各分类模型明细"
+            onClick={() => setManagedDetailOpen(v => !v)}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: 6 }}>
+              <span className="pc-logo txt">✦</span>
+              <span className="set-badge dim" title="管理员配置，成员不可删除或修改">🔒 已锁定</span>
+            </div>
+            <b>平台授权服务商</b>
+            <span className="pc-host">管理员下发 · {managed.length} 个模型 · 不可删除</span>
+            <span className="pc-roles">
+              {cloudRoles.map(role => {
+                const count = managed.filter(m => m.category === role).length;
+                const isDef = splitModelKey(models.defaults[role]).pid === "momo-managed";
+                return (
+                  <span key={role} className={`pc-dot ${count ? "on" : ""}`} title={`${cloudRoleTitles[role]}${count ? `：${count} 个可用` : "：未授权"}${isDef ? "（默认）" : ""}`}>
+                    {ROLE_ICON[role]}
+                    {isDef ? <i className="pc-def" /> : null}
+                  </span>
+                );
+              })}
+            </span>
+          </button>
+        )}
+
+        {grouped.map(g => {
+          const host = (g.baseUrl || "").replace(/^https?:\/\//, "").split("/")[0] || "个人密钥 · NAS 加密托管";
+          const totalCount = cloudRoles.reduce((n, r) => n + (g.slots[r]?.models.length ?? 0), 0);
+          return (
+            <button
+              type="button"
+              key={g.key}
+              className={`pcard ${editing?.key === g.key && adding ? "on" : ""}`}
+              title={`点击编辑「${g.displayName}」（共 ${totalCount} 个分类模型）`}
+              onClick={() => { setEditing(g); setAdding(true); setMessage(""); }}
+            >
+              <b>{g.displayName}</b>
+              <span className="pc-host">{host}</span>
+              <span className="pc-roles">
+                {cloudRoles.map(role => {
+                  const slot = g.slots[role];
+                  const has = Boolean(slot?.models.length);
+                  const pid = slot ? "momo-" + slot.id : "";
+                  const isDef = Boolean(pid && splitModelKey(models.defaults[role]).pid === pid);
+                  return (
+                    <span key={role} className={`pc-dot ${has ? "on" : ""}`} title={`${cloudRoleTitles[role]}${has ? `：${slot!.models.join("、")}` : "：未配置"}${isDef ? "（默认）" : ""}`}>
+                      {ROLE_ICON[role]}
+                      {isDef ? <i className="pc-def" /> : null}
+                    </span>
+                  );
+                })}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {managedDetailOpen && managed.length > 0 && (
+        <div className="cloud-sec-box" style={{ marginTop: 12 }}>
+          <div className="cloud-sec-head">
+            <span>🔒 平台已授权模型（管理员锁定 · 只读不可删）</span>
+            <div className="cloud-actions" style={{ marginBlock: 0 }}>
+              {admin && <button type="button" className="btn sm primary" onClick={() => {
+                useUi.getState().closeSettings();
+                window.dispatchEvent(new CustomEvent("momo:cloud-open", { detail: { panel: "models" } }));
+              }}>前往控制台编辑</button>}
+              <button type="button" className="btn sm" onClick={() => setManagedDetailOpen(false)}>收起</button>
+            </div>
+          </div>
+          {cloudRoles.map(role => {
+            const entries = managed.filter(m => m.category === role);
+            if (!entries.length) return null;
+            return (
+              <div key={role} style={{ display: "grid", gap: 6 }}>
+                <small style={{ fontWeight: 600, color: "var(--text-2)" }}>{cloudRoleTitles[role]}（{entries.length}）</small>
+                <div className="cloud-card-grid" style={{ marginBlock: 0 }}>
+                  {entries.map(m => (
+                    <div className="cloud-card" key={m.id}>
+                      <strong>{m.displayName}</strong>
+                      <small>{m.unitCost} 额度 / 次</small>
+                      <div className="cloud-actions">
+                        {m.category === "chat" && (
+                          <span className="cloud-badge">{m.capabilities.vision === true ? "👁 支持识图/视觉" : "纯文本对话"}</span>
+                        )}
+                        {Object.entries({ streaming: "流式输出", tools: "工具调用", referenceImages: "参考图", transparentBackground: "透明背景" })
+                          .filter(([k]) => m.capabilities[k] === true).map(([k, label]) => <span className="cloud-badge" key={k}>{label}</span>)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!adding && message && <p className="set-hint" role="status" style={{ marginTop: 8 }}>{message}</p>}
+      {adding && <PersonalEditor group={editing} onClose={() => { setAdding(false); setEditing(null); }} onDeletedAll={removeGroup} onSaved={() => {
+        setAdding(false);
+        setEditing(null);
+        setMessage("自配服务商及分类模型已保存。");
+        setRevision(v => v + 1);
+        void useCloudSession.getState().refreshCatalog().catch(() => setMessage("自配服务商已保存，目录刷新失败，请重新加载。"));
+      }} />}
+    </div>
+
+    <div className="set-card">
+      <div className="set-card-h">
+        <span className="set-card-title">默认模型</span>
+        <span className="sec-h-tail">
+          <SecHelp>画布节点、创作助手不单独指定模型时，一律调用这里选的；节点上仍可临时改用别的模型。</SecHelp>
+        </span>
+      </div>
+      <div className="dm-grid">
+        {cloudRoles.map(role => {
+          const options = models.providers.flatMap(provider => {
+            if (provider.id !== "momo-managed" && !provider.id.startsWith("momo-user::")) return [];
+            return (provider.models[role]?.models ?? []).map(id => {
+              const managedHit = provider.id === "momo-managed" ? managed.find(m => m.id === id) : undefined;
+              const rawName = id.split("::").pop() || id;
+              const isVision = role === "chat" && (managedHit ? managedHit.capabilities.vision === true : guessVisionCapable(rawName));
+              return {
+                value: modelKey(provider.id, id),
+                label: (managedHit ? managedHit.displayName : provider.name + " · " + rawName) + (isVision ? " [👁识图]" : ""),
+                source: provider.id === "momo-managed" ? "🔒 平台授权模型" : `${provider.name} · 个人自配`,
+              };
+            });
+          });
+          const curVal = models.defaults[role] ?? "";
+          const curOpt = options.find(o => o.value === curVal);
+          return (
+            <div className="dm-row" key={role}>
+              <span className="dm-lab" title={ROLE_LABEL[role]}>
+                {ROLE_ICON[role]}
+                {ROLE_SHORT[role]}
+              </span>
+              <div className="dm-selection">
+                <select className="input" style={{ minHeight: 32 }} value={curVal} disabled={!options.length}
+                  onChange={e => useSettings.getState().setDefault(role, e.target.value)}>
+                  <option value="" disabled>{options.length ? "请选择默认模型" : "暂无可用模型"}</option>
+                  {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                <span className="set-hint set-ellipsis">{curOpt?.source ?? "未配置"}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </div>;
+}
+
+function DesktopModelsTab() {
   const createRequested = useUi(s => s.settingsProviderCreate);
   const grouped=useSettings(s=>s.settings.modelPickerMode==="provider");
   const models = useSettings((s) => s.settings.models);
@@ -492,7 +1078,7 @@ function ProviderEditor({
           <Field label="服务商名称">
             <input
               className="input"
-              placeholder="例如：中转A / 智谱官方"
+              autoComplete="off" placeholder="例如：中转A / 智谱官方"
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
@@ -502,7 +1088,7 @@ function ProviderEditor({
           <Field label="Base URL">
             <input
               className="input"
-              placeholder="https://api.xxx.com/v1（Gemini 官方可留空）"
+              autoComplete="off" placeholder="https://api.xxx.com/v1（Gemini 官方可留空）"
               value={draft.baseUrl}
               onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value.trim() })}
             />
@@ -512,7 +1098,7 @@ function ProviderEditor({
       <Field label="API Key">
         <input
           className="input"
-          type="password"
+          type="password" name="providerApiKey" autoComplete="new-password"
           value={draft.apiKey}
           onChange={(e) => setDraft({ ...draft, apiKey: e.target.value.trim() })}
         />
@@ -572,7 +1158,7 @@ function ProviderEditor({
               <input
                 className="input"
                 style={{ flex: "1.5 1 0", minWidth: 0 }}
-                placeholder={MODEL_PLACEHOLDER[role]}
+                autoComplete="off" placeholder={MODEL_PLACEHOLDER[role]}
                 value={inputs[role]}
                 onChange={(e) => setInputs((s) => ({ ...s, [role]: e.target.value }))}
                 onKeyDown={(e) => {
@@ -592,6 +1178,7 @@ function ProviderEditor({
                 {pulling === role ? <IcLoading size={14} /> : <IcDownload size={14} />} 拉取模型
               </button>
             </Row>
+            {role === 'image' ? <ProtocolParameterInfo protocol={slot.protocol} /> : null}
             {slot.models.length ? (
               <div className="pe-chips">
                 {slot.models.map((m) => {

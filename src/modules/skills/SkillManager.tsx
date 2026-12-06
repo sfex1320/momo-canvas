@@ -7,16 +7,20 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Modal, Row } from "../../ui/kit";
+import {InfoTip} from "../../ui/InfoTip";
 import {AskCard} from "../director/AskCard";
 import "../director/director.css";
-import { useSkills } from "../../core/stores/skillStore";
+import { newSkill, useSkills } from "../../core/stores/skillStore";
 import { useUi } from "../../core/stores/uiStore";
 import { toast } from "../../core/stores/uiStore";
-import { importSkillMd, importSkillPackage, importClaudeSkillZip } from "../../core/skillImport";
+import { importSkillMd } from "../../core/skillImport";
 import { analyzeSkillMeta, type SkillKindAnalysis } from "../../core/skillAnalyzer";
 import { errMsg } from "../../core/utils";
-import { IcWand, IcStar, IcTrash, IcUpload, IcCheck, IcSparkles, IcGrid, IcText, IcImage, IcVideo, IcTag, IcEdit } from "../../ui/icons";
-import { SKILL_CONTEXTS, SKILL_CONTEXT_LABEL, type MomoSkill, type SkillContext } from "../../core/skillTypes";
+import { SkillDirectoryTools } from './SkillDirectoryTools';
+import { purposesOfSkill } from '../../core/skillPurpose';
+import {compatibilitySkillWarning} from '../../core/skillSystem';
+import { IcWarn, IcWand, IcStar, IcTrash, IcUpload, IcCheck, IcSparkles, IcGrid, IcText, IcImage, IcVideo, IcTag, IcEdit, IcPlus } from "../../ui/icons";
+import { SKILL_CONTEXTS, SKILL_CONTEXT_LABEL, SKILL_PURPOSE_LABEL, type SkillPurpose, type MomoSkill, type SkillContext } from "../../core/skillTypes";
 
 /** 标签与合法表统一走 skillTypes 的单一来源（新增工位上下文只改那里） */
 const CONTEXT_LABEL: Record<SkillContext, string> = SKILL_CONTEXT_LABEL;
@@ -73,10 +77,14 @@ export function SkillManager() {
   const [viewing, setViewing] = useState<MomoSkill | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<{ name: string; description: string; instructions: string } | null>(null);
+  const [draft, setDraft] = useState<{ name: string; description: string; instructions: string; command?: string } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [filter, setFilter] = useState<SkillFilter>("all");
   const [pendingDelete,setPendingDelete]=useState<MomoSkill|null>(null);
+  const [imports, setImports] = useState<MomoSkill[]>([]);
+  const savingImport=useRef(false);
+  const reviewImport = (skill: MomoSkill) => setImports(old => [...old, { ...skill, purposes: purposesOfSkill(skill) }]);
   useEffect(()=>{if(!open)setPendingDelete(null);},[open]);
   /** AI 分型分析（kind/triggers）：分析 → 预览 → 用户点应用才写入 */
   const [analysis, setAnalysis] = useState<SkillKindAnalysis | null>(null);
@@ -99,6 +107,10 @@ export function SkillManager() {
     setAnalysis(null);
     setDraft(null);
   };
+  const setSkillMetadata = (skill: MomoSkill) => {
+    setViewing(skill);
+    if (!editing) void install(skill).catch(error => toast(errMsg(error), "err"));
+  };
 
   /** 导入文件：SKILL.md 直接解析；.momoskill 用 JSZip 解压后调 importSkillPackage */
   const onFiles = async (files: FileList) => {
@@ -108,24 +120,17 @@ export function SkillManager() {
         if (/\.md$/i.test(f.name)) {
           const text = await f.text();
           const r = importSkillMd(f.name, text);
-          install(r.skill);
+          reviewImport(r.skill);
           if (r.warnings.length) setWarnings((w) => [...w, ...r.warnings]);
-          toast(`已导入 Skill「${r.skill.name}」`, "ok");
+          toast(`请确认 Skill「${r.skill.name}」的职能与位置`, "ok");
         } else if (/\.momoskill$/i.test(f.name) || /\.zip$/i.test(f.name)) {
           // JSZip 懒加载解压成「路径 → 内容」映射；.momoskill 走完整包，普通 zip 按 Claude 风格找 SKILL.md
-          const JSZip = (await import("jszip")).default;
-          const zip = await JSZip.loadAsync(await f.arrayBuffer());
-          const files = new Map<string, Uint8Array>();
-          for (const [path, entry] of Object.entries(zip.files)) {
-            if (entry.dir) continue;
-            files.set(path, await entry.async("uint8array"));
-          }
-          const r = /\.momoskill$/i.test(f.name) ? importSkillPackage(files) : importClaudeSkillZip(files);
-          install(r.skill);
+          const {importSkillArchive}=await import('../../core/skillArchive');
+          const r=await importSkillArchive(await f.arrayBuffer(),/\.momoskill$/i.test(f.name));
+          reviewImport(r.skill);
           if (r.warnings.length) setWarnings((w) => [...w, ...r.warnings]);
-          toast(`已导入 Skill「${r.skill.name}」，请在详情里确认适用位置`, "ok");
+          toast(`已读取 Skill「${r.skill.name}」，确认后入库`, "ok");
           // 打开详情视图让用户确认/勾选适用位置（导入向导轻量版）
-          openView(r.skill);
         } else {
           toast(`不支持的文件类型：${f.name}（支持 .md 和 .momoskill）`, "err");
         }
@@ -157,10 +162,12 @@ export function SkillManager() {
         }}
       >
         {dragOver ? <div className="skill-drop-mask">松开以导入 Skill（.md / .zip / .momoskill）</div> : null}
+      {!viewing && <SkillDirectoryTools onImport={reviewImport} onWarnings={ws => setWarnings(old => [...old, ...ws])}/>}
+      {imports[0] && <AskCard text={<div className="skill-import-review"><b>确认导入「{imports[0].name}」</b><p className="set-hint">可承担多个职能，确认后入库。</p>{skills.some(s=>s.id===imports[0].id)&&<p className="set-hint warn">库中已有此 Skill，导入将覆盖正文、参考资料与配置。</p>}<span className="set-hint">承担职能</span><div className="skill-import-options">{(Object.keys(SKILL_PURPOSE_LABEL) as SkillPurpose[]).map(p => {const on=imports[0].purposes?.includes(p)??false;return <button type="button" role="checkbox" aria-checked={on} className={`skill-ctx${on?' on':''}`} key={p} onClick={()=>setImports(old => [{...old[0],purposes:on?old[0].purposes?.filter(x=>x!==p):[...(old[0].purposes??[]),p]},...old.slice(1)])}><span className="skill-ctx-box">{on&&<IcCheck size={10}/>}</span>{SKILL_PURPOSE_LABEL[p]}</button>;})}</div><span className="set-hint">适用位置</span><div className="skill-import-options">{ALL_CONTEXTS.map(c => {const on=imports[0].contexts.includes(c);return <button type="button" role="checkbox" aria-checked={on} className={`skill-ctx${on?' on':''}`} key={c} onClick={()=>setImports(old=>[{...old[0],contexts:on?old[0].contexts.filter(x=>x!==c):[...old[0].contexts,c]},...old.slice(1)])}><span className="skill-ctx-box">{on&&<IcCheck size={10}/>}</span>{CONTEXT_LABEL[c]}</button>;})}</div></div>} okText="确认导入" onCancel={()=>setImports(old=>old.slice(1))} onConfirm={async()=>{if(savingImport.current)return;const skill=imports[0];if(!skill.contexts.length||!skill.purposes?.length){toast('请至少保留一个职能与适用位置','err');return;}savingImport.current=true;try{await install({...skill,purpose:skill.purposes[0]});setImports(old=>old.filter(s=>s!==skill));toast(`已导入「${skill.name}」`,'ok');}catch(e){toast(`导入保存失败：${errMsg(e)}`,'err');}finally{savingImport.current=false;}}}/>}
       {warnings.length > 0 ? (
-        <div className="sec-desc" style={{ marginBottom: 8, color: "var(--warn)" }}>
+        <div className="set-hint warn">
           {warnings.map((w, i) => (
-            <div key={i}>⚠️ {w}</div>
+            <div key={i} className="skill-manager-warning"><IcWarn size={14}/>{w}</div>
           ))}
         </div>
       ) : null}
@@ -175,6 +182,7 @@ export function SkillManager() {
             {editing && draft ? (
               <input
                 className="input sm nodrag"
+                aria-label="Skill 名称"
                 style={{ minWidth: 220 }}
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -207,22 +215,29 @@ export function SkillManager() {
               <>
                 <button
                   className="btn sm primary"
-                  onClick={() => {
-                    if (!draft.name.trim()) {
-                      toast("名称不能为空", "err");
+                  disabled={savingEdit}
+                  onClick={async () => {
+                    if (!draft.name.trim() || !draft.instructions.trim()) {
+                      toast("请填写 Skill 名称和指令正文", "err");
                       return;
                     }
-                    const next = { ...viewing, name: draft.name.trim(), description: draft.description.trim(), instructions: draft.instructions };
-                    install(next);
-                    setViewing(next);
-                    setEditing(false);
-                    setDraft(null);
-                    toast("已保存 Skill 修改", "ok");
+                    const next = { ...viewing, ...draft, name: draft.name.trim(), description: draft.description.trim() };
+                    setSavingEdit(true);
+                    try {
+                      await install(next);
+                      setViewing(useSkills.getState().getById(next.id) ?? next);
+                      setEditing(false);
+                      setDraft(null);
+                      toast("已保存 Skill", "ok");
+                    } catch (error) { toast(errMsg(error), "err"); }
+                    finally { setSavingEdit(false); }
                   }}
                 >
                   保存
                 </button>
-                <button className="btn sm" onClick={() => { setEditing(false); setDraft(null); }}>
+                <button className="btn sm" disabled={savingEdit} onClick={() => {
+                  openView(useSkills.getState().getById(viewing.id) ?? null);
+                }}>
                   取消
                 </button>
               </>
@@ -231,7 +246,7 @@ export function SkillManager() {
                 className="btn sm"
                 title="编辑名称、描述与指令正文"
                 onClick={() => {
-                  setDraft({ name: viewing.name, description: viewing.description, instructions: viewing.instructions });
+                  setDraft({ name: viewing.name, description: viewing.description, instructions: viewing.instructions, command: viewing.command });
                   setEditing(true);
                 }}
               >
@@ -239,6 +254,10 @@ export function SkillManager() {
               </button>
             )}
           </Row>
+          {editing && draft ? <label>快捷指令
+            <input className="input sm nodrag" placeholder="/角色" value={draft.command ?? ""}
+              onChange={event => setDraft({ ...draft, command: event.target.value })} />
+          </label> : viewing.command && <kbd>{viewing.command}</kbd>}
           {editing && draft ? (
             <input
               className="input sm nodrag"
@@ -255,6 +274,9 @@ export function SkillManager() {
               {viewing.triggers?.length ? ` · 触发：${viewing.triggers.join("；")}` : ""}
             </div>
           ) : null}
+          {compatibilitySkillWarning(viewing,skills)&&<p className="set-hint warn">{compatibilitySkillWarning(viewing,skills)}</p>}
+          <div className="skill-import-review"><span className="set-hint">承担职能（点击切换）</span><div className="skill-import-options">{(Object.keys(SKILL_PURPOSE_LABEL) as SkillPurpose[]).map(p => {const on=purposesOfSkill(viewing).includes(p);return <button type="button" role="checkbox" aria-checked={on} className={`skill-ctx${on?' on':''}`} key={p} onClick={()=>{const purposes=on?purposesOfSkill(viewing).filter(x=>x!==p):[...purposesOfSkill(viewing),p];if(purposes.length)setSkillMetadata({...viewing,purposes,purpose:purposes[0]});}}><span className="skill-ctx-box">{on&&<IcCheck size={10}/>}</span>{SKILL_PURPOSE_LABEL[p]}</button>;})}</div></div>
+          {!!viewing.references?.length && <div className="set-hint">参考资料：{viewing.references.join('、')} <InfoTip>执行时按任务选择，未载入的正文不占列表内存。</InfoTip></div>}
           {analysis ? (
             <div style={{ border: "1px solid var(--border, rgba(128,128,128,.3))", borderRadius: 8, padding: 10, background: "var(--panel)" }}>
               <div style={{ fontSize: 12.5, marginBottom: 4 }}>
@@ -283,7 +305,7 @@ export function SkillManager() {
             </div>
           ) : null}
           <div>
-            <div className="sec-desc" style={{ marginBottom: 4 }}>适用位置（点击切换，即改即存，决定 Skill 出现在哪些入口）</div>
+            <div className="sec-desc" style={{ marginBottom: 4 }}>适用位置</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {ALL_CONTEXTS.map((c) => {
                 const on = viewing.contexts.includes(c);
@@ -299,9 +321,7 @@ export function SkillManager() {
                         toast("至少保留一个适用位置", "err");
                         return;
                       }
-                      const next = { ...viewing, contexts };
-                      install(next);
-                      setViewing(next);
+                      setSkillMetadata({ ...viewing, contexts });
                     }}
                   >
                     <span className="skill-ctx-box">{on ? <IcCheck size={10} /> : null}</span>
@@ -328,6 +348,7 @@ export function SkillManager() {
             {editing && draft ? (
               <textarea
                 className="textarea nodrag nowheel"
+                aria-label="Skill 指令"
                 rows={14}
                 style={{ fontSize: 12.5, lineHeight: 1.6 }}
                 value={draft.instructions}
@@ -344,6 +365,11 @@ export function SkillManager() {
         /* ---- 列表视图 ---- */
         <div className="nodrag">
           <div className="skill-manager-toolbar">
+            <button className="btn sm" disabled={!loaded} onClick={() => {
+              openView(newSkill({ contexts: ["prompt.text", "agent.image", "agent.video"] }));
+              setDraft({ name: "", instructions: "", description: "" });
+              setEditing(true);
+            }}><IcPlus size={14} />新建 Skill</button>
             <button className="btn sm" onClick={() => fileRef.current?.click()}>
               <IcUpload size={14} /> 导入 Skill
             </button>
@@ -391,7 +417,7 @@ export function SkillManager() {
                       <IcStar size={14} style={s.starred ? { fill: "var(--accent)", color: "var(--accent)" } : {}} />
                     </button>
                   </div>
-                  <div className="skill-manager-meta">{s.source === "builtin" ? "内置" : "导入"} · v{s.version} · {PHASE_LABEL[s.phase] ?? s.phase}</div>
+                  <div className="skill-manager-meta">{s.source === "builtin" ? "内置" : "个人"} · v{s.version} · {PHASE_LABEL[s.phase] ?? s.phase} {s.command && <kbd>{s.command}</kbd>}</div>
                   <p className="skill-manager-description" title={s.description || s.instructions.slice(0, 160)}>{s.description || s.instructions.slice(0, 160) || "暂无简介"}</p>
                   <div className="skill-manager-tags">
                     {SKILL_FILTER_OPTIONS.filter((f) => f.value !== "all" && skillMatchesFilter(s, f.value)).map(({ value, label, icon: Icon }) => <span className="skill-manager-tag category" key={value}><Icon size={12} />{label}</span>)}
@@ -408,7 +434,7 @@ export function SkillManager() {
                       {s.enabled ? "已启用" : "已禁用"}
                     </button>
                     <button className="btn sm" onClick={() => openView(s)}>查看</button>
-                    <button className="btn sm" onClick={() => { openView(s); setDraft({ name: s.name, description: s.description, instructions: s.instructions }); setEditing(true); }}><IcEdit size={12} />编辑</button>
+                    <button className="btn sm" onClick={() => { openView(s); setDraft({ name: s.name, description: s.description, instructions: s.instructions, command: s.command }); setEditing(true); }}><IcEdit size={12} />编辑</button>
                     <button
                       className="icon-btn danger"
                       title="删除"

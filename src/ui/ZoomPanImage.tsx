@@ -1,4 +1,4 @@
-import type { MouseEventHandler, ReactNode } from "react";
+import { useEffect, type MouseEventHandler, type ReactNode } from "react";
 import { IcMin, IcPlus } from "./icons";
 import type { ZoomPan } from "./useZoomPan";
 import { ImageMediaBadge, useImageMedia } from "./imageMedia";
@@ -19,12 +19,17 @@ export function ZoomPanImage({ src, alt = "", zoom, imageClassName, className = 
   mime?: string;
 }) {
   const media = useImageMedia(src, mime);
+  const { stageRef, onWheel } = zoom;
+  useEffect(() => {
+    const stage = stageRef.current;
+    stage?.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage?.removeEventListener("wheel", onWheel);
+  }, [stageRef, onWheel]);
   return <>
     <div
       ref={zoom.stageRef}
       className={`lb-stage ${className}`}
       onClick={e => e.stopPropagation()}
-      onWheel={zoom.onWheel}
       onPointerDown={zoom.onPointerDown}
       onPointerMove={zoom.onPointerMove}
       onPointerUp={zoom.onPointerUp}

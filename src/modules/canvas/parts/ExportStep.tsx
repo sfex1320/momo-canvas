@@ -34,7 +34,7 @@ export function ExportStep({job,current,busy,onAction,onError}: {job:QuickElemen
       <small>Photoshop 可直接编辑图层；其他软件只显示合成图</small>
     </div>
     <div className="qe-export-card"><b>原位矢量总稿</b>
-      {chosen.map(i=><p className="qe-hint" key={i.id}>{i.name} · {readPartVector(partMember(job,i.id))?'已矢量化':'未矢量化'}</p>)}
+      {chosen.map(i=><p className="qe-hint" key={i.id}>{i.name} · {readPartVector(partMember(job,i.id,true))?'已矢量化':'未矢量化'}</p>)}
       <label><input type="checkbox" checked={includeBitmaps} onChange={e=>setIncludeBitmaps(e.target.checked)}/>包含未矢量化部件</label>
       <label><input type="checkbox" checked={includeBackground} onChange={e=>setIncludeBackground(e.target.checked)}/>包含底色层</label>
       <div className="qe-toolbar"><button className="btn" aria-label="导出原位矢量总稿 SVG" onClick={()=>onAction(async()=>{await exportParts(job,'svg',dpi,{includeBitmaps,includeBackground});})}>导出 SVG</button>

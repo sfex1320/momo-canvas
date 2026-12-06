@@ -18,7 +18,7 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const width of [1024,1280,1440])for(const theme of ['light','blue','black']){
   const page=await browser.newPage({viewport:{width,height:1080},deviceScaleFactor:1});
-  await page.goto(`http://[::1]:1430/${dir}/preview.html?theme=${theme}`);
+  await page.goto(`http://[::1]:1430/${dir}/preview.html?theme=${theme}`, { timeout: 120000 });
   await page.waitForFunction(()=>window.qaReady);await page.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));
   await page.screenshot({path:`${dir}/preview-${theme}-${width}.png`,fullPage:true});
   await page.close();

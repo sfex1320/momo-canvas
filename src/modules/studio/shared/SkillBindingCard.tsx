@@ -20,6 +20,10 @@ import { IcPlus, IcTrash, IcCheck, IcWand } from "../../../ui/icons";
 import type { DirectorProject } from "../../../core/types";
 import type { SkillBinding, SkillContext } from "../../../core/skillTypes";
 import { SKILL_CONTEXT_LABEL } from "../../../core/skillTypes";
+import { purposesOfSkill } from '../../../core/skillPurpose';
+import { H3_SUITE_STAGES } from '../../../core/studio/h3SkillKit';
+import { H3SuiteOffer } from './H3SuiteOffer';
+import {compatibilitySkillWarning} from '../../../core/skillSystem';
 
 /** 候选 Skill 的 contexts 筛选口径（项目级 + 新工位扩展点） */
 const BINDABLE_CONTEXTS = ["director.project", "director.segment", "studio.director", "studio.image", "studio.mv", "prompt.video", "prompt.image"];
@@ -43,7 +47,6 @@ export function SkillStationBadge({ project, context }: { project: DirectorProje
   return (
     <button
       className="st-pill accent"
-      style={{ border: 0, cursor: "pointer" }}
       title={`${label}已生效 ${active.length} 个 Skill：${active.map((b) => skills.find((s) => s.id === b.skillId)?.name).join("、")}\n点击前往 H3 导演台的「Skill 栈」管理`}
       onClick={() => updateProject(project.id, { studioUi: { ...(project.studioUi ?? { station: "h3" }), station: "h3", inspectorOpen: { ...(project.studioUi?.inspectorOpen ?? {}), skills: true } } })}
     >
@@ -100,8 +103,17 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="st-row between">
+    <div className="h3-skill-bindings">
+      <H3SuiteOffer project={project}/>
+      <div className="h3-binding-stages">{H3_SUITE_STAGES.map((stage,index) => {
+        const active = bindings.filter(b => b.enabled && skills.some(s => s.id === b.skillId && s.enabled && purposesOfSkill(s).includes(stage.purpose)));
+        return <div key={stage.id} className="h3-binding-stage"><span className="h3-suite-number">{index+1}</span><div className="h3-binding-stage-copy">
+          <b>{stage.label}</b>
+          <span className="st-hint">{active.map(b => skills.find(s => s.id === b.skillId)?.name).join('、') || '未设置'}</span></div>
+          <PopSelect value="" triggerIcon options={skills.filter(s => s.enabled && s.contexts.some(c=>BINDABLE_CONTEXTS.includes(c)) && purposesOfSkill(s).includes(stage.purpose)).map(s=>({value:s.id,label:s.name,icon:ENGINE_ICONS.all}))} placeholder="从库里选择…" onChange={id=>{const old=bindings.find(b=>b.skillId===id);if(old)patchBinding(id,{enabled:true});else {const sk=skills.find(s=>s.id===id);if(sk)updateProject(project.id,{skillBindings:[...bindings,{skillId:id,enabled:true,values:defaultSkillValues(sk),scope:stage.purpose==='compile-video-prompt'?'local':'all',modelPattern:stage.purpose==='compile-video-prompt'?'H3,MiniMax':undefined}]});}}}/>
+        </div>;
+      })}</div>
+      <div className="st-row between h3-binding-route">
         <span className="st-hint">
           本路线生效 {routed.ctx.engine === "local" ? routed.local : routed.remote} / {bindings.filter((b) => b.enabled).length} 个
           （{routed.ctx.engine === "local" ? `本地 ${routed.ctx.templateName ?? "ComfyUI 配方"}` : `外调 ${routed.ctx.model ?? "远程模型"}`}）
@@ -112,10 +124,10 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
       </div>
 
       {adding ? (
-        <div style={{ border: "1px solid var(--studio-border)", borderRadius: 5, padding: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="h3-binding-candidates">
           {candidates.length === 0 ? <span className="st-hint">没有可绑定的新 Skill——先在 Skill 管理器导入并启用。</span> : null}
           {candidates.map((s) => (
-            <button key={s.id} className="st-btn sm ghost" style={{ justifyContent: "flex-start" }} title={s.description} onClick={() => addBinding(s.id)}>
+            <button key={s.id} className="st-btn sm ghost h3-binding-candidate" title={s.description} onClick={() => addBinding(s.id)}>
               <IcWand size={12} /> {s.name}
               <span className="st-hint">{s.contexts.filter((c) => BINDABLE_CONTEXTS.includes(c)).length} 个适用位置 · v{s.version}</span>
             </button>
@@ -133,9 +145,9 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
         const sk = skills.find((s) => s.id === b.skillId);
         if (!sk) {
           return (
-            <div key={b.skillId} className="st-row between" style={{ padding: "4px 0" }}>
+            <div key={b.skillId} className="st-row between h3-binding-missing">
               <span className="st-hint">Skill 已被删除（绑定残留）</span>
-              <button className="st-iconbtn" style={{ width: 24, height: 24 }} title="移除残留绑定" onClick={() => updateProject(project.id, { skillBindings: bindings.filter((x) => x.skillId !== b.skillId) })}>
+              <button className="st-iconbtn h3-binding-icon" title="移除残留绑定" onClick={() => updateProject(project.id, { skillBindings: bindings.filter((x) => x.skillId !== b.skillId) })}>
                 <IcTrash size={12} />
               </button>
             </div>
@@ -143,31 +155,32 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
         }
         const hasVars = sk.variables.length > 0;
         const purpose = purposeOfSkill(sk);
+        const compatibility=compatibilitySkillWarning(sk,skills);
         return (
-          <div key={b.skillId} style={{ border: "1px solid var(--studio-border)", borderRadius: 5, padding: "6px 8px", display: "flex", flexDirection: "column", gap: 6, opacity: b.enabled ? 1 : 0.55 }}>
+          <div key={b.skillId} className={`h3-binding-card${b.enabled?'':' muted'}`}>
+            {compatibility&&<span className="st-hint h3-status warning">{compatibility}</span>}
             <div className="st-row between">
-              <label className="st-hint" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, color: "var(--studio-text-1)" }}>
-                <input type="checkbox" checked={b.enabled} onChange={(e) => patchBinding(b.skillId, { enabled: e.target.checked })} />
-                {sk.name}
+              <div className="h3-binding-label"><button type="button" role="checkbox" aria-checked={b.enabled} className={`skill-ctx${b.enabled?' on':''}`} onClick={()=>patchBinding(b.skillId,{enabled:!b.enabled})}><span className="skill-ctx-box">{b.enabled&&<IcCheck size={10}/>}</span>
+                {sk.name}</button>
                 <span
                   className="st-pill"
                   title={`职能：${SKILL_PURPOSE_LABEL[purpose]}${purpose === "script-plan" || purpose === "project-package" ? "（只进拆分/导出链路，不进生成提示词）" : purpose.startsWith("compile") ? "（生成提示词栈的模型方言）" : ""}`}
                 >
                   {SKILL_PURPOSE_LABEL[purpose]}
                 </span>
-              </label>
-              <div className="st-row" style={{ gap: 2 }}>
+              </div>
+              <div className="st-row">
                 {hasVars ? (
-                  <button className="st-iconbtn" style={{ width: 24, height: 24 }} title="编辑变量值" onClick={() => setOpenVars(openVars === b.skillId ? null : b.skillId)}>
+                  <button className="st-iconbtn h3-binding-icon" title="编辑变量值" onClick={() => setOpenVars(openVars === b.skillId ? null : b.skillId)}>
                     <IcWand size={12} />
                   </button>
                 ) : null}
-                <button className="st-iconbtn" style={{ width: 24, height: 24 }} title="移除绑定（Skill 本体保留）" onClick={() => updateProject(project.id, { skillBindings: bindings.filter((x) => x.skillId !== b.skillId) })}>
+                <button className="st-iconbtn h3-binding-icon" title="移除绑定（Skill 本体保留）" onClick={() => updateProject(project.id, { skillBindings: bindings.filter((x) => x.skillId !== b.skillId) })}>
                   <IcTrash size={12} />
                 </button>
               </div>
             </div>
-            <div className="st-row" style={{ gap: 6 }}>
+            <div className="st-row h3-binding-options">
               <PopSelect
                 value={b.scope ?? "all"}
                 onChange={(v) => patchBinding(b.skillId, { scope: v as SkillBinding["scope"] })}
@@ -175,8 +188,7 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
                 options={SCOPE_OPTIONS.map((s) => ({ value: s.value, label: s.label, icon: ENGINE_ICONS[s.value as keyof typeof ENGINE_ICONS] }))}
               />
               <input
-                className="st-input"
-                style={{ flex: 1, minWidth: 0, height: 26 }}
+                className="st-input h3-binding-pattern"
                 placeholder="模型/模板关键词，如 H3,LTX"
                 value={b.modelPattern ?? ""}
                 onChange={(e) => patchBinding(b.skillId, { modelPattern: e.target.value || undefined })}
@@ -184,13 +196,13 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
               />
             </div>
             {b.scope === "local" || b.scope === "remote" || b.modelPattern ? (
-              <span className="st-hint" style={{ fontSize: 10.5 }}>
+              <span className="st-hint">
                 {b.scope === "local" ? "本地 ComfyUI 配方生成时注入" : b.scope === "remote" ? "外调远程模型生成时注入" : "全部引擎注入"}
                 {b.modelPattern ? ` · 仅匹配「${b.modelPattern}」` : ""}
               </span>
             ) : null}
             {openVars === b.skillId ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid var(--studio-border)", paddingTop: 6 }}>
+              <div className="h3-binding-vars">
                 {sk.variables.map((v) => (
                   <div key={v.key} className="st-field">
                     <label>{v.label}{v.required ? " *" : ""}</label>
@@ -202,7 +214,7 @@ export function SkillBindingCard({ project }: { project: DirectorProject }) {
                         options={v.options?.map((o) => ({ value: o, label: o, icon: ENGINE_ICONS.all })) ?? []}
                       />
                     ) : v.type === "boolean" ? (
-                      <input type="checkbox" checked={!!b.values[v.key]} onChange={(e) => patchBinding(b.skillId, { values: { ...b.values, [v.key]: e.target.checked } })} />
+                      <button type="button" role="checkbox" aria-label={v.label} aria-checked={!!b.values[v.key]} className={`skill-ctx${b.values[v.key]?' on':''}`} onClick={()=>patchBinding(b.skillId,{values:{...b.values,[v.key]:!b.values[v.key]}})}><span className="skill-ctx-box">{!!b.values[v.key]&&<IcCheck size={10}/>}</span>{v.label}</button>
                     ) : (
                       <input
                         className="st-input"

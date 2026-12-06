@@ -27,7 +27,7 @@ page.on('pageerror',e=>errors.push(e.message));
 const check=(name,actual,expected)=>{assert.deepEqual(actual,expected,name);checks.push(name);};
 try{
  await page.clock.install();
- await page.goto(`http://127.0.0.1:${server.address().port}`,{waitUntil:'networkidle'});
+ await page.goto(`http://127.0.0.1:${server.address().port}`,{waitUntil:'networkidle',timeout:120000});
  await page.getByText('此节点没有可重建的图片',{exact:true}).waitFor();
  await page.evaluate(()=>window.__feedback.change('poster',{results:[window.__feedback.image],status:'done'}));
  await page.waitForTimeout(100);

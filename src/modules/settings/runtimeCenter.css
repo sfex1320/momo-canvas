@@ -1,0 +1,87 @@
+.rt-card {
+  position: relative;
+  min-width: 0;
+}
+
+.rt-card-outline {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  z-index: 1;
+}
+
+.rt-card--attention-rest > .rt-card-outline,
+.rt-card--flash-alert > .rt-card-outline {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.rt-card--flash-alert > .rt-card-outline {
+  animation-name: runtimeFlashAlert;
+  animation-duration: 0.7s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: 3;
+}
+
+@keyframes runtimeFlashAlert {
+  50% {
+    border-color: var(--danger);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--danger) 45%, transparent),
+      inset 0 0 18px color-mix(in srgb, var(--danger) 16%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-card--flash-alert > .rt-card-outline { animation: none; }
+}
+
+.rt-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rt-notice--ready {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+
+.rt-card .set-row-desc,
+.rt-bg-status {
+  overflow-wrap: anywhere;
+}
+
+.rt-missing { font-size: 12px; color: var(--text-2); }
+.rt-bridge-steps {
+  margin: 0;
+  padding: 0 0 0 24px;
+  font-size: 13px;
+}
+.rt-bridge-steps li { padding: 8px 0 8px 4px; }
+.rt-bridge-steps li::marker { color: var(--text-2); }
+.rt-bridge-steps .set-hint { margin: 4px 0 8px; }
+.rt-pair-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rt-pair-controls input { width: 8em; }
+.rt-origin-help { margin-top: 8px; overflow-wrap: anywhere; color: var(--text-2); }
+.rt-origin-help summary { cursor: pointer; }
+.rt-progress { flex: 1; min-width: 90px; accent-color: var(--accent); }
+.rt-bg-log {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-2);
+  font: 12px/1.5 var(--font-mono);
+  user-select: text;
+}

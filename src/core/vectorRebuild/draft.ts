@@ -1,7 +1,13 @@
-import { structuredTextSettings } from './structured/text';
+import { structuredTextSettings, validateStructuredTextDraft, validateStructuredTextLayer } from './structured/text';
+import { normalizeFineVectorConfig } from './fineConfig';
+import { normalizeUnlimitedSvgConfig } from '../comfyUnlimitedSvg';
+import { auditSvg } from './svgAudit';
 import { normalizeSmartVectorConfig, BASELINE_SMART_CONFIG, structuredColorOptions } from './smartConfig';
 import { validateStructured, structuredSvg, STRUCTURED_CANDIDATE_LIMIT, copyStructureCorrections, disambiguateParts } from "./structuredCandidate";
 import { PROJECTIVE_WORK_MAXIMUM } from "./projectiveWork";
+import { estimateCost } from "../pricing";
+import { isMockCard } from "../mockProviderPolicy";
+import type { LlmSvgConfig, ModelCard } from "../types";
 /**
  * 矢量重建 · 草稿纯逻辑（不依赖 store / Tauri，供 node 快测直击）
  *
@@ -48,7 +54,23 @@ export function vectorSourceTransparency(hash: string, value?: boolean): boolean
 
 export const isRetiredVectorEngine = (engine: unknown): boolean => engine === "inkvec-constrained" || engine === "inkvec-quality";
 
-const ENGINES: VectorRebuildEngine[] = ["structured-redraw", "inkvec-constrained", "inkvec-quality", "smart-vector", "vtracer-baseline"];
+const ENGINES: VectorRebuildEngine[] = ["structured-redraw", "inkvec-constrained", "inkvec-quality", "smart-vector", "vtracer-baseline", "fine-vector", "unlimited-svg", "llm-svg", "source-svg"];
+export const ENGINE_LABELS = { "llm-svg": "AI 语义精绘" } as const;
+
+export function normalizeLlmSvgConfig(input?: Partial<LlmSvgConfig> | null): LlmSvgConfig {
+  const modelId = typeof input?.modelId === "string" ? input.modelId.trim() : "";
+  const brief = typeof input?.brief === "string" ? Array.from(input.brief.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim()).slice(0, 600).join("") : "";
+  return {
+    maxRounds: input?.maxRounds === 1 || input?.maxRounds === 3 ? input.maxRounds : 2,
+    thinking: input?.thinking !== false, gridGuide: input?.gridGuide !== false,
+    paletteGuide: input?.paletteGuide !== false, preserveTextAsPaths: input?.preserveTextAsPaths === true,
+    ...(modelId ? { modelId } : {}), ...(brief ? { brief } : {}),
+  };
+}
+
+export function estimateLlmSvgCost(card: ModelCard, rounds: number): number {
+  return card.protocol === "codex" || isMockCard(card) ? 0 : estimateCost(card.model, { inTok: 6000, outTok: 12000 }, card) * rounds;
+}
 const EXECUTIONS = ["idle", "running", "done", "failed", "canceled", "interrupted"] as const;
 const ATTACHMENTS = ["draft", "applied", "stale"] as const;
 const QUALITY_STATUSES = ["unchecked", "PASS", "NEEDS_REVIEW", "FAIL"] as const;
@@ -236,12 +258,94 @@ export function normalizeVectorCandidate(v:unknown,source?:CandidateSource):Vect
   if(value)candidateCache.set(value,new Map([[key,value]]));
   return value;
 }
+function isNewEngine(engine: unknown): boolean {
+  return engine === "fine-vector" || engine === "unlimited-svg" || engine === "source-svg" || engine === "llm-svg";
+}
+
+function advancedSettings(config: Record<string, unknown>, source?: CandidateSource) {
+  const { fine, unlimited, llmSvg, textMode, textDraft } = config as Partial<VectorRebuildDraft["config"]>;
+  if ([fine, unlimited, llmSvg].some(value => value !== undefined && (!value || typeof value !== "object" || Array.isArray(value)))) {
+    throw Error("扩展引擎的配置无效");
+  }
+  return {
+    ...(fine !== undefined ? { fine: normalizeFineVectorConfig(fine) } : {}),
+    ...(unlimited !== undefined ? { unlimited: normalizeUnlimitedSvgConfig(unlimited) } : {}),
+    ...(llmSvg !== undefined || config.engine === "llm-svg" ? { llmSvg: normalizeLlmSvgConfig(llmSvg) } : {}),
+    ...(textMode === "trace" && (isNewEngine(config.engine) || fine !== undefined || unlimited !== undefined) ? { textMode } : {}),
+    ...(textDraft !== undefined ? { textDraft: validateStructuredTextDraft(textDraft, source) } : {}),
+  };
+}
+
+function candidateExtensions(c: Record<string, unknown>): Partial<VectorRebuildCandidate> {
+  const value: Partial<VectorRebuildCandidate> = {};
+  if (c.llmSvgReport !== undefined) {
+    const report = c.llmSvgReport as NonNullable<VectorRebuildCandidate["llmSvgReport"]>;
+    if (!report || typeof report.model !== "string" || !report.model.trim() || report.model.length > 512 || typeof report.thinking !== "boolean" ||
+      (report.brief !== undefined && typeof report.brief !== "string") || !Array.isArray(report.rounds) || report.rounds.length < 1 || report.rounds.length > 3 ||
+      report.rounds.some((round, index) => !round || round.round !== index + 1 ||
+        [round.rmse, round.edgeIou, round.alphaIou].some(metric => !Number.isFinite(metric) || metric < 0 || metric > 1) ||
+        !Number.isSafeInteger(round.elementCount) || round.elementCount < 1 || !Number.isSafeInteger(round.byteLength) || round.byteLength < 1 ||
+        !Number.isFinite(round.elapsedMs) || round.elapsedMs < 0 || typeof round.selected !== "boolean" ||
+        (round.repaired !== undefined && typeof round.repaired !== "boolean") ||
+        (round.note !== undefined && (typeof round.note !== "string" || round.note.length > 2048))) ||
+      report.rounds.filter(round => round.selected).length !== 1) throw Error("AI 语义精绘轮次报告无效");
+    const { brief } = normalizeLlmSvgConfig({ brief: report.brief });
+    value.llmSvgReport = { model: report.model, thinking: report.thinking, rounds: report.rounds.map(round => ({ ...round })), ...(brief ? { brief } : {}) };
+  }
+  if (c.baseSvg !== undefined) {
+    if (typeof c.baseSvg !== "string" || c.baseSvg.length > 16 * 1024 * 1024 || new TextEncoder().encode(c.baseSvg).byteLength > 16 * 1024 * 1024 || !auditSvg(c.baseSvg).ok) {
+      throw Error("候选底稿 SVG 无效");
+    }
+    value.baseSvg = c.baseSvg;
+  }
+  if (c.textLayer !== undefined) {
+    if (!value.baseSvg) throw Error("文字层缺少矢量底稿");
+    value.textLayer = validateStructuredTextLayer(c.textLayer, num(c.width), num(c.height));
+  }
+  if (c.unlimitedWarnings !== undefined) {
+    if (!Array.isArray(c.unlimitedWarnings) || c.unlimitedWarnings.length > 4096 ||
+      c.unlimitedWarnings.some(w => typeof w !== "string" || w.length > 2048)) throw Error("候选警告无效");
+    value.unlimitedWarnings = [...c.unlimitedWarnings];
+  }
+  if (c.productionParts !== undefined) {
+    const parts = c.productionParts as NonNullable<VectorRebuildCandidate["productionParts"]>;
+    if (!Array.isArray(parts) || parts.length > 5000 || parts.some(p =>
+      !p || typeof p.id !== "string" || !p.id || p.id.length > 256 || typeof p.name !== "string" || p.name.length > 256 ||
+      !["base", "title", "logo", "decor", "text", "custom"].includes(p.role) ||
+      !Array.isArray(p.itemIndices) || p.itemIndices.length > 5000 ||
+      p.itemIndices.some((i: number) => !Number.isSafeInteger(i) || i < 0) ||
+      (p.hidden !== undefined && typeof p.hidden !== "boolean") ||
+      (p.offset !== undefined && (!Array.isArray(p.offset) || p.offset.length !== 2 || !p.offset.every(Number.isFinite)))) ||
+      new Set(parts.map(p => p.id)).size !== parts.length ||
+      parts.reduce((total, p) => total + p.itemIndices.length, 0) > 5000) throw Error("制作件分组无效");
+    value.productionParts = parts.map(({ id, name, role, itemIndices, hidden, offset }) => ({
+      id, name, role, itemIndices: [...itemIndices],
+      ...(hidden !== undefined ? { hidden } : {}),
+      ...(offset ? { offset: [...offset] } : {}),
+    }));
+  }
+  return value;
+}
+
 function validateVectorCandidate(v: unknown, source?: { hash: string; width: number; height: number; revision?: number }): VectorRebuildCandidate | undefined {
   if (!v || typeof v !== "object") return undefined;
   const c = v as Record<string, unknown>;
   if (typeof c.id !== "string" || !c.id) return undefined;
-  const engine = c.engine === "reference-calibrated" ? "reference-calibrated" : ENGINES.includes(c.engine as VectorRebuildEngine) ? (c.engine as VectorRebuildEngine) : undefined;
+  const engine = c.engine === "svg-background" ? "svg-background" : c.engine === "reference-calibrated" ? "reference-calibrated" : ENGINES.includes(c.engine as VectorRebuildEngine) ? (c.engine as VectorRebuildEngine) : undefined;
   if (!engine) return undefined;
+  if (isNewEngine(engine) && (typeof c.svg !== "string" || !auditSvg(c.svg).ok || num(c.width) <= 0 || num(c.height) <= 0 ||
+    (engine !== "source-svg" && source && (c.width !== source.width || c.height !== source.height)))) return undefined;
+  const extensions = candidateExtensions(c);
+  const parameters = c.parameters && typeof c.parameters === "object"
+    ? structuredClone(c.parameters) as VectorRebuildDraft["config"] : undefined;
+  if (parameters && (isNewEngine(engine) || parameters.fine !== undefined || parameters.unlimited !== undefined || parameters.llmSvg !== undefined)) {
+    Object.assign(parameters, structuredTextSettings(parameters), advancedSettings(parameters, source));
+  }
+  // 背景后处理只有SVG和真实回渲副本，不继承描摹几何、文字恢复或旧质量证明。
+  if (engine === "svg-background" && (c.engineVersion !== "background-adjustment-v1" || !source || c.width !== source.width || c.height !== source.height
+    || typeof c.previewHash !== "string" || !/^[a-f0-9]{64}$/.test(c.previewHash) || typeof c.parentCandidateId !== "string"
+    || c.structured !== undefined || c.document !== undefined || c.referenceInput !== undefined || c.referenceRedraw !== undefined || c.textRecovery !== undefined
+    || (c.quality as { status?: string })?.status !== "NEEDS_REVIEW")) return undefined;
   let structured: VectorRebuildCandidate["structured"];
   let namedStructuredSvg: string | undefined;
   if (engine === "structured-redraw" || c.structured !== undefined) {
@@ -324,6 +428,7 @@ function validateVectorCandidate(v: unknown, source?: { hash: string; width: num
   const status = q.status === "PASS" ? "NEEDS_REVIEW" : QUALITY_STATUSES.includes(q.status as typeof QUALITY_STATUSES[number]) ? (q.status as VectorRebuildCandidate["quality"]["status"]) : "unchecked";
   return {
     id: c.id, engine,
+    ...extensions,
     ...(structured ? { structured } : {}),
     ...(textRecovery ? { textRecovery } : {}),
     ...(referenceInput ? { referenceInput } : {}),
@@ -337,7 +442,7 @@ function validateVectorCandidate(v: unknown, source?: { hash: string; width: num
     width: num(c.width), height: num(c.height), elapsedMs: num(c.elapsedMs),
     objects,
     document: c.document && typeof c.document === "object" && !Array.isArray(c.document) ? c.document as Record<string, unknown> : undefined,
-    parameters: c.parameters && typeof c.parameters === "object" ? structuredClone(c.parameters) as VectorRebuildDraft["config"] : undefined,
+    parameters,
     protectedRegions: Array.isArray(c.protectedRegions) ? structuredClone(c.protectedRegions) as VectorRebuildDraft["protectedRegions"] : undefined,
     operation: c.operation === "refit" ? "refit" : "trace",
     parentCandidateId: typeof c.parentCandidateId === "string" ? c.parentCandidateId : undefined,
@@ -397,7 +502,7 @@ function validateVectorDraft(value: unknown): VectorRebuildDraft | undefined {
   const projectiveFailure = d.projectiveFailure === undefined ? undefined : normalizeProjectiveFailure(d.projectiveFailure, { id:d.id,boardId:d.boardId,nodeId:d.nodeId,operationRevision:num(d.operationRevision),source:{src:str(s.src),...source},reference });
   if (d.projectiveFailure !== undefined && !projectiveFailure) return undefined;
   // 新图文字段损坏时保留整份原记录，不能裁掉文字/候选后静默保存。
-  if (Array.isArray(d.candidates) && d.candidates.some((c) => c && typeof c === "object" && ((c as Record<string, unknown>).engine === "structured-redraw" || (c as Record<string, unknown>).structured !== undefined || (c as Record<string, unknown>).engine === "reference-calibrated" || (c as Record<string, unknown>).textRecovery !== undefined || (c as Record<string, unknown>).referenceInput !== undefined || (c as Record<string, unknown>).referenceRedraw !== undefined) && !normalizeVectorCandidate(c, source))) return undefined;
+  if (Array.isArray(d.candidates) && d.candidates.some((c) => c && typeof c === "object" && ((isNewEngine((c as Record<string, unknown>).engine) || ["baseSvg", "textLayer", "productionParts", "unlimitedWarnings"].some(key => key in c)) || (c as Record<string, unknown>).engine === "structured-redraw" || (c as Record<string, unknown>).structured !== undefined || (c as Record<string, unknown>).engine === "reference-calibrated" || (c as Record<string, unknown>).textRecovery !== undefined || (c as Record<string, unknown>).referenceInput !== undefined || (c as Record<string, unknown>).referenceRedraw !== undefined) && !normalizeVectorCandidate(c, source))) return undefined;
   const candidates = Array.isArray(d.candidates) ? d.candidates.map((c) => normalizeVectorCandidate(c, source)).filter((c): c is VectorRebuildCandidate => !!c) : [];
   const regions = Array.isArray(d.protectedRegions)
     ? d.protectedRegions.filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && typeof (r as Record<string, unknown>).id === "string")
@@ -420,7 +525,8 @@ function validateVectorDraft(value: unknown): VectorRebuildDraft | undefined {
     ...(projectiveFailure ? { projectiveFailure } : {}),
     source: { src: str(s.src), hash: s.hash, width: num(s.width), height: num(s.height), revision: num(s.revision) },
     host: { src: str(host.src), hash: str(host.hash), width: num(host.width), height: num(host.height), revision: num(host.revision) },
-    config: { ...structuredColorOptions(cfg), ...structuredTextSettings(cfg), computeDevice: cfg.computeDevice==='gpu'||cfg.computeDevice==='cpu'?cfg.computeDevice:'auto', ...(cfg.engine === "vtracer-baseline" || cfg.smartBaseline === true ? { smartBaseline: true as const } : {}), ...(smart ? { smart } : {}), outputBackground: /^#[0-9a-f]{6}$/i.test(str(cfg.outputBackground)) ? str(cfg.outputBackground) : "preserve", engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
+    config: { ...structuredColorOptions(cfg), ...structuredTextSettings(cfg), ...advancedSettings(cfg,
+      isNewEngine(engine) ? source : undefined), computeDevice: cfg.computeDevice==='gpu'||cfg.computeDevice==='cpu'?cfg.computeDevice:'auto', ...(cfg.engine === "vtracer-baseline" || cfg.smartBaseline === true ? { smartBaseline: true as const } : {}), ...(smart ? { smart } : {}), outputBackground: /^#[0-9a-f]{6}$/i.test(str(cfg.outputBackground)) ? str(cfg.outputBackground) : "preserve", engine, protectDetails: bool(cfg.protectDetails), tolerance, lockedPalette: strArray(cfg.lockedPalette), ...(hasFlatColors ? { flatColors: cfg.flatColors as number } : {}) },
     execution, attachment,
     ...compactVectorCandidates(candidates,selectedCandidateId),
     protectedRegions: regions,
@@ -467,8 +573,12 @@ export function createVectorRebuildDraft(args: {
     host: { src: args.probe.src, hash: args.probe.hash, width: args.probe.width, height: args.probe.height, revision: args.probe.revision },
     config: {
       computeDevice: prev?.config.computeDevice??'auto',
+      ...(prev?.config.fine ? { fine: normalizeFineVectorConfig(prev.config.fine) } : {}),
+      ...(prev?.config.llmSvg || prev?.config.engine === "llm-svg" ? { llmSvg: normalizeLlmSvgConfig(prev.config.llmSvg) } : {}),
+      ...(prev?.config.unlimited ? { unlimited: normalizeUnlimitedSvgConfig(prev.config.unlimited) } : {}),
+      ...(prev?.config.textMode === "trace" && (isNewEngine(prev.config.engine) || prev.config.fine || prev.config.unlimited) ? { textMode: "trace" as const } : {}),
       ...(prev?{...structuredColorOptions(prev.config),...(prev.source.hash===args.probe.hash?structuredTextSettings(prev.config):{})}:{gradient:'auto' as const,layering:'stacked' as const}),
-      engine: isRetiredVectorEngine(prev?.config?.engine) ? "structured-redraw" : prev?.config?.engine === "vtracer-baseline" ? "smart-vector" : prev?.config?.engine ?? ("structured-redraw" as VectorRebuildEngine),
+      engine: isRetiredVectorEngine(prev?.config?.engine) ? "structured-redraw" : prev?.config?.engine === "vtracer-baseline" ? "smart-vector" : prev?.config?.engine === "source-svg" ? "structured-redraw" : prev?.config?.engine ?? ("structured-redraw" as VectorRebuildEngine),
       ...(prev?.config.smartBaseline || prev?.config.engine === "vtracer-baseline" ? { smartBaseline: true as const } : {}),
       ...(prev?.config.engine === "vtracer-baseline" ? { smart: { ...BASELINE_SMART_CONFIG } } : prev?.config.smart ? { smart: structuredClone(prev.config.smart) } : {}),
       protectDetails: prev?.config?.protectDetails ?? false,
@@ -493,6 +603,9 @@ export function getVectorRebuildExecutionPlan(draft: VectorRebuildDraft) {
   if (config.engine === "vtracer-baseline") { config.engine = "smart-vector"; config.smart = { ...BASELINE_SMART_CONFIG }; config.smartBaseline = true; config.tolerance = 2; }
   if (config.engine === "smart-vector") config.smart = normalizeSmartVectorConfig(config.smart);
   if (isRetiredVectorEngine(config.engine)) { config.engine = "structured-redraw"; config.tolerance = 1; }
+  if (config.engine === "fine-vector") config.fine = normalizeFineVectorConfig(config.fine);
+  if (config.engine === "unlimited-svg") config.unlimited = normalizeUnlimitedSvgConfig(config.unlimited);
+  if (config.engine === "llm-svg") config.llmSvg = normalizeLlmSvgConfig(config.llmSvg);
   const inactiveReasons: string[] = [];
   if (config.protectDetails) inactiveReasons.push("细节保护");
   if (draft.protectedRegions.length) inactiveReasons.push(`保护框 ${draft.protectedRegions.length} 个`);
@@ -518,6 +631,8 @@ export function constraintRefusal(draft: VectorRebuildDraft): string | null {
     return "平面主体色分区属于已下线引擎，当前仅保留历史偏好";
   }
   if (draft.textRecovery?.enabled) return "旧图文重建引擎已下线，历史文字候选仍可导出";
+  if (draft.config.engine === "source-svg") return null;
+  if (draft.config.engine === "fine-vector" || draft.config.engine === "unlimited-svg" || draft.config.engine === "llm-svg") return null;
   if (draft.config.engine === "structured-redraw" && ![0.5,1,1.5].includes(draft.config.tolerance)) return "结构化细节容差须为0.5、1或1.5";
   if (!Number.isFinite(draft.config.tolerance)) return "误差参数必须是有限数值";
   if (draft.config.protectDetails || draft.protectedRegions.length || draft.config.lockedPalette.length) return "旧路径保护与锁定色板不参与当前引擎执行";
@@ -525,19 +640,19 @@ export function constraintRefusal(draft: VectorRebuildDraft): string | null {
   return null;
 }
 
-export const VECTOR_REBUILD_ENGINES: VectorRebuildEngine[] = ENGINES.filter(e => e !== "vtracer-baseline" && !isRetiredVectorEngine(e));
+export const VECTOR_REBUILD_ENGINES: VectorRebuildEngine[] = ENGINES.filter(e => e !== "vtracer-baseline" && e !== "source-svg" && !isRetiredVectorEngine(e));
 
 const candidateKeys=new WeakMap<VectorRebuildCandidate,string>();
 function candidateKey(c:VectorRebuildCandidate):string {
   const hit=candidateKeys.get(c);if(hit)return hit;
   const stable=(v:unknown):unknown=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable((v as Record<string,unknown>)[k])])):v;
   let hash=2166136261;for(let i=0;i<c.svg.length;i++)hash=Math.imul(hash^c.svg.charCodeAt(i),16777619);
-  const key=JSON.stringify([c.engine,c.width,c.height,stable(c.parameters),stable(c.structured?.corrections),c.svg.length,hash>>>0]);candidateKeys.set(c,key);return key;
+  const key=JSON.stringify([c.engine,c.width,c.height,stable(c.parameters),stable(c.structured?.corrections),...(isNewEngine(c.engine) ? [c.parentCandidateId ?? null] : []),...(c.productionParts ? [stable(c.productionParts)] : []),c.svg.length,hash>>>0]);candidateKeys.set(c,key);return key;
 }
 /** 哈希只作索引，命中后仍比较原 SVG，避免碰撞吞掉不同结果；不改原数组和撤销历史。 */
 export function compactVectorCandidates(input:VectorRebuildCandidate[],selectedCandidateId?:string) {
   const buckets=new Map<string,VectorRebuildCandidate[]>(),unique:VectorRebuildCandidate[]=[];
-  for(const c of input){const key=candidateKey(c),bucket=buckets.get(key)??[],same=bucket.find(p=>p.svg===c.svg);
+  for(const c of input){const key=candidateKey(c),bucket=buckets.get(key)??[],same=bucket.find(p=>p.svg===c.svg && p.baseSvg===c.baseSvg);
     if(same){if(selectedCandidateId===c.id)selectedCandidateId=same.id;continue;}
     bucket.push(c);buckets.set(key,bucket);unique.push(c);
   }

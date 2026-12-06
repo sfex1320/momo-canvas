@@ -1,9 +1,11 @@
+import {guardPageRoutes,installBrowserCleanup} from './test-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]??=process.cwd()+'/work/build-cache/tmp';
 const out=process.env.MOMO_QA_EVIDENCE??'docs/qa/angle-light-20261103';await fs.mkdir(out,{recursive:true});
+installBrowserCleanup({browser:()=>browser});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:1440}}),checks=[],errors=[],geometry=[],requests=[];
 page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
 const url=(process.env.MOMO_QA_URL??'http://[::1]:1430')+'/scripts/qa/angle-light.html';
@@ -14,16 +16,16 @@ const center=locator=>locator.evaluate(e=>{const p=e.ownerSVGElement.createSVGPo
 const choose=async(container,label)=>{await container.locator('.pop-trigger').click();await page.locator('.pop-item').getByText(label,{exact:true}).click();};
 const prompt=id=>page.evaluate(id=>window.angleLightQA.prompt(id),id);
 try{
- await page.goto(url);await page.waitForFunction(()=>window.angleLightQA);await node('light').locator('.sphere-pad').waitFor();
+ await page.goto(url, { timeout: 120000 });await page.waitForFunction(()=>window.angleLightQA);await node('light').locator('.sphere-pad').waitFor();
  // 浏览器重放修前公式，记录背面向右拖却向左移动的数值证据。
  const before=await browser.newPage({viewport:{width:1280,height:1440}});
- await before.route('**/src/ui/SpherePad.tsx*',async route=>{
+ await guardPageRoutes(before).route('**/src/ui/SpherePad.tsx*',async route=>{
   const r=await route.fetch(),body=await r.text();
   const replacement='const next = {az: ((d.az + dx / b.width * 300 * speed + 180) % 360 + 360) % 360 - 180, el: Math.max(-limitEl, Math.min(limitEl, d.el - dy / b.height * 180 * speed))};';
   assert.match(body,/const next = advanceSphereDrag\(d,[^;]+;/);
   await route.fulfill({response:r,body:body.replace(/const next = advanceSphereDrag\(d,[^;]+;/,replacement)});
  });
- await before.goto(url);const oldMark=before.locator('[data-id="camera"] .sp-mark');await oldMark.waitFor();const p0=await center(oldMark);await before.mouse.move(p0.x,p0.y);await before.mouse.down();await before.mouse.move(p0.x+20,p0.y,{steps:5});await before.mouse.up();const p1=await center(oldMark);assert.ok(p1.x<p0.x);await before.screenshot({path:`${out}/before-back-drag.png`});await fs.writeFile(`${out}/reproduction.json`,JSON.stringify({pointerDx:20,markerDx:p1.x-p0.x,method:'以修前原始公式替换 onMove 的角度增量，其他生产组件不变'},null,2));await before.close();checks.push('修前公式重放：背面向右 20px，标记确实向左');
+ await before.goto(url, { timeout: 120000 });const oldMark=before.locator('[data-id="camera"] .sp-mark');await oldMark.waitFor();const p0=await center(oldMark);await before.mouse.move(p0.x,p0.y);await before.mouse.down();await before.mouse.move(p0.x+20,p0.y,{steps:5});await before.mouse.up();const p1=await center(oldMark);assert.ok(p1.x<p0.x);await before.screenshot({path:`${out}/before-back-drag.png`});await fs.writeFile(`${out}/reproduction.json`,JSON.stringify({pointerDx:20,markerDx:p1.x-p0.x,method:'以修前原始公式替换 onMove 的角度增量，其他生产组件不变'},null,2));await before.close();checks.push('修前公式重放：背面向右 20px，标记确实向左');
  for(const id of ['light','camera'])for(const az of [0,150,-150,89,91,-89,-91,180])for(const el of [-30,0,id==='light'?80:59]){
   await update(id,id==='light'?{azimuth:az,elevation:el}:{preset:'custom',yaw:az,pitch:el});await settle();
   const mark=node(id).locator('.sp-mark').last(),p=await center(mark),dx=Math.abs(az)===89||Math.abs(az)===91?-Math.sign(az)*5:5,dy=el>0?5:-5;
@@ -69,7 +71,7 @@ try{
  }
  checks.push('三主题 × 1024/1280/1440 截图与表单无溢出');
  // 同一生产 runner/适配器，拦截 HTTP；核对预览、真正提交与下游提示词一致。
- await page.route('**/__qa_angle_light/**',async route=>{
+ await guardPageRoutes(page).route('**/__qa_angle_light/**',async route=>{
   const req=route.request();if(req.method()==='OPTIONS'){await route.fulfill({status:204});return;}
   const body=req.postData()??'',match=body.match(/name="prompt"\r?\n\r?\n([\s\S]*?)\r?\n--/);let p=match?.[1];if(!p){try{p=JSON.parse(body).prompt;}catch{}}
   // multipart/form-data 按协议把字段中的 LF 序列化为 CRLF，比较时只归一化换行。

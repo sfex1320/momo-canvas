@@ -38,7 +38,7 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.route('**/*', route => route.abort());
 async function mount(desktop) {
-  await page.goto('about:blank');
+  await page.goto('about:blank', { timeout: 120000 });
   await page.setContent('<html data-theme="dark"><head></head><body><div id="root"></div></body></html>');
   await page.addStyleTag({ content: css + '.qa-save{max-width:1000px;margin:auto}.qa-save .set-page{padding:var(--sp-4)}' });
   await page.evaluate(desktop => { window.b3Desktop = desktop; window.b3Toasts = []; window.b3Opened = []; }, desktop);

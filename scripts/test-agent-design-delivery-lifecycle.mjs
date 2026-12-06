@@ -1,4 +1,4 @@
-const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync, withAgentReactMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync, withAgentReactMock, withAgentFlowMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -24,6 +24,7 @@ const ports = {
 };
 for(const [file,name] of [['assetReplacement','hasPendingAgentAssetReplacement'],['inputRebind','hasPendingAgentInputRebind'],['seedUpdate','hasPendingAgentSeedUpdate'],['imageSizeUpdate','hasPendingAgentImageSizeUpdate'],['videoDurationUpdate','hasPendingAgentVideoDurationUpdate'],['groupInputs','hasPendingAgentGroupInput']])ports['../../core/agentRuntime/'+file]=`export const ${name}=()=>false;`;
 ports.react = withAgentReactMock(ports.react);
+ports['@xyflow/react'] = withAgentFlowMock(ports['@xyflow/react']);
 ports['../../core/agentRuntime/runtime'] += 'export const decideAgentRunCallLimit=async()=>{throw Error("本交付专项禁止变更请求次数")};';
 ports['../../core/codexBridge']='export const codexOriginalTasks=async()=>{throw Error("禁止读取用户回执")};';
 ports['../../core/agentRuntime/goalSupervisorHost']='export const isAgentGoalSupervisionRunning=()=>false;export const answerAgentPersistentGoal=async()=>{throw Error("本专项不补答总控")};export const continueAgentGoalSupervision=answerAgentPersistentGoal,resumeAgentPersistentGoal=answerAgentPersistentGoal;';

@@ -33,8 +33,8 @@ export function agentTechnicalRecordText(run: AgentRuntimeRun, extra: readonly s
     '', '任务目标与执行要求',
     ...run.tasks.flatMap(task => [
       `${task.id} · ${task.goal} · ${task.status}`,
-      ...(typeof task.data.custom === 'string' ? [task.data.custom] : []),
-      ...(typeof task.data.prompt === 'string' ? [task.data.prompt] : []),
+      ...(typeof task.data?.custom === 'string' ? [task.data.custom] : []),
+      ...(typeof task.data?.prompt === 'string' ? [task.data.prompt] : []),
       ...(task.error ? [task.error] : []),
       ...task.attempts.flatMap(attempt => [
         ...(attempt.error ? [attempt.error] : []),

@@ -1,9 +1,13 @@
-/* 不支持的生成参数保留值并灰显，切换回支持的模型可继续编辑。 */
-.image-params-pop :is(.gp-seed input, textarea):disabled {
-  color: var(--text-3);
-  opacity: .6;
-  cursor: not-allowed;
-}
+/* 浮层受限高后通过滚动展示内容，禁止 flex 压缩内层网格而让标题与控件相互覆盖。 */
+.gd-param-pop.gp-scope > * { flex-shrink: 0; }
+:is(.gen-panel, .gp-scope) .gp-param-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; min-width: 0; }
+:is(.gen-panel, .gp-scope) .gp-param-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
+:is(.gen-panel, .gp-scope) .gp-param-field .gp-sec-title { margin-top: 0; }
+:is(.gen-panel, .gp-scope) .gp-param-field .gp-seed { flex-wrap: wrap; }
+:is(.gen-panel, .gp-scope) .gp-param-field .gp-seed .input { flex: 1 1 50px; }
+:is(.gen-panel, .gp-scope) .gp-param-pair:empty { display: none; }
+:is(.gen-panel, .gp-scope) .gp-hidden-notice { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.gen-panel, .gp-scope).video-params-pop .gp-dur { flex-wrap: wrap; }
 
 .gd-tier-notice { color: var(--text-2); font-size: 11px; line-height: 1.5; max-width: 220px; }
 .gd-single-image { cursor: default; white-space: nowrap; }

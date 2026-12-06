@@ -35,7 +35,11 @@ reset('enhanceLocal', { engine: 'model', target: '4k', modelId: 'fixed::image', 
 reset('enhanceLocal', { engine: 'local', factor: 16, target: '4k' }); q.dims = { w: 4096, h: 4096 }; p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不能运行'); }, ['image']), /安全上限/); assert.equal(q.calls.length, 0); checks += 2; q.dims = { w: 1280, h: 720 };
 reset('enhanceLocal', { target: '4k', engine: 'local' }); p = policy(); await api.runCanvasDerivedTask('fixed', p, async () => Object.assign(q.nodes[0].data, { status: 'done', result: 'G:/warning.png', productionReady: false }), ['image']); assert.equal(p.result().status, 'done'); assert.deepEqual(p.assetIds, []); checks += 2;
 reset('enhanceLocal', { target: '4k', engine: 'local' }); p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不应执行'); }, [])); assert.equal(p.submitted, false); checks += 2;
-reset('enhanceLocal', { target: '4k', engine: 'seedvr' }); p = policy(); await api.runCanvasDerivedTask('fixed', p, async () => Object.assign(q.nodes[0].data, { status: 'error', error: 'network timeout，原任务结果未知' }), ['image']); assert.equal(p.result().status, 'unknown'); checks++;
+reset('enhanceLocal', { target: '4k', engine: 'vosr' }); p = policy(); await api.runCanvasDerivedTask('fixed', p, async () => { q.calls.push('native'); Object.assign(q.nodes[0].data, { status: 'error', error: 'network timeout，原任务结果未知' }); }, ['image']); assert.equal(p.result().status, 'unknown'); assert.deepEqual(q.calls, ['submit', 'native']); checks += 2;
+reset('enhanceLocal', { target: '4k', engine: 'seedvr', result: 'G:/old-seedvr.png', status: 'done' }); p = policy();
+const retiredSnapshot = JSON.stringify(q.nodes);
+await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { q.calls.push('不应执行'); }, ['image']), /SeedVR2 图片增强已下架.*vosr.*local/);
+assert.equal(p.submitted, false); assert.deepEqual(q.calls, []); assert.deepEqual(q.assets, []); assert.equal(JSON.stringify(q.nodes), retiredSnapshot); checks += 5;
 reset('enhanceLocal', { engine: 'local', factor: 2, target: '8k', agentFactorTarget: '4k' }); p = policy(); await assert.rejects(api.runCanvasDerivedTask('fixed', p, async () => { throw Error('不能覆盖手改'); }, ['image']), /手动修改/); assert.equal(p.submitted, false); assert.equal(q.nodes[0].data.target, '8k'); checks += 3;
 // 已有同 ID 的在途任务只观察，不能再次执行适配器。
 let executions = 0, finish;

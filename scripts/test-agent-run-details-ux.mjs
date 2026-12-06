@@ -28,7 +28,7 @@ const reject = name => `export const ${name}=async()=>{throw Error('本展示测
 const stubs = {
   // 任务记录展示保留真实PSD卡片；点击导出涉及保存，不属于本专项授权。
   psd: ['inspectAgentPsdExport', 'executeAgentPsdExport', 'reviewAgentPsdExport', 'exportCanvasPsd'].map(reject).join('\n'),
-  board: `const h=globalThis.__detailsUx;export const useBoard=Object.assign(f=>f(h.board),{getState:()=>h.board,subscribe:()=>()=>{}});`,
+  board: `const h=globalThis.__detailsUx;export const useBoard=Object.assign(f=>f(h.board),{getState:()=>h.board,subscribe:()=>()=>{}});export const flushBoards=()=>{throw Error('详细记录展示测试禁止PSD画布保存');};`,
   agent: `const h=globalThis.__detailsUx;const state=()=>({running:h.assistantRunning,conversationId:h.runs[0]?.conversationId});export const useAgent=Object.assign(f=>f(state()),{getState:state,subscribe:()=>()=>{}});`,
   runs: `const h=globalThis.__detailsUx;const state=()=>({runs:h.runs,loaded:true});export const useAgentRuns=Object.assign(f=>f(state()),{getState:state});export const getAgentRun=id=>h.runs.find(r=>r.id===id);export const loadAgentRuns=async()=>{};`,
   archives: `export const useAgentRunArchives=f=>f({counts:{},runBoards:{}});`,
@@ -62,7 +62,7 @@ const pending = {
 globalThis.fetch = () => { throw Error('本展示测试禁止网络'); };
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async text => { host.copied.push(text); } } } });
 const bundled = await build({
-  stdin: { contents: `export {AgentRunFeed} from '${root}/src/modules/agent/AgentRunFeed.tsx';export {deriveAgentRunPresentation} from '${root}/src/modules/agent/agentRunPresentation.ts';export {agentQualityReportText} from '${root}/src/core/agentRuntime/qualityReportText.ts';`, resolveDir: root },
+  stdin: { contents: `export {AgentRunFeed} from '${root}/src/modules/agent/AgentRunFeed.tsx';export {deriveAgentRunPresentation} from '${root}/src/modules/agent/agentRunPresentation.ts';export {agentQualityReportText} from '${root}/src/core/agentRuntime/qualityReportText.ts';export {agentDetailMessage} from '${root}/src/modules/agent/agentRunDetailModel.ts';`, resolveDir: root },
   bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', loader: { '.md': 'text' }, logLevel: 'error',
   external: ['react', 'react/jsx-runtime'],
   plugins: [{ name: '仅隔离执行边界', setup(b) {
@@ -123,6 +123,13 @@ async function test(name, fn) {
 }
 const blacklist = /持久化|意图|候选|回执|账本|封存|指纹|revision|\brun\b|总控|programFacts|UNVERIFIED|attempt|调度|派生|宿主|签名|原内容审核|定位现有/iu;
 const statusLabels = /✓|⚠|✗|通过|无法自动确认|未通过/u;
+await test('检查说明拼接不出现「。；」：真实记录原句整理后保留文字', () => {
+  const raw = fixtureText.match(/[^"]{0,40}无法核实两张场景不同。；[^"]{0,40}/u)?.[0];
+  assert(raw, '真实夹具应含调试实例上看到的「。；」原句');
+  const shown = api.agentDetailMessage([raw, '补充第二张已采用插图供核对。'].join('；'));
+  assert(!/。\s*；|；\s*。|。。/u.test(shown), '重复标点未整理：' + shown);
+  assert(shown.includes('无法核实两张场景不同；') && shown.endsWith('补充第二张已采用插图供核对。'), '整理只改标点：' + shown);
+});
 for (const original of realRuns) {
   const label = original.id;
   await test(`${label}：四层、逐步与逐条要求完整对应`, () => {
@@ -144,6 +151,7 @@ for (const original of realRuns) {
     assert.equal(checks.length, original.goalSupervisor.deliverables.length, '检查结果必须覆盖每条交付要求');
     assert.deepEqual(checks.map(row => row.attrs['data-requirement-id']), original.goalSupervisor.deliverables.map(d => d.id), '不得合并、漏掉或改绑交付要求');
     assert(checks.every(row => statusLabels.test(text(row))), '每条要求必须有可读检查状态');
+    assert(!/。\s*；|；\s*。|。。/u.test(text(details, node => hasClass(node, 'ag-run-technical'))), '普通层说明不得出现「。；」等重复标点');
     assert.equal(JSON.stringify(run), before, '展示投影不得写入真实任务记录');
   });
   await test(`${label}：原报告、事件、JSON、停止原文在技术层且可完整复制`, async () => {

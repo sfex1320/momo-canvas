@@ -81,6 +81,8 @@ export type CapabilityDef<A = Record<string, unknown>, R = CapabilityResult> = {
    * 同步时整批重建（先清后注册），服务器禁用/改名不留残骸。
    */
   source?: "builtin" | "mcp";
+  /** Interactive local host tools use the assistant's confirmation and are excluded from unattended goals. */
+  localHost?: boolean;
   /**
    * 是否进 Agent 的 tool 目录（默认 true）。
    * spend 类默认不进目录（生成必须走 image/video 动作各自的确认闸），

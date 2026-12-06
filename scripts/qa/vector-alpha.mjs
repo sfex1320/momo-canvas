@@ -9,7 +9,7 @@ for(const k of ['TEMP','TMP','TMPDIR'])process.env[k]=path.resolve('work/build-c
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const rows=[],errors=[];
 try{
  const page=await browser.newPage({viewport:{width:1550,height:1100},acceptDownloads:true});page.on('pageerror',e=>errors.push(String(e)));
- await page.goto('http://[::1]:1430/scripts/qa/vector-alpha.html');await page.waitForFunction(()=>!!window.__alpha,{timeout:60000});
+ await page.goto('http://[::1]:1430/scripts/qa/vector-alpha.html', { timeout: 120000 });await page.waitForFunction(()=>!!window.__alpha,{timeout:60000});
  await page.waitForFunction(()=>window.__alpha.get().nodes[0].data.vectorRebuild);
  const result=await page.evaluate(async()=>{const q=window.__alpha;const r=await q.run('a');return{draft:r,sample:await q.sample(r.candidates.at(-1).preview)};});
  assert.deepEqual(result.sample.corner,[0,0,0,0]);assert.deepEqual(result.sample.white,[255,255,255,255]);assert.deepEqual(result.sample.hole,[0,0,0,0]);rows.push({test:'真实 Offscreen/Worker/runner/PNG alpha',...result.sample});

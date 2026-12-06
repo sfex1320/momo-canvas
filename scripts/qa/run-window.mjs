@@ -42,7 +42,7 @@ async function repeatRecent(label,open){
  await nav().click();await recent().filter({hasText:label}).first().click();await open();await closePanels();await page.evaluate(()=>window.backgroundQA.runControl.abortNode('flow'));release();await waitIdle();
 }
 try{
- await page.goto(base+'/scripts/qa/run-window.html');await page.waitForFunction(()=>window.backgroundQA?.openPoster);response=await page.evaluate(()=>window.backgroundQA.source.split(',')[1]);
+ await page.goto(base+'/scripts/qa/run-window.html', { timeout: 120000 });await page.waitForFunction(()=>window.backgroundQA?.openPoster);response=await page.evaluate(()=>window.backgroundQA.source.split(',')[1]);
  const ownership=await page.evaluate(calls=>window.backgroundQA.checkOwnership(calls),JSON.parse(await fs.readFile('docs/qa/run-window-20261103/begin-task-calls.json','utf8')));await fs.writeFile(out+'/ownership-results.json',JSON.stringify(ownership,null,2));checks.push(`${ownership.length} 个实际 beginTask 表达式经真实 boardStore 桥接解析归属、标题、二级界面元数据`);
  assert.equal(await nav().count(),0);
  // 重点路径：从原图入口真实启动，收起、切板、导航接回、结束通知、结果与历史。

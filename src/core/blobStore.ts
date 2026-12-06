@@ -7,6 +7,26 @@
  * 浏览器预览模式不外置（localStorage 保持原状）。
  */
 import { isTauri } from "./utils";
+import { nativeWorkbenchQaProfile } from "../platform/env";
+
+let readCloudSpace: (() => string) | undefined;
+
+/** 登录成功前由云会话安装，使排队中的保存固定使用发起空间。 */
+export function installCloudSnapshotScope(readSpace: () => string): void {
+  readCloudSpace = readSpace;
+}
+
+/** 桌面保存路径和离线导出工具都不需要加载账号模块。 */
+async function cloudFiles(space: string | undefined) {
+  if (isTauri || typeof window === "undefined") return null;
+  const { isWebCloudApp } = await import("../platform/env");
+  if (!isWebCloudApp) return null;
+  if (!space) throw Error("请先登录云端工作区。");
+  const files = await import("../platform/files");
+  const { requireCloudSpace, bindCloudSnapshot } = await import("../platform/cloudSession");
+  if (requireCloudSpace() !== space) throw Error("工作空间已切换，请重新打开画布。");
+  return { files, space, requireCloudSpace, bindCloudSnapshot };
+}
 
 /** 超过该字符数的 data: 字符串才外置（≈150KB 文件） */
 const BIG = 200_000;
@@ -45,7 +65,7 @@ async function blobsDir(): Promise<string> {
   if (dirCache) return dirCache;
   const { appDataDir, join } = await import("@tauri-apps/api/path");
   const { mkdir, exists } = await import("@tauri-apps/plugin-fs");
-  const dir = await join(await appDataDir(), "blobs");
+  const dir = await join(nativeWorkbenchQaProfile ?? await appDataDir(), "blobs");
   if (!(await exists(dir))) await mkdir(dir, { recursive: true });
   dirCache = dir;
   return dir;
@@ -166,12 +186,53 @@ function finish(snapshot: BlobSnapshot): Promise<unknown> {
 /** 保存前同步隔离、异步落盘；同引用的不可变画布直接复用外置树。浏览器仅复制容器。 */
 export async function externalizeBoards<T>(shape: T, ready?: () => Promise<void>): Promise<T> {
   const snapshot = capture(shape, true);
-  await ready?.();
+  const [cloud] = await Promise.all([cloudFiles(readCloudSpace?.()), ready?.()]);
+  if (cloud) {
+    const { space, requireCloudSpace, files: { putCloudBlob, uploadCloudAsset } } = cloud;
+    const copy = await finish(snapshot);
+    const result = await walk(copy, async content => {
+      if (content.startsWith("blob:")) {
+        const key = space + "|" + content;
+        const saved = cached(cloudAssetCache, key);
+        if (saved) return saved;
+        const response = await fetch(content);
+        if (!response.ok) throw Error("画布中的临时素材已失效，请重新导入。");
+        const path = await uploadCloudAsset(await response.blob(), "canvas-media", space);
+        cache(cloudAssetCache, key, path, key.length + path.length);
+        return path;
+      }
+      if (content.length < BIG || !content.startsWith("data:")) return content;
+      let hash = cached(hashCache, content);
+      if (!hash) {
+        hash = await sha256Hex(content);
+        cache(hashCache, content, hash, content.length);
+      }
+      const key = space + "|" + hash;
+      if (!written.has(key)) {
+        await putCloudBlob(hash, content, space);
+        written.add(key);
+      }
+      return REF_PREFIX + hash;
+    });
+    if (requireCloudSpace() !== space) throw Error("工作空间已切换，请重新保存。");
+    cloud.bindCloudSnapshot(result, space);
+    return result as T;
+  }
   return await finish(snapshot) as T;
 }
 
+const cloudAssetCache = new Map<string, CacheEntry>();
+
 /** 载入后调用：momoblob 引用 → 原文（文件缺失回填 undefined） */
 export async function hydrateBoards<T>(shape: T): Promise<T> {
+  const cloud = await cloudFiles(readCloudSpace?.());
+  if (cloud) {
+    const { space, requireCloudSpace, files: { getCloudBlob, resolveCloudAssetUrl } } = cloud;
+    const result = await walk(shape, async s => s.startsWith(REF_PREFIX)
+      ? getCloudBlob(s.slice(REF_PREFIX.length), space) : resolveCloudAssetUrl(s) ?? s);
+    if (requireCloudSpace() !== space) throw Error("工作空间已切换，请重新加载。");
+    return result as T;
+  }
   if (!isTauri) return await walk(shape, async s=>s) as T;
   return (await walk(shape, async (s) => {
     if (!s.startsWith(REF_PREFIX)) return s;

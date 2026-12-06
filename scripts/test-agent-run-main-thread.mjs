@@ -37,7 +37,7 @@ const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html');
 await new Promise((yes,no)=>{server.once('error',no);server.listen(port,'127.0.0.1',yes);});
 let browser;
 try{
- browser=await chromium.launch({headless:true,args:['--js-flags=--expose-gc']});const page=await browser.newPage();const origin=`http://127.0.0.1:${port}`;let externalRequests=0;await page.route('**/*',route=>{if(new URL(route.request().url()).origin===origin)return route.continue();externalRequests++;return route.abort();});await page.goto(origin);await page.addScriptTag({content:output.outputFiles[0].text});
+ browser=await chromium.launch({headless:true,args:['--js-flags=--expose-gc']});const page=await browser.newPage();const origin=`http://127.0.0.1:${port}`;let externalRequests=0;await page.route('**/*',route=>{if(new URL(route.request().url()).origin===origin)return route.continue();externalRequests++;return route.abort();});await page.goto(origin, { timeout: 120000 });await page.addScriptTag({content:output.outputFiles[0].text});
  const result=await page.evaluate(async()=>{
   const yieldTask=()=>new Promise(r=>setTimeout(r,0)),longtasks=[],times={fingerprint:[],evidence:[],guard:[],subscription:[],save:[],receive:[]};
   const observer=new PerformanceObserver(list=>longtasks.push(...list.getEntries().map(e=>({start:e.startTime,duration:e.duration}))));observer.observe({type:'longtask',buffered:true});

@@ -102,6 +102,12 @@ export async function runWithTimingRetry(script,run,onRetry=()=>{}){
 
 /** P14：只影响执行策略；业务测试范围和断言不变。 */
 export const policyVersion=4;
+// 文件名计时规则由驱动与守卫共用；保持原匹配行为。
+export const timingNamePattern=/perf|benchmark|bench|vspeed-timings|redraw-budget/;
+// 并发例外用“门限Nms、实测Mms”记录至少五倍余量与来源，守卫核对门限并反查过期登记。
+export const timingGateParallelAllowed={
+ 'test-enhance-seedvr.mjs':'executionMs 门限120000ms；regression3.log:237 整项实测22080ms（作为门内耗时保守上界），余量5.43倍；本门另用虚拟时钟区分媒体回传与执行归因。',
+};
 export const fixtureRoots=['work/build-cache/parts-fixtures','work/build-cache/vector-samples','work/vector-quality','转矢量测试','docs/qa','work/build-cache/p14/upscale-fixtures','work/build-cache/p16-fixtures'];
 export const fixtureExcludes=['docs/qa/p14/r1','docs/qa/p14/r2','docs/qa/p14/r3a']; // 驱动证据不是业务基线，避免证据文件给自身指纹加输入。
 export const sharedServers=new Set(['test-parts-popover-runtime.mjs','test-parts-p9a-runtime.mjs','test-planar-step-runtime.mjs','test-vector-rebuild-ui.mjs']);
@@ -149,6 +155,28 @@ export const expectedCaseFailures={
 };
 // 明确无外部夹具的纯协议检查；未声明的测试保守读取全部已知夹具根。
 export const testOverrides={
+ 'test-parts-font-match-runtime.mjs':{lane:'serial'}, // 长任务≤50ms、首次两行匹配≤15000ms，12路负载曾达52ms/18.0秒，必须独占计时。
+ 'test-vector-structure-optimize-real.mjs':{lane:'serial'}, // 优化墙钟占比≤30%；AGENTS记录12路并发下30.08%、单独复跑22.2%/27.6%，不能并发。
+ 'test-vector-structure-optimize-ui.mjs':{lane:'serial'}, // 依赖结构优化实测结果，与实测一起独占，避免并发争用改变结果。
+ 'test-agent-run-main-thread.mjs':{lane:'serial'}, // 等待长任务≤200ms、单图≤300ms，主线程计时不能与并发负载争用。
+ 'test-blur-sharpen.mjs':{lane:'serial'}, // 2400×1430模糊中位≤1500ms，CPU计时不能混入12路负载。
+ 'test-parts-layer-groups-runtime.mjs':{lane:'serial'}, // 选择处理帧P95≤16ms，浏览器主线程帧门不能并发。
+ 'test-parts-selection-runtime.mjs':{lane:'serial'}, // 单选/多选处理帧P95≤16ms，浏览器主线程帧门不能并发。
+ 'test-parts-ocr-auto-runtime.mjs':{lane:'serial'}, // 字体比较分片每段≤50ms，主线程长任务门不能并发。
+ 'test-parts-redraw-parallel-runtime.mjs':{lane:'serial'}, // 识别与模型阶段取消均<250ms，取消响应计时不能并发。
+ 'test-poster-repair-seam.mjs':{lane:'serial'}, // Chromium原尺寸校正<1500ms，CPU与浏览器争用会污染性能门。
+ 'test-parts-assembly-cache-runtime.mjs':{lane:'serial'}, // 组装交互帧P95≤16ms，原固定缓存审计已独占，显式锁定计时合同。
+ 'test-parts-undo-steps-runtime.mjs':{lane:'serial'}, // 撤销阻塞与长任务均≤50ms，12路争用会污染主线程计时。
+ 'test-vector-palette-real-runtime.mjs':{lane:'serial'}, // 色板操作主线程阻塞≤200ms，浏览器计时不能并发。
+ 'test-enhance-vector-precheck.mjs':{lane:'serial'}, // 矢量预检<30000ms，原固定输出已独占，显式锁定性能门。
+ 'test-vector-structured-gradient-real.mjs':{lane:'serial'}, // 叠放真实耗时≤STACKED_TIME_MAX_MS（31531.9824ms），整项97061ms无5倍余量依据，必须独占。
+ 'test-vector-structured-gradient.mjs':{lane:'serial'}, // 16MP扫描<60000ms；整项实测94534ms不足以证明5倍余量，保守独占。
+ 'test-enhance-worker.mjs':{lane:'serial'}, // Worker处理<30000ms；整项实测15033ms不足以证明5倍余量，保守独占。
+ 'src/core/comfySync/comfySync.test.ts':{lane:'serial'}, // 挂起正文在<2000ms内拒绝，整项6611ms无门内5倍余量依据，超时响应需独占。
+ 'test-vector-structured-joints.mjs':{timeoutMs:600000}, // 历史单跑172秒、首次整套264秒、驱动单跑187秒；12路并发超过原300秒时限。
+ 'test-vector-structured-stage-cache-limit.mjs':{timeoutMs:600000}, // 历史单跑149秒、首次整套267秒、驱动单跑205秒；12路并发超过原300秒时限。
+ 'test-ux-h-ui.mjs':{timeoutMs:600000}, // 首次整套203秒、驱动单跑164秒；12路并发超过原300秒时限。
+
  'test-run-flow-outcome.mjs':{fixtures:[]},
  'test-run-task-coverage.mjs':{fixtures:[]},
  'test-p13-integ-driver.mjs':{fixtures:[],timeoutMs:900000}, // stk：嵌套运行整套驱动，耗时随测试总数增长（约830项），直接运行243秒，整套负载下超过5分钟。
@@ -168,6 +196,7 @@ export const testOverrides={
  'test-p13-perf-suite.mjs':{timeoutMs:1200000,lane:'serial'},
  'test-p18-integ-deps.mjs':{lane:'serial',timeoutMs:900000}, // 内部自测分配父级范围的多个端口。stk：8项真实采集随依赖报告v3变重，主仓全夹具下整套负载超过5分钟。
  'test-parts-cross-origin.mjs':{lane:'serial'},
+ 'test-ux-f-walkthrough.mjs':{lane:'serial'}, // ux-j：四段接力含真实视频帧解码与整站冷加载，避免整套并发争用；仍用默认 300 秒门槛。
  'test-b3-ui.mjs':{lane:'browser'},
  'test-vector-rebuild-dpi.mjs':{lane:'browser'},
  'test-vector-optimize-visual-scan.mjs':{shards:{normal:4,full:8}},

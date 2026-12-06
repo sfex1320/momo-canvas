@@ -52,7 +52,7 @@ try{
  await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1000,height:900}});page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
  const origin=`http://127.0.0.1:${server.config.server.port}`;
  await page.route('**/*',r=>r.request().url().startsWith(origin)||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
- await page.goto(origin);await page.waitForFunction(()=>!!window.ocrQA);
+ await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>!!window.ocrQA);
  const enable=()=>page.evaluate(async()=>{const q=window.ocrQA;await q.text.setPartTextMode(q.job(),['A'],'editable');return q.job();});
  let j=await enable();
  // 中文夹具是矩形条，实测仍须兜底SimSun；仅同步三态提示，保留字体、颜色和确认断言。

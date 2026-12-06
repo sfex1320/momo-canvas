@@ -1,7 +1,11 @@
 mod store_serialization;
 mod app_shortcuts;
 mod comfy_launcher;
+mod runtime_env;
+mod mirror_download;
 mod comfy_local_read;
+mod assistant_sources;
+mod texture_line;
 mod enhance2;
 mod codex_bridge;
 mod runtime_log;
@@ -12,6 +16,8 @@ mod vector_parts;
 mod poster_local;
 mod flat_art;
 mod export;
+mod host_layout;
+mod vector_external;
 mod face;
 mod geom;
 mod layer_export;
@@ -23,6 +29,9 @@ mod media_render;
 mod media_process;
 mod media_extract;
 mod model_cache;
+mod denoise;
+mod skin_texture;
+mod image_readback;
 mod project_pack;
 mod sr;
 #[cfg(test)] mod sr_bench;
@@ -106,6 +115,8 @@ fn vectorize_cancel(task_id: String) {
     vec::request_cancel(&task_id);
 }
 
+host_layout::tauri_commands!();
+
 /// 探测本机是否安装 Illustrator / CorelDRAW（前端据此显隐 AI/CDR 导出按钮）
 #[tauri::command]
 fn vector_export_apps() -> export::AppsStatus {
@@ -154,14 +165,35 @@ async fn layer_export_rgb_tiff(png_path: String, out_path: String, dpi: u32) -> 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let mut context = tauri::generate_context!();
+    let qa_profile = if cfg!(debug_assertions) && context.config().identifier == "site.jinpengi.momo.workbench.qa" {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../work/build-cache/momo-workbench/native-qa").canonicalize()
+            .expect("workbench QA directory must exist");
+        let profile = std::path::PathBuf::from(std::env::var_os("MOMO_WORKBENCH_QA_PROFILE").expect("missing workbench QA profile"))
+            .canonicalize().expect("workbench QA profile must exist");
+        assert!(profile.starts_with(&root) && profile != root, "invalid workbench QA profile");
+        Some(profile)
+    } else { None };
+    let qa_window = qa_profile.as_ref().map(|_| {
+        let window = &mut context.config_mut().app.windows[0];
+        window.create = false;
+        if std::env::args_os().any(|arg| arg == "--workbench-preview") {
+            window.visible = true;
+            window.title = "MOMO 全能工作台 · 试验版".into();
+        }
+        window.clone()
+    });
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_store::Builder::new().default_serialize_fn(store_serialization::serialize_store).build())
-        // 记住窗口大小/位置/最大化状态，下次启动自动恢复
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_store::Builder::new().default_serialize_fn(store_serialization::serialize_store).build());
+    let builder = if qa_profile.is_none() {
+        builder.plugin(tauri_plugin_window_state::Builder::default().build())
+    } else { builder };
+    let app = builder
         // 资产原生拖出（拖到资源管理器/第三方软件）
         .plugin(tauri_plugin_drag::init())
         // 自动更新（安装版）+ 进程重启
@@ -170,13 +202,22 @@ pub fn run() {
         // 系统资源监控（CPU/内存/GPU/显存），画布右上角仪表盘轮询
         .manage(sysmon::SysmonState::new())
         // 本地桥前端事件需要主窗口句柄
-        .setup(|app| {
-            runtime_log::install(app.handle());
+        .setup(move |app| {
+            runtime_log::install(app.handle(), qa_profile.as_deref());
+            if let (Some(profile), Some(config)) = (&qa_profile, &qa_window) {
+                tauri::WebviewWindowBuilder::from_config(app, config)?
+                    .data_directory(profile.join("webview2"))
+                    .build()?;
+            }
             let _ = eagle_plugin_server::APP_HANDLE.set(app.handle().clone());
             let _ = photoshop_bridge_server::APP_HANDLE.set(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            host_layout_detect,
+            host_layout_execute,
+            host_layout_stage_assets,
+            export::import_cdr_preview,
             proxy_core::proxy_core_start,
             proxy_core::proxy_core_stop,
             proxy_core::proxy_core_status,
@@ -216,12 +257,22 @@ pub fn run() {
             codex_bridge::codex_bridge_cancel,
             production_tools::production_detect,
             production_tools::production_run,
+            texture_line::texture_line_installation,
+            texture_line::texture_line_job,
             production_tools::production_cancel,
             enhance_upscale,
             enhance_cancel,
+            denoise::denoise_run,
+            denoise::denoise_cancel,
+            skin_texture::skin_texture_run,
+            skin_texture::skin_texture_cancel,
             vectorize_image,
             vectorize_cancel,
             vector_export_apps,
+            vector_external::vector_external_status,
+            vector_external::vector_external_trace,
+            vector_external::vector_external_cancel,
+            vector_external::open_with_illustrator,
             vector_export,
             parts_vector_pdf,
             layer_export_photoshop_tiff,
@@ -241,6 +292,13 @@ pub fn run() {
             app_shortcuts::shortcut_inspect,
             comfy_launcher::comfy_launcher_discover,
             comfy_launcher::comfy_launch_direct,
+            comfy_launcher::comfy_bg_status,
+            comfy_launcher::comfy_bg_logs,
+            comfy_launcher::comfy_bg_stop,
+            runtime_env::runtime_env_detect,
+            mirror_download::runtime_mirror_download,
+            mirror_download::runtime_mirror_cancel,
+            mirror_download::runtime_install_component,
             app_shortcuts::shortcut_launch,
             // 系统资源监控（画布仪表盘）
             sysmon::system_stats,
@@ -272,6 +330,8 @@ pub fn run() {
             comfy_sync::comfy_sync_read_file,
             comfy_local_read::comfy_local_read,
             comfy_local_read::comfy_local_read_cancel,
+            assistant_sources::assistant_read_path,
+            assistant_sources::assistant_read_web,
             comfy_sync::comfy_sync_detect_dirs,
             comfy_sync::comfy_sync_path_kind,
             comfy_sync::comfy_sync_watch,
@@ -295,7 +355,7 @@ pub fn run() {
             // 系统代理状态（死代理检测：公网请求秒败时排查 VPN 没开但代理残留）
             sysproxy::get_system_proxy
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     app.run(|_app_handle, event| {
@@ -304,10 +364,13 @@ pub fn run() {
         // 两个都处理，确保任何退出路径都清理子进程
         match event {
             tauri::RunEvent::ExitRequested { code, .. } => {
+                mirror_download::cancel_all();
+                comfy_launcher::stop_all();
                 proxy_core::cleanup_on_exit();
                 runtime_log::record(&format!("请求退出 code={code:?}"));
                 local_asr::stop_all();
                 vector_parts::stop_all();
+                vector_external::stop_all();
                 poster_local::stop_all();
                 local_llm::stop_all();
                 codex_bridge::stop_all();
@@ -317,10 +380,13 @@ pub fn run() {
                 mcp_local::cleanup_on_exit();
             }
             tauri::RunEvent::Exit => {
+                mirror_download::cancel_all();
+                comfy_launcher::stop_all();
                 proxy_core::cleanup_on_exit();
                 runtime_log::record("进程退出");
                 local_asr::stop_all();
                 vector_parts::stop_all();
+                vector_external::stop_all();
                 poster_local::stop_all();
                 local_llm::stop_all();
                 codex_bridge::stop_all();

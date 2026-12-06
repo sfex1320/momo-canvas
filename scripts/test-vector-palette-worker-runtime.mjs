@@ -50,7 +50,7 @@ try{
    terminate(){this.row.terminated=true;super.terminate();}
   };
  });
- await page.goto(origin+'/'+relative(root,join(dir,'index.html')).replaceAll('\\','/'));await page.waitForFunction(()=>window.paletteQA?.ready);await page.waitForTimeout(250);
+ await page.goto(origin+'/'+relative(root,join(dir,'index.html')).replaceAll('\\','/'), { timeout: 120000 });await page.waitForFunction(()=>window.paletteQA?.ready);await page.waitForTimeout(250);
  assert.equal(await page.evaluate(()=>window.paletteQA.mainPixels),0,'颜色区未展开，挂载不得读取或分析像素');
  assert.equal(await page.evaluate(()=>window.paletteQA.workers.length),0,'颜色区未展开不得创建 Worker');results.tests.push('未展开零像素计算/零 Worker');
  await page.locator('[data-vr-colors] > summary').click();

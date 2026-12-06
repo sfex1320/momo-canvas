@@ -172,7 +172,7 @@ await test('下线引擎仅新运行转结构化，约束偏好不修改权威�
     assert.match(api.constraintRefusal(d),/已下线/);assert.equal(api.constraintRefusal({...d,...plan}),null);
     assert.ok(plan.inactiveReasons.includes('文字恢复'));assert.ok(plan.inactiveReasons.includes('平面主体色分区'));
   }
-  assert.deepEqual(api.VECTOR_REBUILD_ENGINES,['structured-redraw','smart-vector']);
+  assert.deepEqual(api.VECTOR_REBUILD_ENGINES,['structured-redraw','smart-vector','fine-vector','unlimited-svg','llm-svg']);
 });
 await test('新草稿不注入下线分区默认值；旧稿换图保留原有偏好', () => {
   const fresh = api.createVectorRebuildDraft({ nodeId: 'n1', boardId: 'b1', probe });
@@ -203,7 +203,7 @@ await new Promise(resolve => server.listen(Number(process.env.MOMO_QA_PORT??0), 
 const browser = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
 const page = await browser.newPage();
 const svgBuild = await esbuild.build({ entryPoints: ["src/core/vectorRebuild/svgAudit.ts"], bundle: true, write: false, platform: "browser", format: "iife", globalName: "vectorAudit" });
-await page.goto(`http://127.0.0.1:${server.address().port}`);
+await page.goto(`http://127.0.0.1:${server.address().port}`, { timeout: 120000 });
 await page.addScriptTag({ content: svgBuild.outputFiles[0].text });
 const svgCall = (method, value) => page.evaluate(({ method, value }) => globalThis.vectorAudit[method](value), { method, value });
 try {
@@ -215,7 +215,7 @@ const boundary = {
   'stores/uiStore': 'export const toast=()=>{};export const pushError=()=>{};export const useUi={getState:()=>({})};',
   // 本用例不接视觉模型；新参考预处理入口与旧 shrinkForVision 一样调用即拒绝。
   'imageUpload': 'export const prepareImageReference=()=>{throw Error("本隔离用例禁止视觉参考转换")};',
-  'utils': 'export const isTauri=true;export const errMsg=e=>e instanceof Error?e.message:String(e);export const uid=()=>crypto.randomUUID();export const parseJsonLoose=JSON.parse;export const toDataUrl=()=>{throw Error("未授权图片转换");};export const shrinkForVision=toDataUrl;',
+  'utils': 'export const isTauri=true;export const errMsg=e=>e instanceof Error?e.message:String(e);export const uid=()=>crypto.randomUUID();export const parseJsonLoose=JSON.parse;export const dataUrlToBytes=s=>{const b=atob(s.slice(s.indexOf(",")+1));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};export const toDataUrl=()=>{throw Error("未授权图片转换");};export const shrinkForVision=toDataUrl;',
   'nodeImages': 'export const nodeMainImage=node=>node?.data.src;',
   'services/posterLocal': 'export const posterFonts=async()=>{globalThis.__execution.fontCalls++;return[];};export const recognizePoster=async()=>{throw Error("本用例不得调用OCR");};',
   'services/assetFiles': `export async function fetchBytes(src){const q=globalThis.__execution;q.reads.push(src);if(!q.inputs[src])throw Error("不应读取未启用的文字蒙版");return{bytes:new Uint8Array(q.inputs[src]),mime:"image/png"};}

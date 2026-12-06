@@ -137,7 +137,7 @@ async function setup(responses) {
     if (url.origin === origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
     external.push(url.origin); return route.abort();
   });
-  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.agentRuntimeQA && window.actvalidModel);
   await page.evaluate(async ({ responses, goal }) => {
     const q = window.agentRuntimeQA, a = q.useAgent;

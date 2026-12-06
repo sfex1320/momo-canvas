@@ -86,7 +86,7 @@ export function DockPanel({
   }, [widthKey, projectId, w, min, max, dir]);
 
   return (
-    <section className={`st-panel ${className ?? ""}`} style={widthKey ? { width: w } : undefined}>
+    <section className={`st-panel ${className ?? ""}`} data-dock-side={edge} style={widthKey ? { width: w } : undefined}>
       {title ? (
         <header className="st-panel-h">
           {title}
@@ -131,11 +131,11 @@ export function InspectorGroup({
 }) {
   return (
     <div className={`st-group${open ? " open" : ""}`}>
-      <div className="st-group-h" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onToggle()}>
+      <button type="button" className="st-group-h st-group-toggle" onClick={onToggle} aria-expanded={open}>
         <IcChevronD size={12} className="chev" />
         {title}
         <span style={{ marginLeft: "auto" }}>{extra}</span>
-      </div>
+      </button>
       <div className="st-group-b">{children}</div>
     </div>
   );

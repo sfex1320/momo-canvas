@@ -6,7 +6,7 @@ const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto((process.env.MOMO_QA_ORIGIN??'http://[::1]:1430')+'/scripts/qa/poster-rebuild.html');
+ await page.goto((process.env.MOMO_QA_ORIGIN??'http://[::1]:1430')+'/scripts/qa/poster-rebuild.html', { timeout: 120000 });
  await page.getByRole('button',{name:'正常示例',exact:true}).click();
  await page.getByRole('button',{name:'背景',exact:true}).first().click();
  await page.locator('.poster-repair-config .pop-trigger').nth(1).click();

@@ -102,18 +102,18 @@
 }
 
 /* ------------- 深空蓝黑主题（偏蓝、不过黑） ------------- */
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .tc-preview[data-theme="dark"] {
   color-scheme: dark;
-  --bg-app: #161f36;
-  --bg-canvas: #121a2e;
-  --dot: #1e2942;
+  --bg-app: #252a37;
+  --bg-canvas: #212633;
+  --dot: #363c4c;
 
-  --panel: rgba(26, 36, 62, 0.88);
-  --panel-solid: #1c2644;
+  --panel: rgba(45, 51, 66, 0.95);
+  --panel-solid: #2d3342;
   --panel-border: rgba(126, 156, 255, 0.14);
   --panel-shadow: 0 14px 44px rgba(5, 10, 26, 0.5);
 
-  --node-bg: rgba(27, 37, 66, 0.95);
+  --node-bg: #303746;
   --node-border: rgba(126, 156, 255, 0.14);
   --node-shadow: 0 1px 3px rgba(5, 10, 26, 0.24), 0 4px 10px rgba(5, 10, 26, 0.3);
   --node-shadow-hover: 0 2px 4px rgba(5, 10, 26, 0.28), 0 6px 15px rgba(5, 10, 26, 0.36);
@@ -125,12 +125,12 @@
 
   --hover: rgba(140, 165, 255, 0.09);
   --active: rgba(140, 165, 255, 0.14);
-  --input-bg: rgba(8, 14, 32, 0.4);
+  --input-bg: #252b39;
   --input-border: rgba(126, 156, 255, 0.18);
 
   --edge: #3d4c78;
   --selection: rgba(91, 140, 255, 0.14);
-  --titlebar: rgba(20, 28, 50, 0.78);
+  --titlebar: #262b39;
 }
 
 /* ------------- 深邃黑主题（中性石墨底 + 灰白强调） ------------- */
@@ -139,35 +139,35 @@
   --logo-mid: #4b5159;
   --logo-to: #373c43;
   color-scheme: dark;
-  --bg-app: #111213;
-  --bg-canvas: #171819;
-  --dot: #27292b;
+  --bg-app: #202124;
+  --bg-canvas: #1c1d20;
+  --dot: #33353a;
 
-  --panel: rgba(30, 32, 34, 0.95);
-  --panel-solid: #202224;
-  --panel-border: rgba(148, 163, 210, 0.1);
+  --panel: rgba(42, 44, 48, 0.96);
+  --panel-solid: #2a2c30;
+  --panel-border: rgba(255, 255, 255, 0.12);
   --panel-shadow: 0 16px 48px rgba(3, 5, 12, 0.55);
 
-  --node-bg: #242628;
-  --node-border: rgba(148, 163, 210, 0.1);
+  --node-bg: #282a2e;
+  --node-border: rgba(255, 255, 255, 0.09);
   /* 三层柔光：贴近硬影 + 中层 + 远层，把卡从墨蓝底托起来 */
   --node-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.32);
   --node-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.3), 0 6px 15px rgba(0, 0, 0, 0.38);
   --node-ring: rgba(230, 233, 237, 0.42);
 
   /* 文字刻意降白：主文字压到淡灰档，与次级文字同一调性，长时间看不晃眼 */
-  --text-1: #e2e4e7;
-  --text-2: #a3a7ad;
-  --text-3: #9198a3;
+  --text-1: #e6e7e9;
+  --text-2: #b8bbc2;
+  --text-3: #a1a5ae;
 
   --hover: rgba(235, 238, 242, 0.07);
   --active: rgba(235, 238, 242, 0.12);
-  --input-bg: rgba(8, 10, 18, 0.35);
+  --input-bg: #222428;
   --input-border: rgba(148, 163, 210, 0.14);
 
   --edge: #42464b;
   --selection: rgba(235, 238, 242, 0.13);
-  --titlebar: rgba(17, 18, 19, 0.9);
+  --titlebar: #232428;
 
   /* 灰白用于文字和细线；实心按钮使用石墨渐变，保持白色图标可读。 */
   --accent: #e2e5e9;

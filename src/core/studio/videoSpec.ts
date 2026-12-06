@@ -12,6 +12,8 @@
 
 import type { DirectorProject, DirectorSegment, ResolvedVideoSpec, SegmentVideoSpec, VideoResolution } from "../types";
 
+import { frameAtShortEdge, projectFrame, projectFps } from "./projectFrame";
+
 /* ---------------- 归一化 ---------------- */
 
 const RES_PRESETS: Array<{ re: RegExp; label: string; w: number; h: number }> = [
@@ -135,8 +137,7 @@ export type SpecCapability = {
   duration?: { min: number; max: number; step?: number };
 };
 
-const FALLBACK_RES: VideoResolution = { label: "1080p", width: 1920, height: 1080 };
-const FALLBACK_FPS = 24;
+
 
 function nearestRes(label: string, list: string[]): string | null {
   const h = Number(label.match(/(\d{3,4})p/i)?.[1] ?? label.match(/(\d{3,4})×/)?.[1] ?? 0);
@@ -180,7 +181,7 @@ export function resolveVideoSpec(
       : seg?.sources?.durationSec?.kind ?? (prefix?.durationSec !== undefined ? "project-prefix" : segment.durationSec ? "segment-body" : "project-default");
 
   // 分辨率：用户手改 > 分段识别 > 项目前言 > 项目默认 > 兜底
-  const reqRes: VideoResolution = user?.resolution ?? seg?.resolution ?? prefix?.resolution ?? d?.resolution ?? FALLBACK_RES;
+  const reqRes: VideoResolution = user?.resolution ?? seg?.resolution ?? prefix?.resolution ?? projectFrame(project);
   let res: VideoResolution = reqRes;
   src.resolution =
     user?.resolution
@@ -194,7 +195,7 @@ export function resolveVideoSpec(
             : "recipe-default";
 
   // 帧率：用户手改 > 分段识别 > 项目前言 > 项目默认 > 兜底
-  const reqFps = user?.fps ?? seg?.fps ?? prefix?.fps ?? d?.fps ?? FALLBACK_FPS;
+  const reqFps = user?.fps ?? seg?.fps ?? prefix?.fps ?? projectFps(project);
   let fps: number | undefined = reqFps;
   src.fps =
     user?.fps !== undefined
@@ -214,8 +215,11 @@ export function resolveVideoSpec(
       const near = nearestRes(res.label, capability.resolutions);
       if (near && near !== res.label) {
         adj.push({ field: "resolution", requested: res.label, applied: near, reason: `引擎只支持 ${capability.resolutions.join("/")}` });
-        res = normalizeResolution(near) ?? res;
-        res = { ...res, label: near };
+        const tier = normalizeResolution(near);
+        const short = tier?.width && tier.height && Math.min(tier.width, tier.height);
+        res = short && reqRes.width && reqRes.height
+          ? { label: near, ...frameAtShortEdge(`${reqRes.width}:${reqRes.height}`, short) }
+          : { ...(tier ?? res), label: near };
       }
     }
   }

@@ -25,7 +25,7 @@ let context;
 try{
  context=await chromium.launchPersistentContext(path.join(tmp,'profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',env:process.env,args:['--disk-cache-dir='+path.join(tmp,'cache')],downloadsPath:path.join(tmp,'downloads')});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
- await page.goto(`http://127.0.0.1:${server.address().port}/fx1.html`);
+ await page.goto(`http://127.0.0.1:${server.address().port}/fx1.html`, { timeout: 120000 });
  const results=[];
  for(const transparent of [false,true])results.push(await page.evaluate(async ({workerFile,transparent})=>{
   const api=await import('/helper.js'),backend=api.createOffscreenRasterBackend();

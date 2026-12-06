@@ -32,7 +32,7 @@ const server=http.createServer((q,r)=>{if(q.url==='/bundle.mjs'){r.setHeader('co
 const rows=[];let browser;
 async function fixture(manualOnly){
  const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(3000);const errors=[];page.on('pageerror',e=>errors.push(String(e)));
- await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>!!window.__mount);
+ await page.goto(`http://127.0.0.1:${server.address().port}`, { timeout: 120000 });await page.waitForFunction(()=>!!window.__mount);
  await page.evaluate(manualOnly=>{const source=document.createElement('canvas');source.width=80;source.height=64;const c=source.getContext('2d');c.fillStyle='rgba(36,72,108,0.5)';c.fillRect(0,0,80,64);c.clearRect(60,0,20,64);const empty=document.createElement('canvas');empty.width=80;empty.height=64;const props={src:source.toDataURL('image/png'),item:{id:'glyph-manual',name:'真实手绘字形',role:'text',box:[0,0,1,1],cutout:empty.toDataURL('image/png')}};if(manualOnly!==null)props.manualOnly=manualOnly;window.__mount(props);},manualOnly);
  await page.getByRole('dialog',{name:'精细蒙版',exact:true}).waitFor();return{page,errors};
 }

@@ -7,7 +7,7 @@ const out=path.resolve(process.env.MOMO_QA_EVIDENCE_DIR??'work/agent-runs/202610
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}}),checks=[],errors=[];page.setDefaultTimeout(7000);page.on('pageerror',e=>errors.push(e.message));
 const check=(name,passed)=>checks.push({name,passed:!!passed}),menu=()=>page.locator('.a-menu,.cm-root').last();
 try{
- await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??'14431'}/scripts/qa/asset-clipboard-review.html`);const card=page.locator('[data-sel-ids="review-a"]');await card.waitFor();
+ await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??'14431'}/scripts/qa/asset-clipboard-review.html`, { timeout: 120000 });const card=page.locator('[data-sel-ids="review-a"]');await card.waitFor();
  await card.click({button:'right'});await menu().getByRole('button',{name:'复制图片',exact:true}).click();
  await page.waitForFunction(async()=>!!await window.__assetReview.copied());let copied=await page.evaluate(()=>window.__assetReview.copied());check('资产卡复制原图而非缩略图',copied.width===640&&copied.height===360&&copied.type==='image/png');check('PNG复制保留透明像素',copied.edge[3]===0&&copied.pixel[3]>95&&copied.pixel[3]<110);
  await card.click();await page.locator('.a-preview').waitFor();const copy=page.locator('.ap-info').getByRole('button',{name:'复制图片',exact:true}),save=page.locator('.ap-info').getByRole('button',{name:'另存为…',exact:true});check('预览复制位于另存为上方',(await copy.boundingBox()).y<(await save.boundingBox()).y);

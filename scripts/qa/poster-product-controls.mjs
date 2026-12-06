@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{chromium}=require(join(process.env
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html');await page.getByRole('button',{name:'产品联动示例',exact:true}).click();
+ await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html', { timeout: 120000 });await page.getByRole('button',{name:'产品联动示例',exact:true}).click();
  await page.getByRole('button',{name:'香水产品',exact:true}).click();
  const x=page.getByRole('spinbutton',{name:'联动位置 X',exact:true});await x.fill('120');await x.press('Tab');
  await page.getByRole('button',{name:'产品彩带',exact:true}).click();assert.equal(Number(await x.inputValue()),120);

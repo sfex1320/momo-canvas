@@ -77,7 +77,7 @@ for (const [field, value] of [['target', '4k'], ['factor', 2]]) {
       dependsOn: [], inputs: ['source'], agent: 'production', skills: [],
     }] };
     const input = structuredClone(original);
-    Object.assign(input.tasks[0].data, { engine: null, contentMode: null, preset: null, vectorColorCount: null, modelId: null, imageModelId: null, modelFocus: null });
+    Object.assign(input.tasks[0].data, { engine: null, contentMode: null, preset: null, vectorColorCount: null, modelId: null, imageModelId: null, modelFocus: null, skinTexture: null, skinTextureStrength: null });
     input.tasks[0].priority = null;
     const a = adapt(agentPlanJsonSchema([], ['source']));
     assert(a);
@@ -93,6 +93,25 @@ for (const [field, value] of [['target', '4k'], ['factor', 2]]) {
     assert.equal(validated.tasks[0].priority, 50);
   });
 }
+await check('VOSR 皮肤参数严格还原，其他方式拒绝使用', () => {
+  const original = { summary: 'VOSR 放大', assumptions: [], questions: [], tasks: [{
+    id: 'up', goal: '放大并保留皮肤质感', kind: 'enhanceLocal',
+    data: { target: '4k', engine: 'vosr', skinTexture: 'light', skinTextureStrength: 0 },
+    dependsOn: [], inputs: ['source'], agent: 'production', skills: [],
+  }] };
+  const schema = agentPlanJsonSchema([], ['source']);
+  const branch = schema.properties.tasks.items.anyOf.find(v => v.properties.kind.const === 'enhanceLocal' && v.properties.data.required.includes('target'));
+  const input = structuredClone(original);
+  input.tasks[0].data = { ...Object.fromEntries(Object.keys(branch.properties.data.properties).map(key => [key, null])), ...original.tasks[0].data };
+  input.tasks[0].priority = null;
+  const restored = adapt(schema).restore(input);
+  assert.deepEqual(restored, original);
+  assert.deepEqual(validateAgentPlan(restored, ['source']).tasks[0].data, { contentMode: 'auto', ...original.tasks[0].data });
+  for (const engine of ['local', 'vector', 'model']) {
+    const invalid = structuredClone(restored); invalid.tasks[0].data.engine = engine;
+    assert.throws(() => validateAgentPlan(invalid, ['source']), /皮肤质感参数仅适用于 VOSR/);
+  }
+});
 await check('既有 Comfy 自由参数及 llmText 操作仍按原计划还原', () => {
   const original = { summary: '规划', assumptions: [], questions: [], tasks: [
     { id: 'brief', goal: '目标', kind: 'prompt', data: { text: '场景' }, dependsOn: [], inputs: [], agent: 'planner', skills: [] },
@@ -137,7 +156,7 @@ await check('真实 Codex 对话链还原放大计划且不调用外部服务', 
     const module = { exports: {} }; new Function('module', 'exports', 'require', output.outputFiles[0].text)(module, module.exports, require);
     for (const [field, value] of [['target', '4k'], ['factor', 2]]) {
       const raw = { summary: '放大', assumptions: [], questions: [], tasks: [{ id: 'up', goal: '处理', kind: 'enhanceLocal',
-        data: { [field]: value, engine: null, contentMode: null, preset: null, vectorColorCount: null, modelId: null, imageModelId: null, modelFocus: null },
+        data: { [field]: value, engine: null, contentMode: null, preset: null, vectorColorCount: null, modelId: null, imageModelId: null, modelFocus: null, skinTexture: null, skinTextureStrength: null },
         dependsOn: [], inputs: ['source'], agent: 'production', skills: [], priority: null }] };
       state.response = JSON.stringify(raw);
       const updates = [], result = await module.exports.chatStream({ id: 'codex-membership', model: 'codex-chat', protocol: 'codex' }, [], {

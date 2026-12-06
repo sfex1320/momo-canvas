@@ -1,3 +1,5 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 // 历史回归批跑：仅在内存中适配旧绝对路径和产物位置，不改原测试或生产模块。
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {spawn,execFileSync} from 'node:child_process';
@@ -34,14 +36,14 @@ async function run(file){
  const source=await readFile(file,'utf8'),sha256=createHash('sha256').update(source).digest('hex');
  if(/connectOverCDP|process.env.APPDATA/.test(source)){results.push({file,sha256,status:'BLOCKED',reason:'需要连接/变更真实原生应用或读取旧实机环境，和本轮禁止操作原生应用的约束冲突。'});return;}
  if(file==='scripts/qa/canvas-hotkeys.mjs'){
-  const {createServer}=await import('vite');vite=await createServer({configLoader:'runner',root,cacheDir:temp+'/regression/vite-cache',server:{host:'::1',port:1431,strictPort:true,open:false,hmr:false},logLevel:'error'});await vite.listen();
+  const {createServer}=await import("./qa/test-lifecycle.mjs");vite=await createServer({configLoader:'runner',root,cacheDir:temp+'/regression/vite-cache',server:{host:'::1',port:1431,strictPort:true,open:false,hmr:false},logLevel:'error'});await vite.listen();
  }
  const started=Date.now(),log=join(out,'logs'+suffix,file.replaceAll('/','_')+'.log');
  const result=await new Promise(resolveRun=>{
   const child=spawn(process.execPath,['--import',pathToFileURL(loader).href,file],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let output='';
   const collect=buf=>{output+=buf.toString();};child.stdout.on('data',collect);child.stderr.on('data',collect);
   const timer=setTimeout(()=>{child.kill();},180000);
-  child.once('error',e=>{clearTimeout(timer);resolveRun({exitCode:null,output:String(e)});});child.once('exit',(exitCode,signal)=>{clearTimeout(timer);resolveRun({exitCode,signal,output});});
+  child.once('error',e=>{clearTimeout(timer);resolveRun({exitCode:null,output:String(e)});});child.once('close',(exitCode,signal)=>{clearTimeout(timer);resolveRun({exitCode,signal,output});});
  });
  if(vite){await vite.close();vite=undefined;}
  await writeFile(log,result.output);const row={file,sha256,status:result.exitCode===0?'PASS':'FAIL',exitCode:result.exitCode,signal:result.signal,elapsedMs:Date.now()-started,log:log.slice(root.length+1)};
@@ -49,3 +51,5 @@ async function run(file){
 }
 for(const file of files){try{await run(file);}catch(e){await vite?.close();vite=undefined;results.push({file,status:'FAIL',error:e.stack});console.log('FAIL '+file+' '+e.message);}await writeFile(out+'/regressions'+suffix+(filter?'-filtered':'')+'.json',JSON.stringify({baseline,inputSources,artifacts,adaptation:'内存中把历史主仓绝对路径指向本worktree，输出重定位至本轮G盘缓存，临时HTTP服务读取MOMO_QA_PORT；before仅以任务开始时的blobStore/boardStore替换输入，测试逻辑不改。',discovered:found,support:found.filter(v=>!v.endsWith('.mjs')),results},null,2)+'\n');}
 console.log(JSON.stringify({pass:results.filter(v=>v.status==='PASS').length,fail:results.filter(v=>v.status==='FAIL').length,blocked:results.filter(v=>v.status==='BLOCKED').length}));if(results.some(v=>v.status!=='PASS'))process.exitCode=1;
+
+await finishSuite(process.exitCode??0);

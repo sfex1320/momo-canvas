@@ -12,7 +12,9 @@
 import type { MomoSkill, SkillContext, SkillOutput, SkillPhase, SkillVariable } from "./skillTypes";
 import { SKILL_CONTEXTS } from "./skillTypes";
 import type { SkillPurpose } from "./skillTypes";
-import { newSkill } from "./stores/skillStore";
+import { newSkill } from "./skillData";
+import { purposesOfSkill, VALID_SKILL_PURPOSES } from "./skillPurpose";
+import { collectReferenceContents } from "./skillReferences";
 
 /** 导入结果 */
 const VALID_PURPOSES: SkillPurpose[] = ["script-plan", "segment-authoring", "compile-video-prompt", "compile-image-prompt", "project-package", "validate"];
@@ -44,6 +46,9 @@ type Frontmatter = {
   kind?: string;
   /** Agent 路由提示（workflow 型）：自然语言触发条件 */
   triggers?: string[];
+  purpose?: string;
+  purposes?: string[];
+  validators?: string[];
 };
 
 /** 解析 SKILL.md：首段 YAML frontmatter（--- 分隔）+ 剩余正文作为 instructions */
@@ -56,17 +61,20 @@ function parseSkillMd(text: string): { fm: Frontmatter; instructions: string } {
     const yaml = m[1];
     instructions = m[2].trim();
     // 极简 YAML 解析（不引第三方库）：只认 key: value 和 key: [a, b] 和列表
+    let listKey: 'contexts'|'purposes'|'validators'|'triggers'|undefined;
     for (const line of yaml.split(/\r?\n/)) {
+      const item=line.match(/^\s+-\s+(.+?)\s*$/);
+      if(item&&listKey){((fm as Record<string, unknown>)[listKey] as string[]).push(item[1].replace(/^["']|["']$/g,''));continue;}
       const mm = line.match(/^(\w+)\s*:\s*(.*)$/);
       if (!mm) continue;
       const [, k, v] = mm;
-      if (k === "contexts") {
-        fm.contexts = v.replace(/[\[\]]/g, "").split(",").map((s) => s.trim()).filter(Boolean);
-      } else if (k === "triggers") {
-        fm.triggers = v.replace(/[\[\]]/g, "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+      listKey=undefined;
+      if (k === "contexts" || k === "purposes" || k === "validators" || k === 'triggers') {
+        (fm as Record<string, unknown>)[k] = v.replace(/[\[\]]/g, "").split(",").map((s) => s.trim().replace(/^["']|["']$/g,'')).filter(Boolean);
+        if(!v.trim())listKey=k;
       } else if (k === "variables") {
         // variables 是多行结构，极简解析跳过（导入向导里让用户补）
-      } else if (k === "id" || k === "name" || k === "version" || k === "description" || k === "phase" || k === "output" || k === "kind") {
+      } else if (k === "id" || k === "name" || k === "version" || k === "description" || k === "phase" || k === "output" || k === "kind" || k === "purpose") {
         (fm as any)[k] = v.trim().replace(/^["']|["']$/g, "");
       }
     }
@@ -106,7 +114,9 @@ function skillFromFrontmatter(
     description: fm.description || "",
     contexts: validContexts,
     phase,
-    purpose: validPurpose((fm as Record<string, unknown>).purpose),
+    purpose: validPurpose(fm.purpose),
+    purposes: fm.purposes?.filter((p): p is SkillPurpose => VALID_SKILL_PURPOSES.includes(p as SkillPurpose)),
+    validators: fm.validators,
     output,
     instructions,
     references,
@@ -114,6 +124,10 @@ function skillFromFrontmatter(
     ...(kind ? { kind } : {}),
     ...(triggers.length ? { triggers } : {}),
   });
+  if (!skill.purpose && !skill.purposes?.length) {
+    skill.purposes=purposesOfSkill(skill);skill.purpose=skill.purposes[0];
+    if (/^h3-(prompt-writing|script-package)$/i.test(skill.name) && !fm.contexts) skill.contexts=['director.project','director.segment','prompt.video'];
+  }
   return { skill, warnings };
 }
 
@@ -129,44 +143,19 @@ export function importSkillMd(filename: string, text: string): ImportResult {
  * 查找根目录或一级子目录下的 SKILL.md；脚本文件与路径穿越条目忽略并记 warning。
  */
 export function importClaudeSkillZip(files: Map<string, Uint8Array | string>): ImportResult {
-  const warnings: string[] = [];
-  const blocked = [".js", ".mjs", ".cjs", ".py", ".sh", ".bat", ".cmd", ".ps1", ".exe", ".dll", ".so", ".dylib"];
-  let totalBytes = 0;
-  let skillMdText: string | null = null;
-  let skillMdDepth = Infinity;
-  const references: string[] = [];
-
-  for (const [rawPath, content] of files) {
-    const path = rawPath.replace(/\\/g, "/");
-    if (path.includes("..") || path.startsWith("/")) {
-      warnings.push(`忽略路径不安全的条目：${rawPath}`);
-      continue;
-    }
-    const lower = path.toLowerCase();
-    if (blocked.some((ext) => lower.endsWith(ext)) || lower.includes("scripts/")) {
-      warnings.push(`当前版本不执行 Skill 脚本，已忽略：${path}`);
-      continue;
-    }
-    totalBytes += typeof content === "string" ? content.length : content.byteLength;
-    const segs = path.split("/").filter(Boolean);
-    // SKILL.md：根目录或一级子目录，取层级最浅的一份
-    if (segs.length >= 1 && segs.length <= 2 && segs[segs.length - 1].toLowerCase() === "skill.md") {
-      if (segs.length < skillMdDepth) {
-        skillMdDepth = segs.length;
-        skillMdText = typeof content === "string" ? content : new TextDecoder().decode(content);
-      }
-      continue;
-    }
-    // references/ 只记文件名列表（内容本轮不落盘，与 .momoskill 一致）
-    const refIdx = segs.indexOf("references");
-    if (refIdx >= 0 && refIdx < segs.length - 1) references.push(segs.slice(refIdx + 1).join("/"));
-  }
-  if (totalBytes > MAX_TOTAL_BYTES) throw new Error(`Skill 包总体积超过 ${MAX_TOTAL_BYTES / 1024 / 1024}MB 上限`);
-  if (skillMdText == null) throw new Error("压缩包里找不到 SKILL.md（Claude 风格 Skill 需包含 SKILL.md）");
-
-  const { fm, instructions } = parseSkillMd(skillMdText);
-  const r = skillFromFrontmatter(fm, instructions, "未命名 Skill", references.length ? references : undefined);
-  return { skill: r.skill, warnings: [...warnings, ...r.warnings] };
+  if (files.size > MAX_FILES) throw new Error('Skill 包文件数量超过 100 上限');
+  const paths=[...files.keys()].filter(p=>!/(^|[\\/])\.\.([\\/]|$)/.test(p)&&!/^([\\/]|[a-z]:)/i.test(p));
+  const main=paths.filter(p=>/^(?:[^/\\]+[/\\])?skill\.md$/i.test(p)).sort((a,b)=>a.length-b.length)[0];
+  if(!main)throw new Error('压缩包里找不到 SKILL.md（Claude 风格 Skill 需包含 SKILL.md）');
+  const root=main.replace(/[^/\\]+$/,'').replace(/\\/g,'/');
+  const raw=files.get(main)!;
+  const mainBytes=typeof raw==='string'?new TextEncoder().encode(raw).byteLength:raw.byteLength;
+  if(mainBytes>256*1024)throw new Error('SKILL.md 超过 256KB 上限');
+  const text=typeof raw==='string'?raw:new TextDecoder('utf-8',{fatal:true}).decode(raw);
+  const {fm,instructions}=parseSkillMd(text),refs=collectReferenceContents(files,root,mainBytes);
+  const result=skillFromFrontmatter(fm,instructions,'未命名 Skill',refs.names);
+  result.skill.referenceContents=refs.contents;
+  return {skill:result.skill,warnings:[...refs.warnings,...result.warnings]};
 }
 
 /** .momoskill ZIP 包内的 skill.json 结构 */
@@ -245,6 +234,9 @@ export function importSkillPackage(
     }
   }
 
+  const referenceData = collectReferenceContents(cleaned, "", new TextEncoder().encode(instructions).byteLength);
+  warnings.push(...referenceData.warnings);
+
   // 5. 校验 contexts/phase/output 合法性（同 importSkillMd；合法表唯一来源 SKILL_CONTEXTS）
   const validContexts: SkillContext[] = (sj.contexts ?? ["prompt.text"]).filter((c): c is SkillContext =>
     SKILL_CONTEXTS.includes(c as SkillContext),
@@ -275,10 +267,14 @@ export function importSkillPackage(
     output,
     instructions,
     references,
+    referenceContents: referenceData.contents,
+    purposes: Array.isArray((sj as Record<string, unknown>).purposes) ? ((sj as Record<string, unknown>).purposes as string[]).filter((p): p is SkillPurpose => VALID_SKILL_PURPOSES.includes(p as SkillPurpose)) : undefined,
+    validators: Array.isArray((sj as Record<string, unknown>).validators) ? ((sj as Record<string, unknown>).validators as unknown[]).filter((p): p is string=>typeof p==='string') : undefined,
     variables: sj.variables ?? [],
     source: "import",
     ...(kind ? { kind } : {}),
     ...(triggers.length ? { triggers } : {}),
   });
+  if(!skill.purpose&&!skill.purposes?.length){skill.purposes=purposesOfSkill(skill);skill.purpose=skill.purposes[0];}
   return { skill, warnings };
 }

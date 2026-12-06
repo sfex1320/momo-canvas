@@ -193,6 +193,10 @@ export async function executeAgentTask(run: AgentRuntimeRun, task: AgentRuntimeT
       const { readAgentSeedvrAvailability } = await import('./derivedAvailability');
       assertAgentSeedvrAvailable(await readAgentSeedvrAvailability(useSettings.getState().settings.comfy.host, signal)); assertCurrent();
     }
+    if (agentDerivedRequirements(task.kind, node.data).includes('vosr')) {
+      const { readAgentVosrAvailability } = await import('./derivedAvailability');
+      getAgentDerivedCapability(task.kind)!.assertAvailable(node.data, { vosr: await readAgentVosrAvailability(useSettings.getState().settings.comfy.host, signal) }); assertCurrent();
+    }
     if (task.kind === 'imageEdit' || task.kind === 'videoEnhance') { const { assertAgentNewDerivedAvailable } = await import('./derivedNodeHost'); await assertAgentNewDerivedAvailable(task.kind, node.data, [run.contentPolicy?.source ?? run.goal, ...(run.questions ?? []).filter(q => q.answer).map(q => q.answer)].join('\n'), signal, getAgentDerivedCapability(task.kind)?.source.media === 'video' ? collectUpstream(task.nodeId).videos[0] : collectUpstream(task.nodeId).images[0]); assertCurrent(); }
     const imageRequests = await beforeSubmit(textRequest);
     if(task.kind==='comfy')assertAgentLocalComfyBudget(getAgentRun(run.id),'after-intent',task.id);

@@ -21,7 +21,7 @@ export async function discardFailedPsdRecord(boardId: string, nodeId: string, er
 export const canvasPsdExportTool: CapabilityDef<{ nodeIds?: string[]; title?: string }> = {
   id: 'canvas.export_psd', title: '导出分层 PSD', risk: 'write',
   meta: { category: 'asset', costClass: 'free-local', output: 'asset', landsOnCanvas: true },
-  description: '将选中普通组、成品图层组、图片和文字按位置自动算尺寸并本地导出分层PSD。配字独立文字层，本机字体可编辑，否则位图并说明。免费无模型；按保存目录与命名模板落盘，浏览器下载。nodeIds默认本轮选区，title可选；单张图片只一层，不自动拆层。',
+  description: '将选中普通组、图片和文字按原图分辨率与当前位置本地导出分层PSD，设计稿沿用画板。配字独立文字层，本机字体可编辑，否则位图并说明。免费无模型；按保存目录与命名模板落盘，浏览器下载。nodeIds默认本轮选区，title可选；单张图片只一层，不自动拆层。',
   inputSchema: { type: 'object', properties: { nodeIds: { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: { type: 'string', maxLength: 256 } }, title: { type: 'string', maxLength: 200 } } },
   validationIsPure: true,
   validate(value) {
@@ -47,7 +47,7 @@ export const canvasPsdExportTool: CapabilityDef<{ nodeIds?: string[]; title?: st
     try {
       const files = await exportCanvasPsd({ boardId, nodeIds: ids, title: args.title, recordNodeId: nodeId, signal: ctx.signal });
       useBoard.getState().updateData(nodeId, { status: 'done', progress: undefined, productionReady: true, agentSummary: files.map(psdFileSummary).join('；') }, { result: true });
-      return { text: files.map(file => `${psdFileSummary(file)} · ${file.storage === 'file' ? file.path : '已交给浏览器下载：' + file.fileName}${file.fallbackText.length ? '\n位图文字：' + file.fallbackText.join('；') : ''}${file.notices?.length ? '\n' + file.notices.join('\n') : ''}`).join('\n'),
+      return { text: files.map(file => `${psdFileSummary(file)} · ${file.storage === 'file' ? file.path : '已交给浏览器下载：' + file.fileName}\n${file.resolutionNote ?? `实际尺寸 ${file.width}×${file.height} 像素。`}${file.fallbackText.length ? '\n位图文字：' + file.fallbackText.join('；') : ''}${file.notices?.length ? '\n' + file.notices.join('\n') : ''}`).join('\n'),
         data: { files: files.map(({ preview: _preview, ...file }) => file), nodeId } };
     } catch (error) { await discardFailedPsdRecord(boardId, nodeId, error); throw error; }
   },

@@ -18,31 +18,60 @@ const mocks={
  comfyStore:'export const useComfy={getState:()=>({templates:[]})};',
  assetFiles:'export const localAssetPath='+deny+';export const fetchBytes='+deny+';',
 };
-const built=await build({stdin:{contents:['goalPlan','goalDeliveryEvidence','goalSupervisorHost','content','plan'].map(n=>"export * from './src/core/agentRuntime/"+n+"';").join('\n'),resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,loader:{'.md':'text'},logLevel:'error',plugins:[{name:'只读规则边界',setup(b){b.onResolve({filter:/.*/},a=>{if(a.kind==='dynamic-import')return{path:a.path,external:true};const n=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[n])return{path:n,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:resolve('.')}));}}]});
+const built=await build({stdin:{contents:['goalPlan','goalMediaScope','goalDeliveryEvidence','goalSupervisor','goalSupervisorHost','content','plan'].map(n=>"export * from './src/core/agentRuntime/"+n+"';").join('\n'),resolveDir:resolve('.')},bundle:true,platform:'node',format:'cjs',write:false,loader:{'.md':'text'},logLevel:'error',plugins:[{name:'只读规则边界',setup(b){b.onResolve({filter:/.*/},a=>{if(a.kind==='dynamic-import')return{path:a.path,external:true};const n=a.path.replaceAll('\\','/').split('/').at(-1).replace(/\.tsx?$/,'');if(mocks[n])return{path:n,namespace:'boundary'};});b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:mocks[a.path],loader:'ts',resolveDir:resolve('.')}));}}]});
 const mod={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(mod,mod.exports,require);const api=mod.exports;
 let checks=0;
 const kinds=api.agentPlanJsonSchema().properties.tasks.items.anyOf.map(v=>v.properties.kind.const);
+for(const kind of ['svgDraw','psdExport']){assert(kinds.includes(kind),'新派生能力仍须进入媒体范围矩阵：'+kind);checks++;}
 for(const [goal,questions,excluded]of [
  ['写剧本',[],[]],
- ['不要生成图片。写剧本',[],['imageGen','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
+ ['不要生成图片。写剧本',[],['imageGen','svgDraw','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
  ['不要生成视频。写剧本',[],['videoGen','comfy']],
- ['不要生成图片。不要生成视频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
- ['写剧本',[{text:'限制？',answer:'不要生成图片或视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
- ['不要生成图片',[{text:'限制？',answer:'不要生成视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset']],
+ ['不要生成图片。不要生成视频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','svgDraw']],
+ ['写剧本',[{text:'限制？',answer:'不要生成图片或视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','svgDraw']],
+ ['不要生成图片',[{text:'限制？',answer:'不要生成视频'}],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','svgDraw']],
  ['不要生成音频。写剧本',[],['audioGen']],
- ['不要生成图片。不要生成视频。不要生成音频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','audioGen']],
+ ['不要生成图片。不要生成音频。写剧本',[],['imageGen','svgDraw','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','audioGen']],
+ ['不要生成视频。不要生成音频。写剧本',[],['videoGen','comfy','audioGen']],
+ ['不要生成图片。不要生成视频。不要生成音频。写剧本',[],['imageGen','videoGen','comfy','enhanceLocal','vectorize','imageEdit','videoEnhance','videoDub','sceneComposite','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset','svgDraw','audioGen']],
  ['写剧本',[{text:'不要生成图片或视频？'}],[]],
  ['不要把图片降到1K，请生成图片和视频',[],[]],
 ]){
  const r={id:'scope',boardId:'board',conversationId:'conversation',goal,questions,tasks:[],events:[],applied:true,goalSupervisor:api.createAgentGoalState(goal,'chat::local','models')} ,before=structuredClone(r);
- for(const kind of kinds){if(excluded.includes(kind))assert.throws(()=>api.assertAgentGoalTaskScope(r,[{kind}]),/明确禁止该媒体生成/);else assert.doesNotThrow(()=>api.assertAgentGoalTaskScope(r,[{kind}]));checks++;}
+ const catalogKinds=new Set(api.agentGoalFutureTaskSchema(r,[],[]).properties.tasks.items.anyOf.map(v=>v.properties.kind.const));
+ for(const kind of kinds){
+  const label=JSON.stringify({goal,questions,kind}),execute=()=>api.assertAgentGoalTaskScope(r,[{kind}]);
+  if(excluded.includes(kind))assert.throws(execute,/明确禁止该媒体生成/,label);else assert.doesNotThrow(execute,label);
+  if(catalogKinds.has(kind))assert.doesNotThrow(execute,'目录允许 '+label);else assert.throws(execute,/明确禁止该媒体生成/,'目录排除 '+label);
+  checks+=2;
+ }
  for(const kind of ['enhanceLocal','vectorize']){const draft={id:'new-'+kind,goal:'处理原图',kind,data:kind==='enhanceLocal'?{target:'4k'}:{},inputs:['source'],dependsOn:[],agent:'production',skills:[]};if(excluded.includes(kind))assert.throws(()=>api.appendAgentGoalPlan(r,[draft],['source']),/明确禁止该媒体生成/);else assert.equal(api.appendAgentGoalPlan(r,[draft],['source']).at(-1).kind,kind);checks++;}
  globalThis.__w16fRun=r;const observed=api.createAgentGoalSupervisorPorts(r.id,10000).observation(r).derivedTaskKinds;
- for(const kind of ['enhanceLocal','vectorize']){assert.equal(Object.hasOwn(observed,kind),!excluded.includes(kind),'观测目录 '+goal+' '+kind);checks++;}
+ for(const kind of ['enhanceLocal','vectorize','svgDraw','psdExport']){assert.equal(Object.hasOwn(observed,kind),!excluded.includes(kind),'观测目录 '+goal+' '+kind);checks++;}
+ const defaultCatalog=api.agentGoalObservation(r).derivedTaskKinds;
+ for(const kind of ['svgDraw','psdExport']){assert.equal(Object.hasOwn(defaultCatalog,kind),!excluded.includes(kind),'总控默认目录 '+goal+' '+kind);checks++;}
  const allowedDerived=kinds.some(kind=>!['prompt','note','llmText','imageGen','videoGen','comfy'].includes(kind)&&!excluded.includes(kind));
  assert.equal(Object.hasOwn(observed,'dependency'),allowedDerived);checks++;
  assert.deepEqual(r,before);checks++;
 }
+for(const [ban,hasProof,allowed] of [[['video'],true,true],[['video'],false,false],[['image'],true,false],[['image','video'],true,false]]){
+ assert.equal(api.agentGoalMediaKindAllowed('comfy',{},new Set(ban),hasProof),allowed);checks++;
+}
+const noImage={goal:'不要生成图片',questions:[]};
+for(const draft of [{kind:'enhanceLocal',data:{engine:'model'}},{kind:'imageEdit',data:{operation:'outpaint'}}]){
+ assert.throws(()=>api.assertAgentGoalTaskScope(noImage,[draft]),/明确禁止该媒体生成/);checks++;
+}
+// 旧记录可缺补答列表，仍按原话筛选未来任务。
+const legacy={goal:'不要生成图片'};
+assert.equal(api.agentGoalFutureTaskSchema(legacy,[],[]).properties.tasks.items.anyOf.some(v=>v.properties.kind.const==='svgDraw'),false);
+assert.doesNotThrow(()=>api.assertAgentGoalTaskScope(legacy,[{kind:'psdExport'}]));checks+=2;
+const manifestGoal='直接绘制 SVG。复用已有图片。导出已有成果为 PSD。';
+const manifestRun={goal:manifestGoal,questions:[{text:'限制？',answer:'不要生成图片。不要生成视频。不要生成音频。'}],goalSupervisor:api.createAgentGoalState(manifestGoal,'chat::local','models')};
+const row=(id,kind,sourceText)=>({id,kind,sourceText,title:sourceText});
+const svg=row('svg','image','直接绘制 SVG'),reused=row('reuse','image','复用已有图片'),psd=row('psd','delivery','导出已有成果为 PSD');
+assert.throws(()=>api.freezeAgentGoalManifest(manifestRun,[svg]),/明确禁止/);
+assert(api.freezeAgentGoalManifest(manifestRun,[reused,psd]).some(item=>item.id==='psd'));
+assert.doesNotThrow(()=>api.freezeAgentGoalManifest({...manifestRun,questions:[{text:'不要生成图片？'}]},[svg]));checks+=3;
 const goal='写剧本并生成3张角色参考图',r={schemaVersion:1,id:'role',boardId:'board',conversationId:'conversation',goal,revision:1,tasks:[],questions:[],goalSupervisor:api.createAgentGoalState(goal,'chat::local','model-signature')};
 r.goalSupervisor.manifestFrozen=true;r.contentPolicy=api.agentContentPolicy(goal);
 const t={id:'script',nodeId:'script-node',kind:'llmText',goal:'完整剧本',data:{op:'custom',customMode:'create',custom:'完整剧本'},dependsOn:[],inputs:[],status:'succeeded',inputSignature:'input',outputFingerprint:'output',outputAssetIds:[],quality:[],attempts:[]};

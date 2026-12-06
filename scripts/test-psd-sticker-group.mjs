@@ -6,10 +6,10 @@ import { resolve, join, relative, isAbsolute } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 process.chdir(root);
-const cache = resolve(root, 'work/build-cache/stk4-psd2');
+const cache = resolve(process.env.MOMO_QA_CACHE ?? resolve(root, 'work/build-cache/stk4-psd3'));
 const out = resolve(process.env.MOMO_QA_EVIDENCE ?? join(cache, 'sticker-group'));
 const insideCache = relative(cache, out);
-assert.ok(!isAbsolute(insideCache) && insideCache !== '..' && !insideCache.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')), '本轮证据必须在 work/build-cache/stk4-psd2 内');
+assert.ok(!isAbsolute(insideCache) && insideCache !== '..' && !insideCache.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')), '本轮证据必须在本次测试缓存目录内');
 process.env.TEMP = process.env.TMP = process.env.TMPDIR = cache;
 await mkdir(out, { recursive: true });
 
@@ -87,8 +87,7 @@ const module = { exports: {} };
 new Function('module', 'exports', 'require', bundled.outputFiles[0].text)(module, module.exports, require);
 const { collectCanvasPsdLayers, buildVerifiedPsd, splitStickerPixels } = module.exports;
 
-const fixture = JSON.parse(await readFile(join(cache, 'corgi-group-nodes.json'), 'utf8'));
-assert.equal(fixture.kids.length, 2, '原始记录应只含两个示例子节点；九张由测试明确扩展');
+let fixture;
 const copies = ['汪汪！', '呜汪～', '收到！', '谢谢！', '好耶！', '困啦～', '呜呜', '哼哼', '拜拜！'];
 const labels = ['开心', '爱你哦', '收到', '感谢', '庆祝', '困困', '委屈', '生气', '再见'];
 const checks = [], evidence = [];
@@ -136,17 +135,18 @@ function captioned(raw, text, overrides = {}) {
   return { rawSrc: raw.toDataURL('image/png'), src: c.toDataURL('image/png'), caption: { text, fontUsed: font.family, fontSize: spec.fontSize, box, captionStyle: spec.captionStyle, fontFallback: false, lines, color: spec.color, strokeColor: spec.strokeColor, strokeWidth: spec.strokeWidth, bold: spec.bold } };
 }
 function pack() {
-  const group = structuredClone(fixture.group), kids = Array.from({ length: 9 }, (_, i) => {
-    const child = structuredClone(fixture.kids[i % 2]);
+  // 独立构造旧版配字格式；真实记录另有专门用例，缺失时不冒充历史夹具。
+  const group = node('synthetic-pack', 'group', 400, 600, { title: '模拟旧表情包', layerGroup: true, stickerPack: true, storyOrder: Array.from({ length: 9 }, (_, i) => 'synthetic-' + i) });
+  const kids = Array.from({ length: 9 }, (_, i) => {
+    const child = node(group.data.storyOrder[i], 'image', 24 + (i % 3) * 254, 56 + Math.floor(i / 3) * 254, { storyTile: true }, group.id);
     const made = captioned(rawTile(i), copies[i]);
     child.id = group.data.storyOrder[i]; child.parentId = group.id;
-    child.position = i < 2 ? structuredClone(fixture.kids[i].position) : { x: 24 + (i % 3) * 254, y: 56 + Math.floor(i / 3) * 254 };
     child.data.name = `${labels[i]}：保留四爪着地和自然表情`;
     child.data.caption = { ...child.data.caption, text: copies[i], fontUsed: font.family, fontFallback: false, fontSize: made.caption.fontSize, box: made.caption.box, sourceNodeId: 'missing-caption-source' };
     child.data.src = made.src;
     child.data.stickerSplit = { ...child.data.stickerSplit, index: i, rect: { x: 0, y: 0, w: 96, h: 96 }, offset: { x: 0, y: 0 } };
     // measured 包含卡片标题，PSD 只能取图像显示尺寸。
-    child.data.tileSize = { w: i % 2 ? 230 : 211, h: i % 2 ? 230 : 211 };
+    child.data.tileSize = { w: 96, h: 96 };
     child.measured = { width: 999, height: child.data.tileSize.h + 26 };
     return child;
   });
@@ -189,18 +189,20 @@ function absolute(node, map) {
   while (id) { const parent = map.get(id); assert.ok(parent); x += parent.position.x; y += parent.position.y; id = parent.parentId; }
   return { x, y };
 }
-async function independentCanvas(nodes, kids, bounds) {
+async function independentCanvas(nodes, kids, bounds, scale = 1) {
   const c = createCanvas(bounds.width, bounds.height), ctx = c.getContext('2d'), map = new Map(nodes.map(n => [n.id, n]));
   // 几何来自当前画布节点，像素来自原src；绝不读取待测生成的ExportLayer或preview缓存。
   for (const child of kids) {
     if (child.hidden || child.data.ignored) continue;
     const p = absolute(child, map), image = await loadImage(child.data.src), tile = child.data.tileSize;
-    ctx.drawImage(image, p.x - bounds.left, p.y - bounds.top, tile.w, tile.h);
+    const left = Math.round((p.x - bounds.left) * scale), top = Math.round((p.y - bounds.top) * scale);
+    const right = Math.round((p.x - bounds.left + tile.w) * scale), bottom = Math.round((p.y - bounds.top + tile.h) * scale);
+    ctx.drawImage(image, left, top, Math.max(1, right - left), Math.max(1, bottom - top));
   }
   return c;
 }
-async function compareIndependent(exported, nodes, kids, bounds, name, { mean = 1.2, changedRatio = .012 } = {}) {
-  const expected = await independentCanvas(nodes, kids, bounds), actual = putPixels(exported.psd.imageData), assembled = createCanvas(bounds.width, bounds.height);
+async function compareIndependent(exported, nodes, kids, bounds, name, { mean = 1.2, changedRatio = .012, scale = 1 } = {}) {
+  const expected = await independentCanvas(nodes, kids, bounds, scale), actual = putPixels(exported.psd.imageData), assembled = createCanvas(bounds.width, bounds.height);
   for (const layer of exported.layers) if (!layer.hidden) assembled.getContext('2d').drawImage(putPixels(layer.imageData), layer.left, layer.top);
   const expectedThumb = thumbnail(expected), actualThumb = thumbnail(actual), assembledThumb = thumbnail(assembled);
   const pixels = canvas => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
@@ -226,7 +228,7 @@ function richPack() {
 }
 function rgb(hex) { const value = parseInt(hex.slice(1), 16); return { r: value >> 16, g: (value >> 8) & 255, b: value & 255 }; }
 function nativeCaption(layer, child, base, sourceSide = 96) {
-  const caption = child.data.caption, t = layer.text, scale = child.data.tileSize.w / sourceSide;
+  const caption = child.data.caption, t = layer.text, scale = base.imageData.width / sourceSide;
   assert.ok(t, '配字必须保留原生文字');
   assert.equal(t.text.replace(/\r/g, '\n'), caption.text);
   assert.equal(t.style.font.name, font.postScriptName); near(t.style.fontSize, caption.fontSize, '原生字号');
@@ -256,6 +258,7 @@ function originalGridPack() {
     const cell = split.cells[i], raw = putPixels(cell), made = captioned(raw, copies[i], { fontSize: cell.width * .16 });
     child.data.src = made.src; delete child.data.rawSrc;
     child.data.caption = { ...made.caption, sourceNodeId: source.id };
+    child.data.tileSize = { w: cell.width, h: cell.height };
     child.data.stickerSplit = { ...child.data.stickerSplit, method: split.method, background: 'transparent', index: i, rect: { ...cell.rect }, offset: { ...cell.offset }, transparentRatio: cell.transparentRatio, edgeChangedPixels: cell.edgeChangedPixels, edgeMaxDifference: cell.edgeMaxDifference };
     originals.push({ src: made.rawSrc, side: cell.width });
   });
@@ -263,7 +266,108 @@ function originalGridPack() {
   return { ...state, source, grid, originals };
 }
 
-await test('legacy九图九字：普通layerGroup按storyOrder导出18层，字体字号与位置真实读回', async () => {
+await test('原图为显示三倍时整组布局恢复原像素，普通多选与组导出一致', async () => {
+  const group = node('native-group', 'group', 100, 200, { title: '原像素布局', layerGroup: true });
+  const a = node('native-a', 'image', 0, 0, { name: '原图甲', src: rawTile(0, 360).toDataURL('image/png'), storyTile: true, tileSize: { w: 120, h: 120 } }, group.id);
+  const b = node('native-b', 'image', 150, 15, { name: '原图乙', src: rawTile(1, 180).toDataURL('image/png'), storyTile: true, tileSize: { w: 60, h: 60 } }, group.id);
+  const nodes = [group, a, b], before = JSON.stringify(nodes), exported = await exportPsd(nodes, [group.id]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [630, 360]);
+  assert.deepEqual(exported.layers.map(l => [l.left, l.top, l.imageData.width, l.imageData.height]), [[0, 0, 360, 360], [450, 45, 180, 180]]);
+  for (const [i, child] of [a, b].entries()) {
+    const raw = await loadImage(child.data.src), c = createCanvas(raw.width, raw.height); c.getContext('2d').drawImage(raw, 0, 0);
+    assert.deepEqual(pixelDifference(c.getContext('2d').getImageData(0, 0, c.width, c.height), exported.layers[i].imageData), { mean: 0, max: 0, changedRatio: 0 }, '没有缩放的图层须逐像素保留原图');
+  }
+  assert.match(exported.input.resolutionNote, /按原图分辨率导出/); assert.match(exported.input.resolutionNote, /630×360/);
+  const selected = await exportPsd(nodes, [a.id, b.id]);
+  assert.deepEqual(selected.result.manifest, exported.result.manifest);
+  await compareIndependent(exported, nodes, [a, b], { left: 100, top: 200, width: 630, height: 360 }, 'native-three-times', { mean: .12, changedRatio: 0, scale: 3 });
+  assert.equal(JSON.stringify(nodes), before);
+});
+
+await test('混合三倍与五倍原图取最低倍率，保留排版、不插值放大并逐层说明缩小', async () => {
+  const a = node('mixed-a', 'image', -40, 10, { name: '三倍原图', src: solid(300, 180, '#be704a'), storyTile: true, tileSize: { w: 100, h: 60 } });
+  const b = node('mixed-b', 'image', 80, 20, { name: '五倍原图', src: solid(500, 250, '#286e86'), storyTile: true, tileSize: { w: 100, h: 50 } });
+  const exported = await exportPsd([a, b], [a.id, b.id]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [660, 180]);
+  assert.deepEqual(exported.layers.map(l => [l.left, l.top, l.imageData.width, l.imageData.height]), [[0, 0, 300, 180], [360, 30, 300, 150]]);
+  assert.match(exported.input.resolutionNote, /五倍原图/); assert.match(exported.input.resolutionNote, /500×250.*300×150/);
+  await compareIndependent(exported, [a, b], [a, b], { left: -40, top: 10, width: 660, height: 180 }, 'mixed-original-ratios', { mean: .01, changedRatio: 0, scale: 3 });
+});
+
+await test('浮点倍率和横纵比例不同时位图不超过原图一像素', async () => {
+  const a = node('fraction-a', 'image', 0, 0, { name: '浮点倍率', src: solid(678, 678, '#ae7c45'), storyTile: true, tileSize: { w: 211, h: 211 } });
+  const b = node('fraction-b', 'image', 227, 0, { name: '稍高密度', src: solid(740, 740, '#5865a2'), storyTile: true, tileSize: { w: 230, h: 230 } });
+  const exported = await exportPsd([a, b], [a.id, b.id]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [1468, 739]);
+  assert.deepEqual(exported.layers.map(l => [l.left, l.top, l.imageData.width, l.imageData.height]), [[0, 0, 678, 678], [729, 0, 739, 739]]);
+  const stretched = node('stretched', 'image', 0, 0, { src: solid(120, 80, '#76612c'), storyTile: true, tileSize: { w: 80, h: 40 } });
+  const one = await exportPsd([stretched], [stretched.id]);
+  assert.deepEqual([one.psd.width, one.psd.height], [120, 60]);
+  assert.match(one.input.resolutionNote, /120×80.*120×60/);
+});
+
+await test('原图单边超过8192时自动等比缩小并实际读回，不拒绝原图', async () => {
+  const child = node('wide-original', 'image', 0, 0, { name: '超宽原图', src: solid(9000, 600, '#90704c'), storyTile: true, tileSize: { w: 900, h: 60 } });
+  const exported = await exportPsd([child], [child.id]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [8192, 546]);
+  assert.deepEqual([exported.layers[0].imageData.width, exported.layers[0].imageData.height], [8192, 546]);
+  assert.match(exported.input.resolutionNote, /为不超过 PSD 尺寸上限，已缩小到 91\.02%/);
+  assert.ok(exported.result.checks.every(c => c.passed));
+});
+
+await test('2400万像素上限按整个布局统一缩小，保留层间距离并说明实际尺寸', async () => {
+  const src = solid(1000, 1000, '#395e76');
+  const a = node('area-a', 'image', 0, 0, { src, storyTile: true, tileSize: { w: 100, h: 100 } });
+  const b = node('area-b', 'image', 900, 900, { src, storyTile: true, tileSize: { w: 100, h: 100 } });
+  const input = await collectCanvasPsdLayers([a, b], [a.id, b.id], { fonts });
+  assert.deepEqual([input.width, input.height], [4898, 4898]);
+  assert.ok(input.width * input.height <= 24_000_000);
+  assert.match(input.resolutionNote, /为不超过 PSD 尺寸上限，已缩小到 48\.98%/);
+  assert.match(input.resolutionNote, /4898×4898/);
+  assert.deepEqual(input.layers.map(l => rect(l, input.width, input.height)), [{ left: 0, top: 0, width: 490, height: 490 }, { left: 4409, top: 4409, width: 489, height: 489 }]);
+});
+
+await test('原图自身超过2400万像素时先换算输出，不沿用设计稿的原图拒绝规则', async () => {
+  const child = node('large-source', 'image', 0, 0, { src: solid(6000, 5000, '#a58a60'), storyTile: true, tileSize: { w: 600, h: 500 } });
+  const input = await collectCanvasPsdLayers([child], [child.id], { fonts });
+  assert.deepEqual([input.width, input.height], [5366, 4472]);
+  assert.ok(input.width * input.height <= 24_000_000);
+  assert.match(input.resolutionNote, /为不超过 PSD 尺寸上限，已缩小到 89\.44%/);
+  const design = node('large-design', 'group', 0, 0, { layerGroup: true, layerCanvasSize: { width: 600, height: 500 } });
+  const layer = { ...child, parentId: design.id, data: { ...child.data, elemMeta: { box: [0, 0, 1, 1] } } };
+  await assert.rejects(collectCanvasPsdLayers([design, layer], [design.id], { fonts }), /8192|2400/);
+});
+
+await test('原生配字有效字号、两行基线和描边按三倍换算，便签文字不降低原图倍率', async () => {
+  const made = captioned(rawTile(0), '汪汪！\n收到');
+  const child = node('caption-native', 'image', 0, 0, { name: '两行配字', ...made, caption: { ...made.caption, sourceNodeId: 'missing' }, storyTile: true, tileSize: { w: 32, h: 32 } });
+  const note = { ...node('caption-note', 'note', 50, 0, { text: '备注' }), measured: { width: 40 } };
+  const exported = await exportPsd([child, note], [child.id, note.id]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [270, 96]);
+  assert.equal(exported.result.editableTextCount, 2); assert.equal(exported.layers[1].hidden, false);
+  nativeCaption(exported.layers[1], child, exported.layers[0]);
+  const words = exported.layers[1].text, memo = exported.layers[2].text;
+  near(words.style.fontSize * words.transform[0], 16, '最终有效字号');
+  near(words.style.leading * words.transform[3], made.caption.lines[1].y - made.caption.lines[0].y, '两行最终基线间距');
+  near(exported.layers[1].effects.stroke[0].size.value, 3.52, '原图分辨率描边', .001);
+  near(memo.style.fontSize * memo.transform[0], 42, '便签随图片布局放大三倍');
+  assert.deepEqual([exported.layers[2].left, exported.layers[2].top], [150, 0]);
+  await compareIndependent(await exportPsd([child], [child.id]), [child], [child], { left: 0, top: 0, width: 96, height: 96 }, 'native-multiline', { scale: 3 });
+});
+
+await test('上限缩小后配字仍可编辑，字号描边与实际底图对齐且合成门槛不变', async () => {
+  const made = captioned(rawTile(0), '收到！');
+  const a = node('limited-caption', 'image', 0, 0, { name: '配字图', ...made, caption: { ...made.caption, sourceNodeId: 'missing' }, storyTile: true, tileSize: { w: 32, h: 32 } });
+  const b = node('limited-far', 'image', 3000, 0, { name: '远处图片', src: solid(96, 96, '#b37e50'), storyTile: true, tileSize: { w: 32, h: 32 } });
+  const exported = await exportPsd([a, b], [a.id, b.id]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [8192, 86]);
+  assert.equal(exported.result.editableTextCount, 1); nativeCaption(exported.layers[1], a, exported.layers[0]);
+  near(exported.layers[1].text.style.fontSize * exported.layers[1].text.transform[0], 16 * 86 / 96, '缩小后的有效字号');
+  assert.match(exported.input.resolutionNote, /为不超过 PSD 尺寸上限，已缩小到/);
+  await compareIndependent(exported, [a, b], [a, b], { left: 0, top: 0, width: 8192, height: 86 }, 'limited-caption', { scale: 8192 / 3032 });
+});
+
+await test('模拟旧格式九图九字：普通layerGroup按storyOrder导出18层，字体字号与位置真实读回', async () => {
   const { group, kids, nodes } = pack(), original = JSON.stringify(nodes), bounds = canvasBounds(kids);
   assert.equal(group.data.layerCanvasSize, undefined); assert.ok(kids.every(n => !n.data.elemMeta && !n.data.caption.lines));
   const { input, result, psd, layers } = await exportPsd(nodes, [group.id]);
@@ -301,12 +405,12 @@ await test('嵌套普通组无caption：祖先绝对位置、zIndex和画布同�
   const outside = node('outside', 'image', 2000, 2000, { name: '未选成品', src: solid(10, 10, '#ff00ff'), storyTile: true, tileSize: { w: 10, h: 10 } });
   const nodes = [outer, inner, high, tieFirst, tieSecond, outside], before = JSON.stringify(nodes);
   const exported = await exportPsd(nodes, ['outer']);
-  assert.deepEqual([exported.input.width, exported.input.height], [147, 135]);
-  assert.deepEqual(exported.layers.map(l => [l.name, l.left, l.top, l.right - l.left, l.bottom - l.top]), [['同层先放', 0, 0, 40, 30], ['同层后放', 35, 100, 60, 35], ['上层主体', 67, 43, 80, 36]]);
+  assert.deepEqual([exported.input.width, exported.input.height], [37, 34]);
+  assert.deepEqual(exported.layers.map(l => [l.name, l.left, l.top, l.right - l.left, l.bottom - l.top]), [['同层先放', 0, 0, 10, 8], ['同层后放', 9, 25, 15, 9], ['上层主体', 17, 11, 20, 9]]);
   assert.equal(exported.result.editableTextCount, 0); assert.ok(exported.layers.every(l => !l.text));
-  await compareIndependent(exported, nodes, [tieFirst, tieSecond, high], { left: 505, top: 705, width: 147, height: 135 }, 'nested', { mean: .01, changedRatio: 0 });
+  await compareIndependent(exported, nodes, [tieFirst, tieSecond, high], { left: 505, top: 705, width: 37, height: 34 }, 'nested', { mean: .01, changedRatio: 0, scale: .25 });
   const selected = await exportPsd(nodes, ['high']);
-  assert.equal(selected.result.layerCount, 1); assert.deepEqual([selected.psd.width, selected.psd.height], [80, 36]);
+  assert.equal(selected.result.layerCount, 1); assert.deepEqual([selected.psd.width, selected.psd.height], [20, 9]);
   assert.equal(selected.layers[0].name, '上层主体'); assert.deepEqual([selected.layers[0].left, selected.layers[0].top], [0, 0]);
   assert.ok(!selected.input.nodeIds.includes('tie-first') && !selected.input.nodeIds.includes('tie-second') && !selected.input.nodeIds.includes('outside'), '选单个孩子不能带上兄弟或其他成品');
   assert.equal(JSON.stringify(nodes), before);
@@ -420,13 +524,21 @@ await test('旧手动配字缺少自定义样式资料时保留现图，不把�
   assert.equal(exported.input.layers[0].src, made.src); assert.match(exported.input.notices[0], /未保存颜色和描边/);
   await compareIndependent(exported, [child], [child], { left: 10, top: 20, width: 96, height: 96 }, 'legacy-custom-style', { mean: .05, changedRatio: 0 });
 });
+// 历史真实记录不由合成数据替代；缺失时仍保存已运行用例并以失败退出，交主仓补跑。
+try { fixture = JSON.parse(await readFile(resolve(root, 'work/build-cache/stk-fixtures/corgi-group-nodes.json'), 'utf8')); }
+catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  await writeFile(join(out, 'result.json'), JSON.stringify({ status: 'BLOCKED_FIXTURE', checks, evidence, missing: 'work/build-cache/stk-fixtures/corgi-group-nodes.json', newModelCalls: 0 }, null, 2));
+  throw Error('合成用例已通过；历史表情包回归缺少 work/build-cache/stk-fixtures/corgi-group-nodes.json，请在主仓补跑，不得伪造该记录');
+}
+assert.equal(fixture.kids.length, 2, '原始记录应只含两个示例子节点；九张由测试明确扩展');
 await test('原始两成员记录保留实际caption元数据与位置，仅将截断图片换为假PNG', async () => {
   const group = structuredClone(fixture.group), kids = structuredClone(fixture.kids);
   for (const child of kids) { const side = Math.max(child.data.stickerSplit.rect.w, child.data.stickerSplit.rect.h); child.data.src = solid(side, side, '#dca15f'); }
   const nodes = [group, ...kids], before = JSON.stringify(nodes), exported = await exportPsd(nodes, [group.id], []);
   assert.equal(exported.layers.length, 4); assert.equal(exported.result.editableTextCount, 0);
-  assert.deepEqual([exported.psd.width, exported.psd.height], [457, 230]);
-  assert.deepEqual(exported.layers.filter((_, i) => i % 2 === 0).map(l => [l.left, l.top, l.right - l.left, l.bottom - l.top]), [[0, 0, 211, 211], [227, 0, 230, 230]]);
+  assert.deepEqual([exported.psd.width, exported.psd.height], [1468, 739]);
+  assert.deepEqual(exported.layers.filter((_, i) => i % 2 === 0).map(l => [l.left, l.top, l.right - l.left, l.bottom - l.top]), [[0, 0, 678, 678], [729, 0, 739, 739]]);
   assert.deepEqual(kids.map(n => n.data.caption), fixture.kids.map(n => n.data.caption)); assert.equal(JSON.stringify(nodes), before);
   assert.ok(exported.result.fallbackText.every(n => n.includes('HYDaBaiTu') || n.includes('字体')));
 });

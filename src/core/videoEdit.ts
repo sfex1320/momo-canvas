@@ -87,6 +87,7 @@ export async function recordSegments(
   segs: { src: string; start?: number; end?: number }[],
   onProgress?: (msg: string) => void,
   signal?: AbortSignal,
+  output?: { width: number; height: number; fit: "contain" | "cover" },
 ): Promise<string> {
   signal?.throwIfAborted();
   // 先取全部片段时长，用于进度显示与画布尺寸（取第一段的分辨率）
@@ -105,8 +106,8 @@ export async function recordSegments(
   signal?.throwIfAborted();
   const first = metas[0].v;
   const c = document.createElement("canvas");
-  c.width = first.videoWidth || 1280;
-  c.height = first.videoHeight || 720;
+  c.width = output?.width ?? (first.videoWidth || 1280);
+  c.height = output?.height ?? (first.videoHeight || 720);
   const ctx = c.getContext("2d")!;
 
   // 音频：各视频经 AudioContext 汇入同一路输出（元素静音不影响采集）
@@ -148,7 +149,13 @@ export async function recordSegments(
         signal?.addEventListener("abort",abort,{once:true});
         const tick=()=>{try{
           signal?.throwIfAborted();
-          ctx.drawImage(v,0,0,c.width,c.height);
+          if (output) {
+            const scale = (output.fit === "cover" ? Math.max : Math.min)(c.width / v.videoWidth, c.height / v.videoHeight);
+            const width = v.videoWidth * scale, height = v.videoHeight * scale;
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(v, (c.width - width) / 2, (c.height - height) / 2, width, height);
+          } else ctx.drawImage(v,0,0,c.width,c.height);
           if(v.currentTime>lastTime){lastTime=v.currentTime;lastAdvance=performance.now();}
           if(performance.now()-lastAdvance>20000)throw new Error("视频播放停滞，请检查素材或前台运行后重试");
           const current=elapsed+Math.max(0,v.currentTime-m.start);

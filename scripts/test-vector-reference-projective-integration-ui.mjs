@@ -16,6 +16,7 @@ import fs from 'node:fs/promises';import path from 'node:path';import assert fro
 const root=process.cwd(),out=path.resolve(process.env.MOMO_QA_EVIDENCE||process.env.VECTOR_PROJECTIVE_UI_OUT||'work/agent-runs/20261027-vector-reference-production/t4b/ui-integration');await fs.mkdir(out,{recursive:true});const tmp=path.resolve(process.env.TEMP??'work/build-cache/tmp');await fs.mkdir(tmp,{recursive:true});process.env.TEMP=process.env.TMP=process.env.TMPDIR=tmp;
 const integration=path.resolve(process.env.VECTOR_PROJECTIVE_FILE_EVIDENCE||'work/agent-runs/20261027-vector-reference-production/t4b/integration-final-2');
 let protocol=await fs.readFile(path.join(integration,'protocol.mjs'),'utf8');
+protocol='import {completeAgentMockExports} from '+JSON.stringify(pathToFileURL(path.resolve('scripts/qa/agent-test-support.mjs')).href)+';\n'+protocol;
 // 纯模型卡片 re-export 需要工作区解析目录，仍使用真实纯函数。
 protocol=protocol.replace("contents:boundary[args.path],loader:'ts'","contents:boundary[args.path],loader:'ts',resolveDir:root");
 // 部件状态会在模块加载时预取，早于本测试的几何夹具初始化；仅隔离此只读宿主查询。
@@ -23,15 +24,23 @@ protocol=protocol.replace('const protocolEntry=',`boundary['@tauri-apps/api/core
 // 新增面板快捷键复用生产匹配函数；隔离宿主仍不读取真实账户或设置。
 const utils=await fs.readFile(path.join(root,'src/core/utils.ts'),'utf8');
 const matchSource=utils.slice(utils.indexOf('export function matchHotkey('),utils.indexOf('export function errMsg('));
-const extraUtils=['hashDataUrl','sanitizeFilename','dataUrlToBytes'].map(name=>{const start=utils.indexOf('export function '+name+'('),end=utils.indexOf('\n}',start)+2;assert.ok(start>=0&&end>start,name+' 必须存在完整生产实现');return utils.slice(start,end);}).join('\n');
-protocol=protocol.replace('const protocolEntry=',`boundary['utils']+=${JSON.stringify(matchSource+extraUtils)};\nconst protocolEntry=`);
-protocol=protocol.replace('const protocolEntry=',`boundary['stores/uiStore']+='export const useUi=Object.assign(fn=>fn({vectorRebuildNodeId:null}),{getState:()=>({setVectorRebuildNodeId(){}})});';
-boundary['stores/settingsStore']+='export const describeModelSelection=()=>({error:"未配置模型"});';
-boundary['stores/settingsStore']+=${JSON.stringify('export {flattenModelCard as flattenCard} from '+JSON.stringify(path.join(root,'src/core/modelCards.ts'))+';')};
+const extraUtils=['hashDataUrl','sanitizeFilename','dataUrlToBytes'].map(name=>{const start=utils.indexOf('export function '+name+'('),end=utils.indexOf('\n}',start)+2;assert.ok(start>=0&&end>start,name+' 必须存在完整生产实现');return {name,source:utils.slice(start,end)};});
+protocol=protocol.replace('const protocolEntry=',`boundary['utils']=completeAgentMockExports(boundary['utils'],${JSON.stringify([{name:'matchHotkey',source:matchSource},...extraUtils])});\nconst protocolEntry=`);
+protocol=protocol.replace('const protocolEntry=',`boundary['stores/uiStore']=completeAgentMockExports(boundary['stores/uiStore'],[{name:'useUi',source:'export const useUi=Object.assign(fn=>fn({vectorRebuildNodeId:null}),{getState:()=>({setVectorRebuildNodeId(){}})});'}]);
+boundary['stores/settingsStore']=completeAgentMockExports(boundary['stores/settingsStore'],[{name:'describeModelSelection',source:'export const describeModelSelection=()=>({error:"未配置模型"});'}]);
+boundary['stores/settingsStore']=completeAgentMockExports(boundary['stores/settingsStore'],[{name:'flattenCard',source:${JSON.stringify('export {flattenModelCard as flattenCard} from '+JSON.stringify(path.join(root,'src/core/modelCards.ts'))+';')}}]);
 boundary['@tauri-apps/plugin-dialog']='export const save=async()=>"G:/synthetic-ui-export.svg";';
-boundary['@tauri-apps/plugin-fs']+='export const writeFile=async(p,bytes)=>{globalThis.__q.exported={path:p,bytes:[...bytes]};};';
-boundary['services/assetFiles']+='export const assetToBlobUrl=async p=>p;export const controlledImageAssetId=async()=>{throw Error("禁止新增资产")};export const extFromMime=()=>"png";export const kindFromExt=()=>"image";export const mimeFromExt=()=>"image/png";export const makeImageThumb=async()=>null;export const makeVideoThumb=async()=>null;';
-boundary['services/assetFiles']+='export const sniffExt=b=>b[0]===137?"png":b[0]===255?"jpg":b[0]===82?"webp":undefined;';
+boundary['@tauri-apps/plugin-fs']=completeAgentMockExports(boundary['@tauri-apps/plugin-fs'],[{name:'writeFile',source:'export const writeFile=async(p,bytes)=>{globalThis.__q.exported={path:p,bytes:[...bytes]};};'}]);
+boundary['services/assetFiles']=completeAgentMockExports(boundary['services/assetFiles'],[
+ {name:'assetToBlobUrl',source:'export const assetToBlobUrl=async p=>p;'},
+ {name:'controlledImageAssetId',source:'export const controlledImageAssetId=async()=>{throw Error("禁止新增资产")};'},
+ {name:'extFromMime',source:'export const extFromMime=()=>"png";'},
+ {name:'kindFromExt',source:'export const kindFromExt=()=>"image";'},
+ {name:'mimeFromExt',source:'export const mimeFromExt=()=>"image/png";'},
+ {name:'makeImageThumb',source:'export const makeImageThumb=async()=>null;'},
+ {name:'makeVideoThumb',source:'export const makeVideoThumb=async()=>null;'},
+]);
+boundary['services/assetFiles']=completeAgentMockExports(boundary['services/assetFiles'],[{name:'sniffExt',source:'export const sniffExt=b=>b[0]===137?"png":b[0]===255?"jpg":b[0]===82?"webp":undefined;'}]);
 const protocolEntry=`);
 await fs.writeFile(path.join(out,'protocol-ui.mjs'),protocol);const h=await import(pathToFileURL(path.join(out,'protocol-ui.mjs')).href);
 const panelFile='src/modules/canvas/VectorRebuildPanel.tsx',panelOriginal=await fs.readFile(panelFile,'utf8');
@@ -46,7 +55,7 @@ const ui=await buildUi(false),delayedUi=await buildUi(true),js=ui.outputFiles.fi
 const payload=JSON.parse(await fs.readFile(path.join(integration,'synthetic-projective.momoflow'),'utf8')),svg=await fs.readFile(path.join(integration,'synthetic-projective.svg'),'utf8');
 const server=http.createServer((_q,r)=>{r.setHeader('content-type','text/html');r.end('<!doctype html><meta charset="UTF-8"><div id="app"></div>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));let context;const rows=[];
 try{context=await h.runtime('playwright').chromium.launchPersistentContext(path.join(out,'profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',viewport:{width:1400,height:1000},downloadsPath:path.join(out,'downloads'),args:['--disk-cache-dir='+path.join(out,'cache')],env:{...process.env,TEMP:tmp,TMP:tmp,TMPDIR:tmp}});
-const test=async(name,fn,generated=false,delay=false,emptyScene=false)=>{const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));try{await page.goto('http://127.0.0.1:'+server.address().port);await page.addStyleTag({content:css});await page.addScriptTag({content:delay?delayedJs:js});const seed=h.reset();await page.evaluate(async({payload,generated,generatedRef,files,emptyScene})=>{
+const test=async(name,fn,generated=false,delay=false,emptyScene=false)=>{const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));try{await page.goto('http://127.0.0.1:'+server.address().port, { timeout: 120000 });await page.addStyleTag({content:css});await page.addScriptTag({content:delay?delayedJs:js});const seed=h.reset();await page.evaluate(async({payload,generated,generatedRef,files,emptyScene})=>{
  const tpl=await uiApi.parsePayload(payload),draft=uiApi.asVectorRebuildDraft(tpl.nodes[0].data.vectorRebuild),c=draft.candidates.at(-1);draft.selectedObjectIds=[c.objects[0].id];
  draft.referenceRedrawEditor={schemaVersion:1,contentRevision:0,plan:structuredClone(c.referenceRedraw.calibration),geometryBindings:Object.fromEntries(c.referenceRedraw.calibration.objects.map(o=>[o.id,{sha256:o.master.sha256,version:o.master.version}]))};
  draft.referenceRedrawEditor.selectedObjectId=draft.referenceRedrawEditor.plan.objects[0].id;draft.referenceRedrawEditor.selectedSurfaceId=draft.referenceRedrawEditor.plan.objects[0].surfaces[0].id;

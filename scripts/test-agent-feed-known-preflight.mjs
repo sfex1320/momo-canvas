@@ -1,4 +1,4 @@
-const { completeAgentMockExports, withAgentReactMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
+const { completeAgentMockExports, withAgentReactMock, withAgentFlowMock } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 // 实际boot8记录、真实Feed组件和真实待决/typed proof谓词；React宿主及原生执行端口受控。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -36,6 +36,7 @@ const ports = {
 };
 // 原继续/恢复用例未授权提额；新写入端口只允许链接，调用依然拒绝。
 ports.react = withAgentReactMock(ports.react);
+ports['@xyflow/react'] = withAgentFlowMock(ports['@xyflow/react']);
 ports['../../core/agentRuntime/runtime'] += 'export const decideAgentRunCallLimit=async()=>{throw Error("本继续专项禁止变更请求次数")};';
 const transactions = [
   ['assetReplacement', 'hasPendingAgentAssetReplacement'], ['inputRebind', 'hasPendingAgentInputRebind'],

@@ -12,6 +12,7 @@ import { useDirector } from "./stores/directorStore";
 import { deriveTimeline } from "./directorEngine";
 import { storySegments } from "./directorContinuity";
 import { uid } from "./utils";
+import { normalizeSubtitleStyle } from "./studio/scriptDialogueCues";
 import type {
   DirectorAudioTrack,
   DirectorProject,
@@ -131,6 +132,7 @@ export type PostTimelineView = {
   clips: PostClipView[];
   titleCards: PostTitleCard[];
   subtitles: PostSubtitle[];
+  subtitlesAuthored?: boolean;
   audio: PostAudioView[];
   totalSec: number;
   fit: PostTimelineData["fit"];
@@ -174,18 +176,25 @@ export function buildPostTimeline(project: DirectorProject): PostTimelineView {
   for (const tr of project.audioTracks ?? []) {
     if (!tr.text?.trim() && !tr.assetId) continue;
     if (tr.segmentId && !clipStart.has(tr.segmentId)) {
-      const automaticSubtitle = !pt.subtitles.length && (tr.kind === "dialogue" || tr.kind === "narration") && !!tr.text?.trim();
+      const automaticSubtitle = !pt.subtitlesAuthored && !pt.subtitles.length && (tr.kind === "dialogue" || tr.kind === "narration") && !!tr.text?.trim();
       if (!tr.muted || automaticSubtitle) throw new Error(`音轨「${tr.text?.slice(0, 24) || tr.id}」绑定的片段不存在或没有已采用的视频，不能自动移至片头`);
       // 不参与声音或自动字幕的静音历史轨不进入成片视图，原项目数据保持不变。
       continue;
     }
-    const startSec = tr.segmentId ? clipStart.get(tr.segmentId)! : 0;
+    const origin = tr.segmentId ? clipStart.get(tr.segmentId)! : 0;
+    const offset = tr.segmentId && (tr.kind==="dialogue" || tr.kind==="narration") ? tr.dialogueOffsetSec??0 : 0;
+    const clip = clips.find(c=>c.segment.id===tr.segmentId);
+    if(!(Number.isFinite(offset) && offset>=0) || (offset>0 && clip && offset>=clip.durSec)) {
+      throw new Error("配音起点超出裁剪后的片段，请在混音中调整或恢复原裁剪");
+    }
+    const startSec = origin+offset;
     const seg = tr.segmentId ? segById.get(tr.segmentId) : undefined;
     audio.push({ track: tr, startSec, durSec: seg?.durationSec ?? project.targetDurationSec });
   }
   return {
     clips,
     titleCards: [...pt.titleCards].sort((a, b) => a.atSec - b.atSec),
+    ...(pt.subtitlesAuthored ? {subtitlesAuthored:true} : {}),
     subtitles: [...pt.subtitles].sort((a, b) => a.startSec - b.startSec),
     audio,
     totalSec: Math.max(cursor, 0.1),
@@ -218,7 +227,7 @@ export function addSubtitle(projectId: string, startSec: number, endSec: number,
   if (!proj) return;
   const pt = ensurePostTimeline(proj);
   useDirector.getState().updateProject(projectId, {
-    postTimeline: { ...pt, subtitles: [...pt.subtitles, { id: uid(8), startSec, endSec, text }] },
+    postTimeline: { ...pt, subtitleStyle:normalizeSubtitleStyle(pt.subtitleStyle), subtitlesAuthored:true, subtitles: [...pt.subtitles, { id: uid(8), startSec, endSec, text }] },
   });
 }
 
@@ -227,7 +236,7 @@ export function patchSubtitle(projectId: string, id: string, patch: Partial<Post
   if (!proj) return;
   const pt = ensurePostTimeline(proj);
   useDirector.getState().updateProject(projectId, {
-    postTimeline: { ...pt, subtitles: pt.subtitles.map((s) => (s.id === id ? { ...s, ...patch } : s)) },
+    postTimeline: { ...pt, subtitlesAuthored:true, subtitles: pt.subtitles.map((s) => (s.id === id ? { ...s, ...patch } : s)) },
   });
 }
 
@@ -236,7 +245,7 @@ export function removeSubtitle(projectId: string, id: string): void {
   if (!proj) return;
   const pt = ensurePostTimeline(proj);
   useDirector.getState().updateProject(projectId, {
-    postTimeline: { ...pt, subtitles: pt.subtitles.filter((s) => s.id !== id) },
+    postTimeline: { ...pt, subtitlesAuthored:true, subtitles: pt.subtitles.filter((s) => s.id !== id) },
   });
 }
 

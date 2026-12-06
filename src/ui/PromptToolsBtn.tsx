@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./kit";
 import { PopLayer, PopSelect } from "./PopSelect";
+import type { AtTextSelection } from "./AtTextArea";
 import { PROMPT_AI_OPS, runPromptAiOp } from "./PromptAiTools";
 import { PROMPT_HISTORY_LIMIT, usePromptHist } from "../core/stores/promptHistStore";
 import { isCaptionOp } from "../core/runner";
@@ -17,23 +18,29 @@ import { IcHistory, IcLoading, IcSparkles, IcTrash, IcWand } from "./icons";
 import type { LlmTextOp } from "../core/types";
 import type { MomoSkill } from "../core/skillTypes";
 
+type ReviewDraft = { source: string; original: string; draft: string; selection?: AtTextSelection };
+
 export function PromptToolsBtn({
   value,
   image,
+  readSelection,
   onApply,
 }: {
   /** 当前文本（AI 工具的输入；历史回填/AI 结果都写回这里） */
   value: string;
   /** 反推类操作的图片（上游第 1 张；没有时反推项置灰） */
   image?: string;
-  onApply: (t: string) => void;
+  readSelection: () => AtTextSelection | undefined;
+  onApply: (text: string, expectedSource?: string) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"main" | "custom" | "skill">("main");
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [kw, setKw] = useState("");
-  const [review, setReview] = useState<{ original: string; draft: string } | null>(null);
+  const [selection, setSelection] = useState<AtTextSelection>();
+  const selectionBeforeClick = useRef<AtTextSelection>(undefined);
+  const [review, setReview] = useState<ReviewDraft | null>(null);
   const [activeSkill, setActiveSkill] = useState<MomoSkill | null>(null);
   const [skillVals, setSkillVals] = useState<Record<string, string | number | boolean>>({});
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -53,12 +60,24 @@ export function PromptToolsBtn({
     setActiveSkill(null);
   };
 
+  const reviewInput = (useSelection: boolean): Omit<ReviewDraft, "draft"> | undefined => {
+    const range = useSelection ? selection : undefined;
+    if (range && range.source !== value) {
+      toast("提示词已变化，请重新选取要调整的内容", "err");
+      close();
+      return;
+    }
+    return { source: value, original: range ? value.slice(range.start, range.end) : value, selection: range };
+  };
+
   const run = async (op: LlmTextOp) => {
+    const source = reviewInput(!isCaptionOp(op));
+    if (!source || busy) return;
     setBusy(op);
     try {
-      const out = await runPromptAiOp(op, custom, value, image);
+      const out = await runPromptAiOp(op, custom, source.original, image);
       if (out) {
-        setReview({ original: value, draft: out });
+        setReview({ ...source, draft: out });
         close();
       }
     } finally {
@@ -67,16 +86,17 @@ export function PromptToolsBtn({
   };
 
   const runActiveSkill = async () => {
-    if (!activeSkill) return;
+    const source = reviewInput(true);
+    if (!activeSkill || !source || busy) return;
     setBusy("skill:" + activeSkill.id);
     try {
-      if (!value.trim() && !image) {
+      if (!source.original.trim() && !image) {
         toast("先写点内容或接入图片，再让 Skill 处理", "err");
         return;
       }
-      const out = await runSkill(activeSkill, skillVals, value, image);
+      const out = await runSkill(activeSkill, skillVals, source.original, image);
       if (out && out.trim()) {
-        setReview({ original: value, draft: out });
+        setReview({ ...source, draft: out });
         close();
       } else {
         toast("Skill 返回空结果，未替换文本", "err");
@@ -105,7 +125,16 @@ export function PromptToolsBtn({
         className={`nt-btn nodrag ${open ? "on" : ""}`}
         disabled={!!busy}
         title="提示词工具：AI 优化/扩写/反推 + 历史回填"
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        onPointerDown={() => { selectionBeforeClick.current = readSelection(); }}
+        onClick={event => {
+          if (open) {
+            close();
+            return;
+          }
+          setSelection(event.detail ? selectionBeforeClick.current : readSelection());
+          setOpen(true);
+        }}
       >
         {busy ? <IcLoading size={15} /> : <IcSparkles size={15} />}
         工具
@@ -114,7 +143,7 @@ export function PromptToolsBtn({
         <PopLayer anchorRef={wrapRef} onClose={close} className="pt-pop">
           {view === "main" ? (
             <>
-              <div className="pop-title pt-section-title">AI 工具<span>先预览，保存后替换原文</span></div>
+              <div className="pop-title pt-section-title">AI 工具<span>{selection ? "文字工具仅调整选段" : "先预览，保存后替换原文"}</span></div>
               <div className="pt-ops">
                 {PROMPT_AI_OPS.map((o) => {
                   const noImg = isCaptionOp(o.op) && !image;
@@ -123,7 +152,7 @@ export function PromptToolsBtn({
                       key={o.op}
                       className="pt-op"
                       disabled={!!busy || noImg}
-                      title={o.desc + (noImg ? "（需接入上游图片）" : "")}
+                      title={o.desc + (noImg ? "（需接入上游图片）" : selection && isCaptionOp(o.op) ? "（预览后替换全文）" : "")}
                       onClick={() => (o.op === "custom" ? setView("custom") : void run(o.op))}
                     >
                       {busy === o.op ? <IcLoading size={13} /> : null}
@@ -233,13 +262,21 @@ export function PromptToolsBtn({
           )}
         </PopLayer>
       ) : null}
-      {review ? createPortal(<Modal title="审阅提示词调整" width={800} onClose={() => setReview(null)} footer={<>
+      {review ? createPortal(<Modal title={review.selection ? "审阅选段优化" : "审阅提示词调整"} width={800} onClose={() => setReview(null)} footer={<>
         <button className="btn" onClick={() => setReview({ ...review, draft: review.original })}>还原原文</button>
         <button className="btn" onClick={() => setReview(null)}>取消</button>
-        <button className="btn primary" onClick={() => { onApply(review.draft); setReview(null); }}>保存调整</button>
+        <button className="btn primary" onClick={() => {
+          const range = review.selection;
+          const next = range ? review.source.slice(0, range.start) + review.draft + review.source.slice(range.end) : review.draft;
+          if (onApply(next, review.source)) setReview(null);
+        }}>{review.selection ? "替换选段" : "保存调整"}</button>
       </>}>
+        {review.selection && <details className="pt-original">
+          <summary>查看原选段</summary>
+          <pre>{review.original}</pre>
+        </details>}
         <textarea className="textarea nodrag nowheel" aria-label="提示词调整草稿" rows={12} value={review.draft} onChange={e => setReview({ ...review, draft: e.target.value })} style={{ width: "100%", maxHeight: "48vh" }} />
-        <small className="hint">译文与 AI 调整仅保存在草稿中，保存前不会改动原文。</small>
+        <small className="hint">{review.selection ? "应用后仅替换原选段。" : "译文与 AI 调整仅保存在草稿中，保存前不会改动原文。"}</small>
       </Modal>, document.body) : null}
     </div>
   );

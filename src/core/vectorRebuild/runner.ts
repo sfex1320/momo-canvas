@@ -1,10 +1,11 @@
 import {structuredColorOptions} from './smartConfig';
 import { normalizeSmartVectorConfig } from './smartConfig';
+import { SIMPLE_COLOR_VERSION, smartSwatches, editCutoutColors, borderColor } from './smartColors';
 import { invokeSmartVector, prepareSmartVectorInput, smartVectorReport } from './smartNative';
 import { PROJECTIVE_WORK_MAXIMUM } from "./projectiveWork";
 /** 复用runControl：冻结字节、逐边界源/CAS/取消守卫，真实结果才落库。 */
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { ModelCard, VectorRebuildCandidate, VectorRebuildDraft, VectorRebuildQuality } from "../types";
+import type { LlmSvgConfig, LlmSvgRoundReport, ModelCard, VectorRebuildCandidate, VectorRebuildDraft, VectorRebuildQuality } from "../types";
 import { useBoard } from "../stores/boardStore";
 import { pushError } from "../stores/uiStore";
 import { storeAssetFile, assetUrl, assetsDir, deleteAssetFile, type StoredFile } from "../services/assetFiles";
@@ -13,7 +14,8 @@ import { acquireSlot, beginTask, endTask, updateTask, isAbortError } from "../ru
 import { recognizePoster, posterFonts } from "../services/posterLocal";
 import { textsFromOcr } from "../poster/ocr";
 import { auditSvg } from "./svgAudit";
-import { constraintRefusal, getVectorRebuildExecutionPlan, sourceMatches, normalizeVectorCandidate } from "./draft";
+import { constraintRefusal, getVectorRebuildExecutionPlan, sourceMatches, normalizeVectorCandidate, normalizeLlmSvgConfig, estimateLlmSvgCost, ENGINE_LABELS } from "./draft";
+import { isMockCard } from "../mockProviderPolicy";
 import { sha256Hex, assertHostProbe, assertHostSnapshot, currentMainImage, nodeRevision, probeVectorAsset, probeVectorSource, readVectorDraft, requireActiveDraft, saveVectorDraft } from "./store";
 import { installedVectorReferenceModels, normalizeVectorReference, vectorReferenceConfig, VECTOR_REFERENCE_MODELS, VECTOR_REFERENCE_DEJPG_SUCCESS } from "./reference";
 import { configuredVectorStructureModel, assertVectorStructureModel, observeVectorStructure, vectorStructureFailureMessage, VECTOR_STRUCTURE_ANALYSIS_TIMEOUT_MS } from "./structureAnalysis";
@@ -27,6 +29,12 @@ import { cachedStructuredInput, cacheHash } from './structured/stageCache';
 import { detectParts, partDetectionPng, partDetectionStatus } from './structured/partDetection';
 import type { PartMask } from './structured/types';
 import { fillVectorOutputBackground, vectorOutputBackground } from './outputBackground';
+import { normalizeFineVectorConfig } from "./fineConfig";
+import { structuredTextSvg, validateStructuredTextDraft, validateStructuredTextLayer, type StructuredTextDraft } from "./structured/text";
+import type { ProductionPartGroup } from "./svgGrouping";
+import type { RasterPixels } from "./structured/types";
+import type { SubjectCropBox } from "./unlimitedSvgPost";
+import { svgSourceUrl } from "./svgSource";
 
 type VectorRebuildEvent = { kind: "stage" | "progress" | "log"; data: { stage?: string; pct?: number; msg?: string } };
 export type VectorRebuildNativeResult = {
@@ -94,8 +102,9 @@ async function redrawPreview(svg: string, width: number, height: number, signal:
 async function run(draft: VectorRebuildDraft, report: (message: string) => void, signal: AbortSignal | undefined, local: boolean, ocr=false, reference=false, structure?: { key: string; card: ModelCard }, redraw?: { plan: unknown; budget?: WorkBudget }, partMasks?: PartMask[], refreshParts=false): Promise<VectorRebuildDraft> {
   const plan = getVectorRebuildExecutionPlan(draft);
   draft = { ...draft, config: { ...draft.config, engine: plan.config.engine, tolerance: plan.config.tolerance } };
+  const advancedMode = isTraceEngine(plan.config.engine) && !local && !ocr && !reference && !structure && !redraw;
   const structuredMode = draft.config.engine === 'structured-redraw' && !local && !ocr && !reference && !structure && !redraw;
-  if (!isTauri && !structuredMode) throw new Error("此矢量引擎仅桌面版支持");
+  if (!isTauri && !structuredMode && !(advancedMode && (plan.config.engine === "unlimited-svg" || plan.config.engine === "llm-svg"))) throw new Error("此矢量引擎仅桌面版支持");
   // I2 的调用方掩码同原图一起冻结，运行期间不得被外部修改。
   const masks = partMasks?.map(m => ({...m, bbox:[...m.bbox], mask:m.mask.slice()}));
   const referenceConfig = reference ? vectorReferenceConfig(draft.source) : undefined;
@@ -118,7 +127,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
   signal?.addEventListener("abort", abort);
   taskSignal.addEventListener("abort", abort);
   if (signal?.aborted || taskSignal.aborted) ctrl.abort();
-  let nativeCancel: { command: "enhance_cancel" | "vectorize_cancel"; taskId: string } | undefined;
+  let nativeCancel: { command: NativeCancelCommand; taskId: string } | undefined;
   const abortNative = () => { if (nativeCancel) void invoke(nativeCancel.command, { taskId: nativeCancel.taskId }).catch((e) => pushError("矢量重建取消失败", errMsg(e))); };
   ctrl.signal.addEventListener("abort", abortNative);
   inflight.set(draft.id, { ctrl, epoch: mine });
@@ -139,7 +148,11 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     saving = true;
     try { running = saveVectorDraft(next); return running; } finally { saving = false; }
   };
-  const guard = () => { ctrl.signal.throwIfAborted(); assertHostSnapshot(running, frozen.src, frozen.revision); };
+  const guard = () => {
+    ctrl.signal.throwIfAborted();
+    if (advancedMode && useBoard.getState().activeId !== running.boardId) throw Error("操作期间已切换画布");
+    assertHostSnapshot(running, frozen.src, frozen.revision);
+  };
   const assertReferenceProbe = (ref: NonNullable<VectorRebuildDraft["reference"]>, probe: Awaited<ReturnType<typeof probeVectorAsset>>) => {
     const png=[137,80,78,71,13,10,26,10].every((v,i)=>probe.bytes[i]===v);
     const jpeg=probe.bytes[0]===255&&probe.bytes[1]===216&&probe.bytes[2]===255;
@@ -152,7 +165,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     unsubscribe = useBoard.subscribe(() => {
       try {
         const s = useBoard.getState(), current = currentMainImage(draft.nodeId);
-        if (!s.boards[draft.boardId] || !current || current.src !== frozen.src || nodeRevision(current.node) !== frozen.revision) { ctrl.abort(); return; }
+        if ((advancedMode && s.activeId !== draft.boardId) || !s.boards[draft.boardId] || !current || current.src !== frozen.src || nodeRevision(current.node) !== frozen.revision) { ctrl.abort(); return; }
         const persisted = readVectorDraft(current.node);
         if (!saving && (persisted?.id !== running.id || persisted.operationRevision !== running.operationRevision)) ctrl.abort();
       } catch { ctrl.abort(); }
@@ -160,7 +173,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     progress(!ocr && !structure && plan.inactiveReasons.length
       ? `准备输入…本轮不参与：${plan.inactiveReasons.join("、")}；仅保留历史偏好，不参与当前重建`
       : "准备输入…");
-    const host = await probeVectorSource(initial, ctrl.signal);
+    const host = await probeVectorSource(advancedMode ? requireActiveDraft(running) : initial, ctrl.signal);
     guard(); assertHostProbe(running, host);
     const original = sourceMatches(running.source, { ...host, revision: running.source.revision })
       ? host : await probeVectorAsset(running.source.src, running.source.revision, ctrl.signal);
@@ -306,6 +319,39 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
       if(items.length>24) throw Error("OCR超过24条预算，请手动缩小处理范围；原记录已保留");
       return persist({...running,execution:"done",error:undefined,textRecovery:{schemaVersion:1,sourceHash:running.source.hash,enabled:false,items:items.map(text=>({text,maskConfirmed:false,background:"#ffffff",backgroundConfirmed:false,fontLicenseConfirmed:false}))}});
     }
+    if (advancedMode && isTraceEngine(config.engine)) {
+      const unlimited = config.engine === "unlimited-svg" ? await prepareUnlimitedHost(config, ctrl.signal) : undefined;
+      guard();
+      const prepared = config.engine === "llm-svg" && config.llmSvg?.preserveTextAsPaths
+        ? { bytes: original.bytes, layer: undefined, notices: [] }
+        : await prepareAdvancedInput(original.bytes, running.source, config, ctrl.signal, progress);
+      guard();
+      const trace = await traceAdvanced(config.engine, prepared.bytes, running.source, config, nativeTaskId, ctrl.signal,
+        progress, (command, taskId) => { nativeCancel = command && taskId ? { command, taskId } : undefined; }, unlimited, { textRemoved: !!prepared.layer });
+      guard();
+      const { width, height } = running.source;
+      const baseSvg = checkedSvg(fillVectorOutputBackground(trace.svg, width, height, config.outputBackground));
+      const textLayer = prepared.layer;
+      const svg = checkedSvg(withLiveText(baseSvg, textLayer));
+      const bytes = await redrawPreview(svg, width, height, ctrl.signal, 64_000_000);
+      const previewHash = await sha256Hex(bytes);
+      guard();
+      staged = await storeAssetFile(bytes, "png", "image");
+      await verifyAdvancedSource(running, frozen, ctrl.signal);
+      guard();
+      const candidate = normalizeVectorCandidate({
+        ...trace, id: `cand_${uid(10)}`, engine: config.engine, svg, baseSvg, textLayer,
+        width, height, preview: assetUrl(staged.path), previewHash, parameters: config,
+        objects: [], objectsTruncated: true, operation: "trace", createdAt: Date.now(),
+        quality: { ...trace.quality, issues: [...trace.quality.issues, ...prepared.notices.map(message => ({ code: "live-text", message }))] },
+      }, running.source);
+      if (!candidate) throw Error("引擎候选结构不合法");
+      const completed = persist({ ...running, execution: "done", candidates: [...running.candidates, candidate],
+        selectedCandidateId: candidate.id, selectedObjectIds: [], error: undefined });
+      attached = completed.candidates.some(c => c.preview === candidate.preview);
+      return completed;
+    }
+    if (config.engine === "source-svg") throw Error("请通过原生 SVG 导入建立直通候选");
     const onEvent = new Channel<VectorRebuildEvent>();
     let firstFitEvent = true;
     onEvent.onmessage = (event) => {
@@ -313,7 +359,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
       if (ctrl.signal.aborted && first) void invoke("vectorize_cancel", { taskId: nativeTaskId }).catch(e => pushError("矢量拟合取消失败", errMsg(e)));
       if (!ctrl.signal.aborted && inflight.get(draft.id)?.epoch === mine) progress(event.data.stage ?? event.data.msg ?? "处理中…");
     };
-    const { outputBackground } = config;
+    const outputBackground = config.smart?.simpleColors ? 'preserve' : config.outputBackground;
     let smartReport: VectorRebuildCandidate["smartReport"];
     let smartPreview: Uint8Array;
     let res: VectorRebuildNativeResult;
@@ -321,7 +367,7 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
       const smart = normalizeSmartVectorConfig(config.smart);
       const state = useBoard.getState();
       const sourceNode = state.nodes.find(n => n.type === "enhanceLocal" && n.data.result === running.source.src);
-      const input = await prepareSmartVectorInput(running.source.src, smart, config.smartBaseline ? undefined : sourceNode); guard();
+      const input = await prepareSmartVectorInput(running.source.src, smart, smart.simpleColors || config.smartBaseline ? undefined : sourceNode); guard();
       // 已冻结原图；协议复用保结构引导及源图回评，候选仍绑定原图哈希。
       if (await sha256Hex(input.sourceBytes) !== running.source.hash) throw Error("智能矢量源图内容已变化");
       const { join } = await import("@tauri-apps/api/path");
@@ -330,8 +376,21 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
       const result = await invokeSmartVector(nativeTaskId, smartSvgPath, smart, input, onEvent); guard();
       smartReport = smartVectorReport(result, input.autoNote, input.usedGuide);
       const audited = auditSvg(result.svg); if (!audited.ok) throw Error(`智能矢量SVG校验失败：${audited.reason}`);
-      smartPreview = await redrawPreview(audited.svg, result.width, result.height, ctrl.signal, 64_000_000); guard();
+      const renderSmart = (svg:string) => redrawPreview(svg, result.width, result.height, ctrl.signal, 64_000_000);
       res = { engine: "smart-vector", engineVersion: "vtracer 0.6.5 / vectorize_image", svg: audited.svg, width: result.width, height: result.height, elapsedMs: result.elapsedMs, objects: [], objectsTruncated: true, quality: { status: result.qualityPassed === false ? "FAIL" : result.qualityPassed === null ? "unchecked" : "NEEDS_REVIEW", profile: "旧VTracer多候选评分（生产就绪仅为旧门槛对照）", issues: [{ code: "smart-vector-report", message: smartReport.reportDetail }], ...(result.rmse != null ? { rmse: result.rmse } : {}), ...(result.edgeIou != null ? { edgeIou: result.edgeIou } : {}), ...(result.alphaIou != null ? { alphaIou: result.alphaIou } : {}) }, log: [] };
+      if (smart.simpleColors) {
+        const colors = smartSwatches(audited.svg);
+        const removed = smart.removeBackground ? await borderColor(await renderSmart(audited.svg), colors, ctrl.signal) : undefined;
+        res.svg = editCutoutColors(audited.svg, smart.groupColors !== false, removed);
+        res.engineVersion = SIMPLE_COLOR_VERSION;
+        const note = removed ? '已将底色 '+removed+' 转透明' : smart.removeBackground ? '未找到一致底色，可在结果中点色块去色' : '保留底色';
+        smartReport.reportDetail += ' · '+note;
+        if (removed) {
+          res.quality = {status:res.quality.status === 'FAIL' ? 'FAIL' : 'NEEDS_REVIEW', profile:'分色去底', issues:[{code:'color-cutout',message:note}]};
+          smartReport = {report:note,reportDetail:'去底前的描摹结果：'+smartReport.reportDetail};
+        } else res.quality.issues.push({code:'color-cutout',message:note});
+      }
+      smartPreview = await renderSmart(res.svg); guard();
     } else throw Error("该引擎已下线，请使用结构化重绘或智能矢量建立新候选");
     guard();
     nativeCancel = undefined;
@@ -403,4 +462,571 @@ async function run(draft: VectorRebuildDraft, report: (message: string) => void,
     // SVG正文已进入候选，原生临时SVG不再承担资源引用。
     if (smartSvgPath) await deleteAssetFile(smartSvgPath).catch(e => pushError("智能矢量临时文件清理", errMsg(e)));
   }
+}
+
+type TraceEngine = "fine-vector" | "unlimited-svg" | "llm-svg";
+type NativeCancelCommand = "enhance_cancel" | "vectorize_cancel" | "vector_external_cancel";
+type SetNativeCancel = (command?: NativeCancelCommand, taskId?: string) => void;
+type TraceResult = Pick<VectorRebuildCandidate, "svg" | "engineVersion" | "elapsedMs" | "quality" | "unlimitedWarnings" | "llmSvgReport">;
+const isTraceEngine = (engine: unknown): engine is TraceEngine => engine === "fine-vector" || engine === "unlimited-svg" || engine === "llm-svg";
+
+async function prepareSemanticModel(config: LlmSvgConfig, signal: AbortSignal) {
+  const [{ resolveModelCard, describeModelSelection }, { chatCaps }, { budgetGate }, { useUsage }] = await Promise.all([
+    import("../stores/settingsStore"), import("../modelMeta"), import("../capability/budget"), import("../stores/usageStore"),
+  ]);
+  signal.throwIfAborted();
+  const selection = describeModelSelection("chat", config.modelId);
+  if (selection.missing || (config.modelId ? selection.source !== "node" || selection.key !== config.modelId : selection.source !== "default")) {
+    throw Error(config.modelId ? "找不到精确匹配的对话模型，请重新选择；未切换模型" : "请先在设置中配置默认对话模型；未切换模型");
+  }
+  const card = resolveModelCard("chat", config.modelId);
+  if (chatCaps(card).vision !== true) throw Error("所选对话模型不支持识图，请换用支持视觉的大模型（如 Claude、GPT Codex、Gemini 等）");
+  const billing = card.protocol === "codex" ? "subscription" : isMockCard(card) ? "test" : undefined;
+  const gate = budgetGate(estimateLlmSvgCost(card, config.maxRounds), ENGINE_LABELS["llm-svg"] + "（校验失败的轮次可能额外修复一次）", { billing });
+  if (gate.block) throw Error(gate.block);
+  if (gate.confirm && !window.confirm(gate.confirm)) throw new DOMException("已取消 AI 语义精绘计费", "AbortError");
+  signal.throwIfAborted();
+  return { card, onUsage: (usage: { ok: boolean; inTok: number; outTok: number; durMs: number }) => useUsage.getState().record(card, usage) };
+}
+
+function semanticTraceResult(card: ModelCard, config: LlmSvgConfig, result: {
+  svg: string; rounds: LlmSvgRoundReport[]; rmse: number; edgeIou: number; alphaIou: number;
+}): TraceResult {
+  return {
+    svg: result.svg, engineVersion: "llm-svg-1", elapsedMs: result.rounds.reduce((total, round) => total + round.elapsedMs, 0),
+    quality: { status: "NEEDS_REVIEW", profile: "llm-svg", issues: [], rmse: result.rmse, edgeIou: result.edgeIou, alphaIou: result.alphaIou },
+    llmSvgReport: { model: card.model, thinking: config.thinking, rounds: result.rounds, ...(config.brief ? { brief: config.brief } : {}) },
+  };
+}
+
+function checkedSvg(svg: string): string {
+  const result = auditSvg(svg);
+  if (!result.ok) throw Error("候选 SVG 校验失败：" + result.reason);
+  return result.svg;
+}
+
+function withLiveText(svg: string, layer?: VectorRebuildCandidate["textLayer"]): string {
+  if (!layer?.rows.length) return svg;
+  // SVG 审计要求 text 直接挂在根节点。文字层标题保留在相邻的命名组内。
+  const marker = svg.includes('id="layer-editable-text"') ? "" :
+    '<g id="layer-editable-text" data-part="editable-text"><title>可编辑文字</title></g>';
+  return svg.replace(/<\/svg>\s*$/, () => marker + structuredTextSvg(layer) + "</svg>");
+}
+
+async function prepareAdvancedInput(bytes: Uint8Array, source: VectorRebuildDraft["source"], config: VectorRebuildDraft["config"],
+  signal: AbortSignal, progress: (message: string) => void) {
+  const notices: string[] = [];
+  let layer: VectorRebuildCandidate["textLayer"];
+  if (config.textMode === "font" && config.textDraft?.selectedIds.length) {
+    const pixels = await createOffscreenRasterBackend().decode(bytes);
+    const { prepareStructuredTextForRun } = await import("./structuredText");
+    const result = await prepareStructuredTextForRun(pixels, source, config, signal, progress);
+    signal.throwIfAborted();
+    if (result.notice) { notices.push(result.notice); progress(result.notice); }
+    if (result.text?.layer.rows.length) {
+      layer = result.text.layer;
+      if (layer.note) notices.push(layer.note);
+      bytes = await partDetectionPng({ ...pixels, rgba: result.text.cleaned });
+    }
+  }
+  return { bytes, layer, notices };
+}
+
+function cropPixels(pixels: RasterPixels, box: SubjectCropBox): RasterPixels {
+  const rgba = new Uint8ClampedArray(box.width * box.height * 4);
+  for (let y = 0; y < box.height; y++) {
+    const start = ((box.y + y) * pixels.width + box.x) * 4;
+    rgba.set(pixels.rgba.subarray(start, start + box.width * 4), y * box.width * 4);
+  }
+  return { width: box.width, height: box.height, rgba };
+}
+
+async function invokeTraceTask<T>(command: string, cancel: NativeCancelCommand, taskId: string, args: Record<string, unknown>,
+  signal: AbortSignal, progress: (message: string) => void, setCancel: SetNativeCancel): Promise<T> {
+  signal.throwIfAborted();
+  const onEvent = new Channel<VectorRebuildEvent>();
+  let first = true;
+  let finished = false;
+  onEvent.onmessage = event => {
+    if (finished) return;
+    const registration = first;
+    first = false;
+    if (signal.aborted) {
+      if (registration) void invoke(cancel, { taskId }).catch(e => pushError("矢量重建取消失败", errMsg(e)));
+      return;
+    }
+    progress(event.data.stage ?? event.data.msg ?? "描摹中…");
+  };
+  setCancel(cancel, taskId);
+  try { return await invoke<T>(command, { ...args, taskId, onEvent }); }
+  finally { finished = true; setCancel(); }
+}
+
+async function prepareUnlimitedHost(config: VectorRebuildDraft["config"], signal: AbortSignal) {
+  const { useSettings } = await import("../stores/settingsStore");
+  const { assertUnlimitedSvgLocalHost, normalizeUnlimitedSvgConfig, probeUnlimitedSvgEnvironment } =
+    await import("../comfyUnlimitedSvg");
+  const host = assertUnlimitedSvgLocalHost(useSettings.getState().settings.comfy.host);
+  const unlimited = normalizeUnlimitedSvgConfig(config.unlimited);
+  const probe = await probeUnlimitedSvgEnvironment(host, signal);
+  signal.throwIfAborted();
+  if (!probe.ready || !probe.defaultModel) throw Error(probe.message);
+  const modelName = unlimited.modelName ?? probe.defaultModel;
+  if (!probe.models.includes(modelName)) throw Error("缺少所选 Unlimited-SVG 权重：" + modelName);
+  return { host, unlimited, modelName };
+}
+
+async function traceAdvanced(engine: TraceEngine, bytes: Uint8Array, size: { width: number; height: number },
+  config: VectorRebuildDraft["config"], taskId: string, signal: AbortSignal, progress: (message: string) => void,
+  setCancel: SetNativeCancel, environment?: Awaited<ReturnType<typeof prepareUnlimitedHost>>,
+  semantic?: { textRemoved?: boolean; isLocalPatch?: boolean }): Promise<TraceResult> {
+  const { width, height } = size;
+  if (engine === "llm-svg") {
+    const llmConfig = normalizeLlmSvgConfig(config.llmSvg);
+    const model = await prepareSemanticModel(llmConfig, signal);
+    const { runLlmSvgVectorize } = await import("./llmSvg");
+    const pixels = await createOffscreenRasterBackend().decode(bytes);
+    if (pixels.width !== width || pixels.height !== height) throw Error("AI 语义精绘输入像素尺寸不一致");
+    signal.throwIfAborted();
+    const result = await runLlmSvgVectorize({ ...model, sourcePixels: { width, height, data: pixels.rgba },
+      targetSize: size, config: llmConfig, hasTransparency: pixels.rgba.some((alpha, index) => index % 4 === 3 && alpha < 255),
+      signal, onProgress: progress, ...semantic });
+    return semanticTraceResult(model.card, llmConfig, result);
+  }
+  if (engine === "unlimited-svg") {
+    const { host, unlimited, modelName } = environment ?? await prepareUnlimitedHost(config, signal);
+    const { runUnlimitedSvgViaComfy } = await import("../comfyUnlimitedSvg");
+    const { computeOpaqueSubjectCrop, validateAndCleanUnlimitedSvg } = await import("./unlimitedSvgPost");
+    const pixels = await createOffscreenRasterBackend().decode(bytes);
+    if (pixels.width !== width || pixels.height !== height) throw Error("Unlimited-SVG 输入像素尺寸不一致");
+    const crop = unlimited.scope === "subject-crop" ? computeOpaqueSubjectCrop(pixels.rgba, width, height, 6) : undefined;
+    const png = await partDetectionPng(crop ? cropPixels(pixels, crop) : pixels);
+    signal.throwIfAborted();
+    const result = await runUnlimitedSvgViaComfy({ host, png, modelName, config: unlimited, signal, onProgress: p => progress(p.message) });
+    signal.throwIfAborted();
+    const clean = validateAndCleanUnlimitedSvg(result.svg, {
+      targetWidth: width, targetHeight: height, crop, removeWhiteBg: unlimited.removeWhiteBg, idPrefix: taskId,
+    });
+    const unlimitedWarnings = [
+      ...clean.degenerateWarnings,
+      ...(clean.removedWhiteBg ? ["已移除覆盖画布的纯白底"] : []),
+      ...(clean.repairedRefs.length ? ["已修补缺失的 SVG 引用：" + clean.repairedRefs.length + " 处"] : []),
+    ];
+    return {
+      svg: clean.svg, engineVersion: "Unlimited-SVG / " + modelName, elapsedMs: result.elapsedMs, unlimitedWarnings,
+      quality: { status: "NEEDS_REVIEW", profile: "Unlimited-SVG",
+        issues: unlimitedWarnings.map(message => ({ code: "unlimited-svg", message })) },
+    };
+  }
+
+  if (!isTauri) throw Error("精绘矢量需要桌面版的 Inkvec / Potrace");
+  const fine = normalizeFineVectorConfig(config.fine);
+  const issues: VectorRebuildQuality["issues"] = [];
+  let traceSize = size;
+  const longEdge = Math.max(width, height);
+  if (fine.backend === "inkvec" && (fine.lowResPreprocess === "on" ||
+    (fine.lowResPreprocess === "auto" && longEdge < 1024))) {
+    let outPath: string | undefined;
+    try {
+      progress("低清预处理 · 2× 去压缩保结构放大");
+      const referenceConfig = vectorReferenceConfig({ ...size, hash: await sha256Hex(bytes) });
+      const models = await installedVectorReferenceModels(signal);
+      const { join } = await import("@tauri-apps/api/path");
+      outPath = await join(await assetsDir(), "vector-preprocess-" + taskId + ".png");
+      const result = await invokeTraceTask<{ outPath: string; width: number; height: number }>(
+        "enhance_upscale", "enhance_cancel", taskId + "-sr", {
+          inputBytes: bytes, outPath, modelPath: models.upscale, config: { ...referenceConfig, dejpegModelPath: models.dejpeg },
+        }, signal, progress, setCancel);
+      signal.throwIfAborted();
+      if (result.outPath !== outPath || result.width !== width * 2 || result.height !== height * 2) throw Error("高清预处理尺寸或输出路径不一致");
+      const prepared = await probeVectorAsset(assetUrl(outPath), 0, signal);
+      if (prepared.width !== result.width || prepared.height !== result.height ||
+        ![137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => prepared.bytes[i] === byte)) throw Error("高清预处理 PNG 无效");
+      signal.throwIfAborted();
+      bytes = prepared.bytes;
+      traceSize = prepared;
+      issues.push({ code: "fine-preprocess", message: "已应用 2× 低清预处理，结果对齐原图像素坐标" });
+    } catch (error) {
+      signal.throwIfAborted();
+      const message = "已跳过低清预处理，按原图描摹：" + errMsg(error);
+      progress(message);
+      issues.push({ code: "fine-preprocess-skipped", message });
+    } finally {
+      if (outPath) await deleteAssetFile(outPath).catch(e => pushError("低清预处理临时文件清理", errMsg(e)));
+    }
+  }
+  progress("精绘矢量 · " + (fine.backend === "inkvec" ? "Inkvec" : "Potrace"));
+  type ExternalTrace = {
+    svg: string; previewPngBase64: string; width: number; height: number; originalWidth: number; originalHeight: number;
+    elapsedMs: number; pathCount: number; rmse: number | null; edgeIou: number | null; alphaIou: number | null;
+    binaryVersion: string; engine: "inkvec" | "potrace";
+  };
+  const result = await invokeTraceTask<ExternalTrace>("vector_external_trace", "vector_external_cancel", taskId, {
+    inputBytes: Array.from(bytes),
+    config: {
+      engine: fine.backend, customBinaryPath: (fine.backend === "inkvec" ? fine.customInkvecPath : fine.customPotracePath) ?? null,
+      mode: fine.backend === "inkvec" ? "color" : "binary", maxDim: fine.maxDim, minArea: fine.minArea,
+      maxColors: fine.maxColors, colorMerge: fine.colorMerge, noBackground: fine.noBackground,
+      threshold: fine.threshold, invert: fine.invert, turdsize: fine.turdsize, crop: null,
+    },
+  }, signal, progress, setCancel);
+  signal.throwIfAborted();
+  if (result.engine !== fine.backend || result.originalWidth !== traceSize.width || result.originalHeight !== traceSize.height ||
+    ![result.width, result.height].every(v => Number.isSafeInteger(v) && v > 0)) throw Error("外置描摹引擎或输入尺寸不一致");
+  const { refineSvgCorners } = await import("./cornerRefine");
+  const refined = refineSvgCorners(checkedSvg(result.svg), fine.cornerStyle);
+  const svg = normalizeTraceViewport(refined.svg, result, size);
+  issues.push({ code: "fine-trace", message:
+    "外置引擎描摹路径 " + result.pathCount + " 条，棱角优化拉直 " + refined.straightenedSegments +
+    " 段、锐化 " + refined.sharpenedCorners + " 处、平滑 " + refined.smoothedRuns + " 段；评分为引擎原始输出" });
+  return {
+    svg, engineVersion: fine.backend + " / " + result.binaryVersion, elapsedMs: result.elapsedMs,
+    quality: { status: "NEEDS_REVIEW", profile: "精绘矢量 · " + fine.backend, issues,
+      rmse: result.rmse ?? undefined, edgeIou: result.edgeIou ?? undefined, alphaIou: result.alphaIou ?? undefined },
+  };
+}
+
+/** 将描摹的视口变换写入图形坐标，使文字与后续框选使用同一套原图像素坐标。 */
+function normalizeTraceViewport(svg: string, rendered: { width: number; height: number }, target: { width: number; height: number }): string {
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const root = doc.documentElement;
+  const box = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number) ?? [0, 0, rendered.width, rendered.height];
+  if (box.length !== 4 || !box.every(Number.isFinite) || box[2] <= 0 || box[3] <= 0) throw Error("描摹视口无效");
+  const [x, y, w, h] = box;
+  if (x || y || w !== target.width || h !== target.height) {
+    if (root.querySelector("text")) throw Error("外置描摹的坐标映射无法处理文字图元");
+    const group = doc.createElementNS(root.namespaceURI, "g");
+    const [alignment = "xMidYMid", fit] = (root.getAttribute("preserveAspectRatio") ?? "").trim().replace(/^defer\s+/, "").split(/\s+/).filter(Boolean);
+    const viewportX = rendered.width / w, viewportY = rendered.height / h;
+    const uniform = fit === "slice" ? Math.max(viewportX, viewportY) : Math.min(viewportX, viewportY);
+    const sx = (alignment === "none" ? viewportX : uniform) * target.width / rendered.width;
+    const sy = (alignment === "none" ? viewportY : uniform) * target.height / rendered.height;
+    const align = (value: string) => value === "Max" ? 1 : value === "Mid" ? 0.5 : 0;
+    const tx = (target.width - w * sx) * align(alignment.slice(1, 4)) - x * sx;
+    const ty = (target.height - h * sy) * align(alignment.slice(5, 8)) - y * sy;
+    group.setAttribute("transform", "matrix(" + [sx, 0, 0, sy, tx, ty].join(" ") + ")");
+    const clip = root.getAttribute("clip-path");
+    if (clip) {
+      root.removeAttribute("clip-path");
+      group.setAttribute("clip-path", clip);
+    }
+    for (const child of Array.from(root.children)) {
+      if (!["defs", "title", "desc"].includes(child.localName)) group.appendChild(child);
+    }
+    root.appendChild(group);
+  }
+  root.setAttribute("width", String(target.width));
+  root.setAttribute("height", String(target.height));
+  root.setAttribute("viewBox", "0 0 " + target.width + " " + target.height);
+  return checkedSvg(new XMLSerializer().serializeToString(root));
+}
+
+async function verifyAdvancedSource(draft: VectorRebuildDraft, frozen: { src: string; revision: number }, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (useBoard.getState().activeId !== draft.boardId) throw Error("操作期间已切换画布");
+  assertHostSnapshot(draft, frozen.src, frozen.revision);
+  const host = await probeVectorSource(requireActiveDraft(draft), signal);
+  signal.throwIfAborted();
+  assertHostProbe(draft, host);
+  const source = host.src === draft.source.src ? { ...host, revision: draft.source.revision }
+    : await probeVectorAsset(draft.source.src, draft.source.revision, signal);
+  signal.throwIfAborted();
+  if (!sourceMatches(draft.source, source)) throw Error("原图内容已变化，请重新导入原图");
+  if (useBoard.getState().activeId !== draft.boardId) throw Error("操作期间已切换画布");
+  assertHostSnapshot(draft, frozen.src, frozen.revision);
+  return source;
+}
+
+
+function startCandidateEdit(draft: VectorRebuildDraft, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  if (useBoard.getState().activeId !== draft.boardId) throw Error("请回到原画布再操作");
+  const node = requireActiveDraft(draft);
+  if (draft.execution === "running" || inflight.has(draft.id)) throw Error("请等待当前矢量任务结束");
+  const slot = currentMainImage(draft.nodeId, draft.boardId);
+  if (!slot) throw Error("节点没有可编辑主图");
+  const frozen = { src: slot.src, revision: nodeRevision(node) };
+  const activeSignal = signal ?? new AbortController().signal;
+  return { signal: activeSignal, verify: () => verifyAdvancedSource(draft, frozen, activeSignal) };
+}
+
+function editableCandidate(draft: VectorRebuildDraft, id: string): VectorRebuildCandidate {
+  const candidate = draft.candidates.find(c => c.id === id);
+  if (!candidate) throw Error("候选已不存在");
+  if (["inkvec-constrained", "inkvec-quality", "vtracer-baseline"].includes(candidate.engine)) throw Error("历史下线引擎的候选仅供查看、应用和导出");
+  return candidate;
+}
+
+async function saveRenderedCandidate(draft: VectorRebuildDraft, next: VectorRebuildCandidate,
+  edit: ReturnType<typeof startCandidateEdit>, replace: boolean): Promise<VectorRebuildDraft> {
+  const svg = checkedSvg(next.svg);
+  const bytes = await redrawPreview(svg, next.width, next.height, edit.signal, 64_000_000);
+  const previewHash = await sha256Hex(bytes);
+  edit.signal.throwIfAborted();
+  const stored = await storeAssetFile(bytes, "png", "image");
+  let attached = false;
+  try {
+    await edit.verify();
+    edit.signal.throwIfAborted();
+    const candidate = normalizeVectorCandidate({ ...next, svg, preview: assetUrl(stored.path), previewHash }, draft.source);
+    if (!candidate) throw Error("候选结构不合法");
+    const candidates = replace ? draft.candidates.map(c => c.id === candidate.id ? candidate : c) : [...draft.candidates, candidate];
+    const result = saveVectorDraft({
+      ...draft, execution: "done", candidates, selectedCandidateId: candidate.id, selectedObjectIds: [], error: undefined,
+    });
+    attached = result.candidates.some(c => c.preview === candidate.preview);
+    return result;
+  } finally {
+    if (!attached) await deleteAssetFile(stored.path, stored.thumb);
+  }
+}
+
+export async function reapplyCandidateLiveText(draft: VectorRebuildDraft, candidateId: string,
+  textDraft: StructuredTextDraft, signal?: AbortSignal): Promise<VectorRebuildDraft> {
+  const edit = startCandidateEdit(draft, signal);
+  const candidate = editableCandidate(draft, candidateId);
+  if (!candidate.baseSvg || !candidate.textLayer?.rows.length) throw Error("此候选没有可复用的去字底稿");
+  const next = validateStructuredTextDraft(textDraft, draft.source);
+  const selected = new Set(next.selectedIds);
+  const previousRows = candidate.textLayer.rows;
+  if (selected.size !== previousRows.length || previousRows.some(row => !selected.has(row.id))) {
+    throw Error("换成活字的行已变化，请重新描摹以更新去字底稿");
+  }
+  const geometry = (row: typeof previousRows[number]) => JSON.stringify([row.sourceBox, row.sourcePolygon]);
+  const byId = new Map(next.rows.map(row => [row.id, row]));
+  const rows = previousRows.map(previous => {
+    const row = byId.get(previous.id)!;
+    if (geometry(row) !== geometry(previous)) throw Error("原字框已变化，请重新描摹以更新去字底稿");
+    return row;
+  });
+  const textLayer = validateStructuredTextLayer({ ...candidate.textLayer, rows }, candidate.width, candidate.height);
+  await edit.verify();
+  return saveRenderedCandidate(draft, { ...candidate, svg: withLiveText(candidate.baseSvg, textLayer), textLayer }, edit, true);
+}
+
+/** 审计分组后的 SVG：保留合法的制作件/颜色分组属性，清空分组或兼容旧草稿时拆掉自动分组外壳。 */
+function auditGroupedSvg(svg: string, regroup = false, clearParts = false): string {
+  const audited = checkedSvg(svg);
+  if (!regroup && !clearParts) return audited;
+  const doc = new DOMParser().parseFromString(audited, "image/svg+xml");
+  const groups = Array.from(doc.getElementsByTagNameNS("http://www.w3.org/2000/svg", "g"));
+  let changed = false;
+  for (const group of groups.reverse()) {
+    const previous = group.getAttribute("data-layer");
+    const isLegacyWrapper = previous === "production-part" || previous === "production-color";
+    const isCurrentWrapper = (group.id.startsWith("part-") && group.hasAttribute("data-part")
+      && group.hasAttribute("data-part-role") && group.hasAttribute("data-part-hidden"))
+      || group.hasAttribute("data-color-group");
+    if ((clearParts && (isCurrentWrapper || isLegacyWrapper)) || (regroup && isLegacyWrapper)) {
+      for (const child of Array.from(group.children)) if (child.localName !== "title") group.before(child);
+      group.remove();
+      changed = true;
+    }
+  }
+  return changed ? checkedSvg(new XMLSerializer().serializeToString(doc)) : audited;
+}
+
+export async function runVectorLocalRetrace(draft: VectorRebuildDraft, candidateId: string,
+  crop: readonly [number, number, number, number] | SubjectCropBox, engine: TraceEngine,
+  progress: (message: string) => void, signal?: AbortSignal): Promise<VectorRebuildDraft> {
+  const parent = editableCandidate(draft, candidateId);
+  if (!isTraceEngine(engine)) throw Error("局部重描仅支持精绘矢量、Unlimited-SVG 与 AI 语义精绘");
+  if (engine === "fine-vector" && !isTauri) throw Error("精绘矢量需要桌面版的 Inkvec / Potrace");
+  const { width, height } = draft.source;
+  if (parent.width !== width || parent.height !== height) throw Error("候选画布尺寸与原图不一致，无法按像素回贴");
+  const box: SubjectCropBox = "x" in crop ? { ...crop } : { x: crop[0], y: crop[1], width: crop[2], height: crop[3] };
+  if (![box.x, box.y, box.width, box.height].every(Number.isFinite) || box.width < 16 || box.height < 16 ||
+    box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height) {
+    throw Error("重描选框须在原图内且至少为 16×16 像素");
+  }
+  const x = Math.floor(box.x), y = Math.floor(box.y);
+  const selection = { x, y, width: Math.ceil(box.x + box.width) - x, height: Math.ceil(box.y + box.height) - y };
+  const padded = { x: Math.max(0, x - 8), y: Math.max(0, y - 8), width: 0, height: 0 };
+  padded.width = Math.min(width, x + selection.width + 8) - padded.x;
+  padded.height = Math.min(height, y + selection.height + 8) - padded.y;
+
+  const ctrl = new AbortController();
+  const edit = startCandidateEdit(draft, ctrl.signal);
+  const key = "vectorRebuild:" + draft.nodeId;
+  const taskSignal = beginTask(key, "vectorRebuild", { nodeId: draft.nodeId, boardId: draft.boardId, editor: "vector" });
+  const report = (message: string) => { updateTask(key, { progress: message }, taskSignal); progress(message); };
+  const abort = () => ctrl.abort();
+  const taskId = "vr_patch_" + uid(14);
+  let cancel: { command: NativeCancelCommand; taskId: string } | undefined;
+  const abortNative = () => {
+    if (cancel) void invoke(cancel.command, { taskId: cancel.taskId }).catch(e => pushError("局部重描取消失败", errMsg(e)));
+  };
+  ctrl.signal.addEventListener("abort", abortNative);
+  signal?.addEventListener("abort", abort);
+  taskSignal.addEventListener("abort", abort);
+  if (signal?.aborted || taskSignal.aborted) ctrl.abort();
+  inflight.set(draft.id, { ctrl, epoch: ++epoch });
+  let release: (() => void) | undefined;
+  let outcome: { error?: string; cancelled?: boolean } | undefined;
+  try {
+    const config = getVectorRebuildExecutionPlan({ ...draft, config: { ...draft.config, engine } }).config;
+    if (engine === "llm-svg") {
+      const semantic = normalizeLlmSvgConfig(config.llmSvg);
+      config.llmSvg = { ...semantic, maxRounds: semantic.maxRounds === 1 ? 1 : 2,
+        ...(parent.textLayer?.rows.length ? { preserveTextAsPaths: false } : {}) };
+    }
+    const original = await edit.verify();
+    release = await acquireSlot(ctrl.signal);
+    const unlimited = engine === "unlimited-svg" ? await prepareUnlimitedHost(config, ctrl.signal) : undefined;
+    ctrl.signal.throwIfAborted();
+    requireActiveDraft(draft);
+    const prepared = parent.textLayer?.rows.length && parent.parameters
+      ? await prepareAdvancedInput(original.bytes, draft.source, parent.parameters, ctrl.signal, report)
+      : { bytes: original.bytes, layer: undefined };
+    if (parent.textLayer?.rows.length && !prepared.layer) throw Error("无法重建用于局部重描的去字底板");
+    const pixels = await createOffscreenRasterBackend().decode(prepared.bytes);
+    const png = await partDetectionPng(cropPixels(pixels, padded));
+    ctrl.signal.throwIfAborted();
+    const trace = await traceAdvanced(engine, png, padded, config, taskId, ctrl.signal, report, (command, id) => {
+      cancel = command && id ? { command, taskId: id } : undefined;
+    }, unlimited, { isLocalPatch: true, textRemoved: !!prepared.layer });
+    ctrl.signal.throwIfAborted();
+    const { compositeLocalRetraceSvg } = await import("./svgGrouping");
+    const base = parent.baseSvg ?? parent.svg;
+    const aligned = normalizeTraceViewport(checkedSvg(base), parent, { width, height });
+    const baseSvg = auditGroupedSvg(compositeLocalRetraceSvg(aligned, trace.svg, {
+      ...selection, padLeft: x - padded.x, padTop: y - padded.y,
+    }, { width, height }, taskId));
+    const { rmse: _rmse, edgeIou: _edgeIou, alphaIou: _alphaIou, ...quality } = trace.quality;
+    const parameters = parent.textLayer?.rows.length
+      ? { ...config, textMode: "font" as const, textDraft: parent.parameters?.textDraft }
+      : { ...config, textMode: "trace" as const, textDraft: undefined };
+    return await saveRenderedCandidate(draft, {
+      ...trace, engine, parameters, id: "cand_" + uid(10), parentCandidateId: parent.id, operation: "refit",
+      width, height, baseSvg, textLayer: parent.textLayer, svg: withLiveText(baseSvg, parent.textLayer),
+      preview: "", objects: [], objectsTruncated: true, createdAt: Date.now(),
+      quality: { ...quality, issues: [...quality.issues, { code: "local-retrace", message: "已回贴选框；描摹报告仅对应局部输入" }] },
+    }, edit, false);
+  } catch (error) {
+    outcome = ctrl.signal.aborted || isAbortError(error) ? { cancelled: true } : { error: errMsg(error) };
+    throw error;
+  } finally {
+    inflight.delete(draft.id);
+    release?.();
+    signal?.removeEventListener("abort", abort);
+    taskSignal.removeEventListener("abort", abort);
+    ctrl.signal.removeEventListener("abort", abortNative);
+    endTask(key, taskSignal, outcome);
+  }
+}
+
+export async function refineVectorCandidateByLlm(draft: VectorRebuildDraft, candidateId: string,
+  options: { instruction?: string; modelId?: string; thinking?: boolean },
+  progress: (message: string) => void, signal?: AbortSignal): Promise<VectorRebuildDraft> {
+  signal?.throwIfAborted();
+  const parent = editableCandidate(draft, candidateId);
+  const { width, height } = draft.source;
+  if (parent.width !== width || parent.height !== height) throw Error("候选画布尺寸与原图不一致，无法对照精修");
+  const ctrl = new AbortController();
+  const edit = startCandidateEdit(draft, ctrl.signal);
+  const key = "vectorRebuild:" + draft.nodeId;
+  const taskSignal = beginTask(key, "vectorRebuild", { nodeId: draft.nodeId, boardId: draft.boardId, editor: "vector" });
+  const report = (message: string) => { updateTask(key, { progress: message }, taskSignal); progress(message); };
+  const abort = () => ctrl.abort();
+  signal?.addEventListener("abort", abort);
+  taskSignal.addEventListener("abort", abort);
+  if (signal?.aborted || taskSignal.aborted) ctrl.abort();
+  inflight.set(draft.id, { ctrl, epoch: ++epoch });
+  let release: (() => void) | undefined;
+  let outcome: { error?: string; cancelled?: boolean } | undefined;
+  try {
+    const original = await edit.verify();
+    release = await acquireSlot(ctrl.signal);
+    const previous = normalizeLlmSvgConfig(draft.config.llmSvg ?? parent.parameters?.llmSvg);
+    const config = normalizeLlmSvgConfig({ ...previous, maxRounds: 1, modelId: options.modelId ?? previous.modelId,
+      thinking: options.thinking ?? previous.thinking, brief: options.instruction,
+      preserveTextAsPaths: parent.textLayer?.rows.length ? false : previous.preserveTextAsPaths });
+    const model = await prepareSemanticModel(config, ctrl.signal);
+    const prepared = parent.textLayer?.rows.length && parent.parameters
+      ? await prepareAdvancedInput(original.bytes, draft.source, parent.parameters, ctrl.signal, report)
+      : { bytes: original.bytes, layer: undefined };
+    if (parent.textLayer?.rows.length && !prepared.layer) throw Error("无法重建用于精修的去字底板");
+    const decoded = await createOffscreenRasterBackend().decode(prepared.bytes);
+    const sourcePixels = { width: decoded.width, height: decoded.height, data: decoded.rgba };
+    const { evaluateSvgAgainstSource, refineLlmSvgWithInstruction } = await import("./llmSvg");
+    const currentSvg = checkedSvg(parent.baseSvg ?? parent.svg);
+    const { renderedPixels } = await evaluateSvgAgainstSource(sourcePixels, currentSvg, ctrl.signal);
+    const result = await refineLlmSvgWithInstruction({ ...model, svg: currentSvg, sourcePixels,
+      currentRenderedPixels: renderedPixels, instruction: config.brief, thinking: config.thinking,
+      targetSize: { width, height }, hasTransparency: sourcePixels.data.some((value, index) => index % 4 === 3 && value < 255),
+      signal: ctrl.signal, onProgress: report, textRemoved: !!prepared.layer, preserveTextAsPaths: config.preserveTextAsPaths });
+    const trace = semanticTraceResult(model.card, config, result);
+    const parameters = { ...(parent.parameters ?? draft.config), engine: "llm-svg" as const, llmSvg: config,
+      textMode: prepared.layer ? "font" as const : "trace" as const, textDraft: prepared.layer ? parent.parameters?.textDraft : undefined };
+    return await saveRenderedCandidate(draft, { ...trace, engine: "llm-svg", parameters, id: "cand_" + uid(10),
+      parentCandidateId: parent.id, operation: "refit", width, height, baseSvg: trace.svg, textLayer: parent.textLayer,
+      svg: withLiveText(trace.svg, parent.textLayer), preview: "", objects: [], objectsTruncated: true, createdAt: Date.now() }, edit, false);
+  } catch (error) {
+    outcome = ctrl.signal.aborted || isAbortError(error) ? { cancelled: true } : { error: errMsg(error) };
+    throw error;
+  } finally {
+    inflight.delete(draft.id);
+    release?.();
+    signal?.removeEventListener("abort", abort);
+    taskSignal.removeEventListener("abort", abort);
+    endTask(key, taskSignal, outcome);
+  }
+}
+
+export async function importSourceSvgCandidate(draft: VectorRebuildDraft, rawSvgText: string,
+  signal?: AbortSignal): Promise<VectorRebuildDraft> {
+  const edit = startCandidateEdit(draft, signal);
+  const { inspectRawSvg } = await import("./sourceImport");
+  const inspection = inspectRawSvg(rawSvgText);
+  const { width, height, sanitizedSvg: svg } = inspection;
+  if (inspection.kind !== "native-vector" || !svg || !width || !height) {
+    throw Error(inspection.reason ?? "只支持含真实矢量图元与明确尺寸的原生 SVG");
+  }
+  const previewHash = await sha256Hex(new TextEncoder().encode(svg));
+  await edit.verify();
+  edit.signal.throwIfAborted();
+  const candidate: VectorRebuildCandidate = {
+    id: "cand_" + uid(10), engine: "source-svg", engineVersion: "source-svg-v1", svg, preview: svgSourceUrl(svg), previewHash,
+    width, height, elapsedMs: 0, objects: [], objectsTruncated: true, operation: "trace", createdAt: Date.now(),
+    quality: { status: "NEEDS_REVIEW", profile: "原生 SVG 直通", issues: [] },
+  };
+  return saveVectorDraft({ ...draft, config: { ...draft.config, engine: "source-svg" }, execution: "done",
+    candidates: [...draft.candidates, candidate], selectedCandidateId: candidate.id, selectedObjectIds: [], error: undefined });
+}
+
+export async function updateCandidateSvgGrouping(draft: VectorRebuildDraft, candidateId: string, nextSvg: string,
+  productionParts: ProductionPartGroup[], signal?: AbortSignal): Promise<VectorRebuildDraft> {
+  const edit = startCandidateEdit(draft, signal);
+  const candidate = editableCandidate(draft, candidateId);
+  if (candidate.structured || candidate.referenceRedraw || candidate.document || candidate.textRecovery || candidate.outlineSvg) {
+    throw Error("此候选带有专用编辑数据，请使用原引擎的编辑入口");
+  }
+  const svg = auditGroupedSvg(nextSvg, !!candidate.productionParts?.length, !!candidate.productionParts?.length && !productionParts.length);
+  const beforeRoot = new DOMParser().parseFromString(candidate.svg, "image/svg+xml").documentElement;
+  const nextRoot = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+  if (["width", "height", "viewBox", "preserveAspectRatio"].some(a => beforeRoot.getAttribute(a) !== nextRoot.getAttribute(a))) {
+    throw Error("改色或分组不能更改候选画布尺寸");
+  }
+  let baseSvg: string | undefined = candidate.baseSvg ? svg : undefined;
+  if (candidate.baseSvg && candidate.textLayer?.rows.length) {
+    const count = candidate.textLayer.rows.length;
+    const rootTexts = (root: Element) => Array.from(root.children).filter(el => el.localName === "text");
+    const original = rootTexts(beforeRoot).slice(-count);
+    const edited = rootTexts(nextRoot).slice(-count);
+    if (edited.length !== count || original.length !== count || edited.some((el, i) => !el.isEqualNode(original[i]))) {
+      throw Error("可编辑文字已变化，请使用文字编辑入口");
+    }
+    for (const el of edited) el.remove();
+    nextRoot.querySelector('g[id="layer-editable-text"]')?.remove();
+    baseSvg = new XMLSerializer().serializeToString(nextRoot);
+  }
+  const next = normalizeVectorCandidate({
+    ...candidate, svg, baseSvg, productionParts: structuredClone(productionParts),
+    objects: [], objectsTruncated: true, smartReport: undefined,
+    quality: { status: "NEEDS_REVIEW", profile: "SVG 编辑", issues: candidate.quality.issues.filter(
+      issue => ["live-text", "unlimited-svg", "local-retrace"].includes(issue.code)) },
+  }, draft.source);
+  if (!next) throw Error("候选分组无效");
+  await edit.verify();
+  return saveRenderedCandidate(draft, next, edit, true);
 }

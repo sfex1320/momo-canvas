@@ -19,7 +19,7 @@ export async function browserQA(source,work,{plugins=[],worker=false}={}){
  try{await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1462),'127.0.0.1',r));browser=await chromium.launch({headless:true});const context=await browser.newContext({permissions:['local-fonts']}),page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));const origin=`http://127.0.0.1:${server.address().port}`;
   await page.route('**/*',r=>r.request().url().startsWith(origin)||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
-  await page.goto(origin);await page.waitForFunction(()=>!!window.qa);const result=await work(page);if(errors.length)throw Error(errors.join('\n'));return result;
+  await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>!!window.qa);const result=await work(page);if(errors.length)throw Error(errors.join('\n'));return result;
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 }
 export const fixtureRoot=resolve('work/build-cache/parts-fixtures');

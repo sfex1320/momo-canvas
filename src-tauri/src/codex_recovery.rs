@@ -872,15 +872,17 @@ mod tests {
         let request: ImageRequest =
             serde_json::from_value(json!({"prompt":"no provider receipt"})).unwrap();
         let early = Journal::create(&root, "missing-turn", &j.record.executable, &request).unwrap();
-        assert!(recover(
+        let recovered = recover(
             &root,
             &early.record.id,
             &early.record.request_sha256,
             true,
             Arc::new(AtomicBool::new(false))
         )
-        .unwrap_err()
-        .contains("turn"));
+        .unwrap();
+        assert_eq!(recovered["status"], "not-dispatched");
+        assert_eq!(recovered["newGenerationCalls"], 0);
+        assert_eq!(recovered["images"], json!([]));
     }
     #[test]
     fn journal_tampering_and_stale_writer_rejected() {

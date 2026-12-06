@@ -16,6 +16,8 @@ import { collectBatchTasks, type BatchOp } from "./directorQueue";
 import { storySegments } from "./directorContinuity";
 import { unrefinedSegments } from "./directorEngine";
 import type { DirectorProject, DirectorSegment } from "./types";
+import { prepareDirectorProjectRecipes } from "./directorRecipeState";
+import { DIRECTOR_RECIPE_GUIDANCE } from "./directorRecipes";
 
 export type PrecheckIssue = {
   level: "blocker" | "warn" | "info";
@@ -33,6 +35,8 @@ export type PrecheckResult = {
   /** 引擎分布（§9.4：ComfyUI 离线只拦本地片段，远程片段可照常执行） */
   comfyCount: number;
   remoteCount: number;
+  /** 本次真实配方判定出的远程片段，供可选跳过后保留必要的计费确认。 */
+  remoteSegIds?: Set<string>;
 };
 
 /** 片段生效配方（与 directorQueue.resolveRecipe 同规则：片段 > 项目默认 > 远程） */
@@ -77,6 +81,7 @@ export async function precheckBatch(
   op: BatchOp,
   selectedIds?: string[],
 ): Promise<PrecheckResult> {
+  project = await prepareDirectorProjectRecipes(project);
   const issues: PrecheckIssue[] = [];
   const blocked = new Set<string>();
   const tasks = collectBatchTasks(project, op, selectedIds);
@@ -85,7 +90,8 @@ export async function precheckBatch(
 
   // 计划摘要（§15.1）
   const comfyCount = tasks.filter((t) => segRecipe(project, t.segment)?.engine === "comfy").length;
-  const remoteCount = tasks.length - comfyCount;
+  const remoteSegIds = new Set(tasks.filter(t=>segRecipe(project,t.segment)?.engine!=="comfy").map(t=>t.segment.id));
+  const remoteCount = remoteSegIds.size;
   const relayCount = project.tailFrameRelay
     ? tasks.filter((t) => {
         const idx = segs.findIndex((s) => s.id === t.segment.id);
@@ -98,7 +104,7 @@ export async function precheckBatch(
       `${project.freeMemBetween ? " · 后处理：每段生成后清理显存" : ""}`
     : "没有需要生成的片段";
 
-  if (!tasks.length) return { issues, blockedSegIds: blocked, summary, comfyCount, remoteCount };
+  if (!tasks.length) return { issues, blockedSegIds: blocked, summary, comfyCount, remoteCount, remoteSegIds };
 
   // ① 引擎在线性：本地任务存在时检查 ComfyUI。离线只拦「本地片段」（合同：只阻止受影响片段），
   //    远程片段照常执行——被拦片段记入 blockedSegIds 由调用方过滤
@@ -132,11 +138,19 @@ export async function precheckBatch(
     const recipe = segRecipe(project, seg);
     const tpl = recipe?.engine === "comfy" && recipe.templateId ? templates.find((x) => x.id === recipe.templateId) : undefined;
 
-    // ② 模板存在
-    if (recipe?.engine === "comfy" && recipe.templateId && !tpl) {
-      issues.push({ level: "blocker", scope: "segment", segmentId: seg.id, message: `配方「${recipe.name}」的模板已不存在——请重新导入或换配方` });
+    // 不能把无效或尚未配置的本地配方偷偷送到远程默认模型。
+    if (recipe?.engine === "comfy" && !tpl) {
+      issues.push({ level: "blocker", scope: "segment", segmentId: seg.id, message: `配方「${recipe.name}」尚未选择可用的 ComfyUI 模板。${DIRECTOR_RECIPE_GUIDANCE}` });
       blocked.add(seg.id);
       continue;
+    }
+    if (!recipe) {
+      try { resolveModelCard(t.kind === "image" ? "image" : "video"); }
+      catch {
+        issues.push({ level: "blocker", scope: "segment", segmentId: seg.id, message: `没有可用的生成配方，也未配置远程默认模型。${DIRECTOR_RECIPE_GUIDANCE}` });
+        blocked.add(seg.id);
+        continue;
+      }
     }
 
     // ③ 时长合法：通用 2~60s + 配方能力档案（min/max/step——远程超限会被服务端直接拒绝）
@@ -176,7 +190,7 @@ export async function precheckBatch(
       issues.push({ level: "warn", scope: "segment", segmentId: seg.id, message: `${counts.audios} 条音频参考不会被投喂（当前配方没有音频参考入口）` });
     }
     if (!sup.firstFrame && (seg.slots ?? []).some((s) => s.semantic === "firstFrame" && s.assetIds.length)) {
-      issues.push({ level: "warn", scope: "segment", segmentId: seg.id, message: "配置了开场画面但当前配方没有首帧入口，会转为普通参考图" });
+      issues.push({ level: "warn", scope: "segment", segmentId: seg.id, message: "当前配方没有首帧入口，手动首帧不会投喂；如需作为普通参考，请移到参考图区" });
     }
     // 统一视频规格（3.5 §6.8）：解析并报告来源与调整——引擎不直接支持的项说明实际处理方式。
     // 能力 = 配方快照 + 真实适配器协议（远程配方解析 ModelCard；无 FPS 直出参数的引擎报「未发送 fps」）
@@ -205,7 +219,7 @@ export async function precheckBatch(
     const cap = recipe?.capabilitySnapshot;
     if (cap) {
       if (cap.referenceImages > 0 && counts.pictures > cap.referenceImages) {
-        issues.push({ level: "warn", scope: "segment", segmentId: seg.id, message: `参考图 ${counts.pictures} 张超过配方容量 ${cap.referenceImages}——超出的会被按序裁掉` });
+        issues.push({ level: "warn", scope: "segment", segmentId: seg.id, message: `参考图 ${counts.pictures} 张超过配方容量 ${cap.referenceImages}——先移除站位图，再从末尾裁普通参考；开启接力时优先保留桥接帧，实际用图见版本「本次请求」` });
       }
       if (cap.referenceVideos > 0 && counts.videos > cap.referenceVideos) {
         issues.push({ level: "warn", scope: "segment", segmentId: seg.id, message: `参考视频 ${counts.videos} 条超过配方容量 ${cap.referenceVideos}——超出的会被按序裁掉` });
@@ -222,5 +236,5 @@ export async function precheckBatch(
     }
   }
 
-  return { issues, blockedSegIds: blocked, summary, comfyCount, remoteCount };
+  return { issues, blockedSegIds: blocked, summary, comfyCount, remoteCount, remoteSegIds };
 }

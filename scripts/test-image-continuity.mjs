@@ -33,7 +33,7 @@ try{
   const images=await generateImage(card,{operation:'generate',prompt:'画一只蓝猫',n:1,onRequestSpec:s=>spec=s});assert.equal(images[0],resultImage);
   if(protocol==='openai')assert.equal(spec.requestedSize,'1024x1024');
   if(protocol==='gemini')assert.equal(spec.requestedResolution,'1K');
-  if(protocol==='custom:test')assert.deepEqual(spec,{});
+  if(protocol==='custom:test'){assert.equal(spec.requestSpecKnown,false,'非JSON模板保留未知，不能捏造实际规格');assert.equal(spec.requestedSize,undefined);assert.equal(spec.requestedResolution,undefined);assert.equal(spec.protocolName,'测试预设');}
   await generateImage(card,{operation:'edit',prompt:'只把猫改成白色',refImages:images,n:1,newConversation:false});
   const request=q.requests.at(-1);
   if(protocol!=='codex')assert.equal(request.options?.timeoutMs ?? request.options?.submitTimeoutMs,600000,'生图应默认等待10分钟');

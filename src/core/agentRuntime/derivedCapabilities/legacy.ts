@@ -1,5 +1,8 @@
 import type { EnhanceLocalData } from '../../types';
+import { ENHANCE_ENGINES, isEnhanceEngineRetired } from '../../types';
 import type { DerivedAvailability as AgentSeedvrAvailability } from './types';
+// 分区放大须显式由人工选择，其他方式沿用节点唯一清单。
+export const AGENT_ENHANCE_ENGINES = ENHANCE_ENGINES.filter(engine => engine.value !== 'hybrid' && !isEnhanceEngineRetired(engine.value));
 const enumField = (values: readonly unknown[]) => ({ enum: values });
 const integer = (minimum: number, maximum: number) => ({ type: 'integer', minimum, maximum });
 export const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -10,7 +13,7 @@ export function legacyDerivedFieldSchema(kind: string, field: string): Record<st
 
   if (field === 'target') return { anyOf: [enumField(['4k', '8k', '16k']), { type: 'object', additionalProperties: false, required: ['longEdge'], properties: { longEdge: integer(64, 32768) } }, { type: 'object', additionalProperties: false, required: ['mode', 'wMm', 'hMm', 'dpi'], properties: { mode: { const: 'print' }, wMm: { type: 'number', exclusiveMinimum: 0 }, hMm: { type: 'number', exclusiveMinimum: 0 }, dpi: integer(1, 9600) } }] };
   if (field === 'factor') return { type: 'number', minimum: 1, maximum: 16 };
-  if (field === 'engine') return enumField(kind === 'enhanceLocal' ? ['local', 'vector', 'seedvr', 'model'] : ['local', 'vector', 'seedvr']);
+  if (field === 'engine') return enumField(kind === 'enhanceLocal' ? AGENT_ENHANCE_ENGINES.map(engine => engine.value) : ['local', 'vector', 'seedvr']);
   if (kind === 'enhanceLocal' && ['modelId', 'imageModelId'].includes(field)) return { type: 'string', minLength: 1, maxLength: 512 };
   if (kind === 'enhanceLocal' && field === 'modelFocus') return enumField(['detail', 'face', 'flat', 'none']);
   if (field === 'contentMode') return enumField(['auto', 'photo', 'illustration', 'poster', 'portrait']);

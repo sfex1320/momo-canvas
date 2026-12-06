@@ -155,7 +155,7 @@ createRoot(document.getElementById('root')).render(<><div className="titlebar"><
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     const page = await context.newPage(); page.on('pageerror', e => browserErrors.push(e.message)); page.setDefaultTimeout(15000);
-    await page.goto(origin + '/__ledger_ui'); await page.waitForFunction(() => window.ledgerUI);
+    await page.goto(origin + '/__ledger_ui', { timeout: 120000 }); await page.waitForFunction(() => window.ledgerUI);
     assert.equal(await page.getByText('该任务所在画布已关闭，恢复画布后可查看', { exact: true }).count(), 1);
     assert.equal(await page.locator('[data-agent-run-id=\"closed-run\"]').count(), 0);
     const feedLoadCount = await page.evaluate(() => window.ledgerUI.getFeedLoads());

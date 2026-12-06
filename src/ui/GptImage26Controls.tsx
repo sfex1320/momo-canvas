@@ -19,14 +19,13 @@ export function GptImage26Controls({ data, card, patch, hasReferenceImages = fal
   const svgModels = ["gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-luna"];
   const svgModelChoice = customSvgModel || data.svgModel && !svgModels.includes(data.svgModel) ? "custom" : data.svgModel || "auto";
   const features = card ? gptImage26Features(card) : { gif: false, svg: false, complexity: false, reason: "请先选择型号" };
-  const saved = data.outputFormat !== undefined || data.gifFrameCount !== undefined || data.gifFrameMs !== undefined || data.gifSize !== undefined || data.svgModel !== undefined || data.svgReasoning !== undefined || data.complexity !== undefined;
   if (!features.gif && !features.svg && !features.complexity) {
-    return saved ? <div className="gp-hint gpt26-unavailable" role="status">当前型号不支持，已不发送。{features.reason}；已保存的设置会保留。</div> : null;
+    return null;
   }
   const output = data.outputFormat ?? "png";
   const frames = Math.max(2, Math.min(16, Math.round(data.gifFrameCount ?? 9)));
   const frameMs = Math.max(20, Math.min(2000, Math.round(data.gifFrameMs ?? 200)));
-  return <div className="gpt26-controls">
+  return <div className="gpt26-controls gp-param-pair">
     {features.gif || features.svg ? <div className="gpt26-field">
       <div className="gp-sec-title">输出</div>
       <PopSelect title="输出" aria-label="输出" triggerIcon value={output} options={[
@@ -38,6 +37,17 @@ export function GptImage26Controls({ data, card, patch, hasReferenceImages = fal
         ...(value !== "png" ? { background: undefined } : {}),
         ...(value === "svg" ? { count: 1, parallel: 1 } : {}),
       })} />
+    </div> : null}
+    {features.complexity ? <div className="gpt26-field">
+      <div className="gp-sec-title">复杂度<InfoTip label="复杂度说明">越高越细致、越慢，不额外收费。</InfoTip></div>
+      <PopSelect title="复杂度" aria-label="复杂度" triggerIcon value={data.complexity ?? "auto"} options={[
+        { value: "auto", label: "自动", desc: "按模型默认（高）", icon: <IcSparkles size={14} /> },
+        { value: "low", label: "低", icon: <IcLayers size={14} /> },
+        { value: "medium", label: "中", icon: <IcLayers size={14} /> },
+        { value: "high", label: "高", icon: <IcLayers size={14} /> },
+      ]} onChange={value => patch({ complexity: value === "auto" ? undefined : value as ImageGenData["complexity"] })} />
+    </div> : null}
+    <div className="gpt26-details">
       {output === "gif" && features.gif ? <>
         <div className="gpt26-frames">
           <label>帧数<NumberInput aria-label="帧数" className="input sm nodrag" min={2} max={16} step={1} value={frames}
@@ -85,15 +95,7 @@ export function GptImage26Controls({ data, card, patch, hasReferenceImages = fal
         <div className="gp-hint">SVG 每次只能生成 1 张，已限制为单路 · 1 张。</div>
         {hasReferenceImages ? <div className="gp-hint" role="status">{SVG_REFERENCE_ERROR}</div> : null}
       </> : null}
-    </div> : null}
-    {features.complexity ? <div className="gpt26-field">
-      <div className="gp-sec-title">复杂度<InfoTip label="复杂度说明">越高越细致、越慢，不额外收费。</InfoTip></div>
-      <PopSelect title="复杂度" aria-label="复杂度" triggerIcon value={data.complexity ?? "auto"} options={[
-        { value: "auto", label: "自动", desc: "按模型默认（高）", icon: <IcSparkles size={14} /> },
-        { value: "low", label: "低", icon: <IcLayers size={14} /> },
-        { value: "medium", label: "中", icon: <IcLayers size={14} /> },
-        { value: "high", label: "高", icon: <IcLayers size={14} /> },
-      ]} onChange={value => patch({ complexity: value === "auto" ? undefined : value as ImageGenData["complexity"] })} />
-    </div> : null}
+    </div>
+
   </div>;
 }

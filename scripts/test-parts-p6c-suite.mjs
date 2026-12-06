@@ -1,16 +1,18 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 import {productionBuildCommand} from './qa/p18-integ-shared-build.mjs';
 /** P6c 验收入口：隔离服务、G 盘缓存、逐命令原始日志；不启动 MOMO。 */
 import {spawn} from 'node:child_process';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {resolve,join} from 'node:path';
-import {createServer} from "./qa/p13-integ-vite.mjs";
+import {createServer} from './qa/test-lifecycle.mjs';
 const phase=process.argv[2]??'after',only=process.argv[3];
 if(!/^(before|red|after)$/.test(phase))throw Error('阶段无效');
 const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/parts-p6c-suite',phase);await mkdir(dir,{recursive:true});
 for(const key of ['TEMP','TMP','TMPDIR'])if(!/^G:[\\/]/i.test(process.env[key]??''))throw Error(`${key} 必须在 G 盘`);
 process.env.MOMO_QA_NODE_MODULES??='C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
-process.env.MOMO_QA_PORT??='1488';process.env.npm_config_cache=resolve('work/build-cache/npm');
+process.env.MOMO_QA_PORT??='1488';process.env.npm_config_cache??=resolve(process.env.MOMO_QA_CACHE??dir,'npm');
 let server;
 const commands=[
  ['rules','node',['scripts/test-quick-elements.mjs']],
@@ -25,7 +27,7 @@ const commands=[
  ...(phase==='before'?[]:[['popover','node',['scripts/test-parts-popover-runtime.mjs']],['poster-overlay','node',['scripts/test-poster-overlay-runtime.mjs']]])
 ];
 const results=only?JSON.parse(await readFile(join(dir,'commands.json'),'utf8').catch(()=>'[]')):[];
-const createQaServer=()=>createServer({cacheDir:resolve(process.env.MOMO_QA_CACHE??'work/build-cache/qa/parts-p6c-suite','vite'),server:{host:'::1',port:Number(process.env.MOMO_QA_PORT),strictPort:true},logLevel:'error'});
+const createQaServer=()=>createServer({configLoader:'runner',optimizeDeps:{entries:['scripts/qa/ux-audit.html','scripts/qa/quick-elements.html']},cacheDir:resolve(process.env.MOMO_QA_CACHE??'work/build-cache/qa/parts-p6c-suite','vite'),server:{host:'::1',port:Number(process.env.MOMO_QA_PORT),strictPort:true},logLevel:'error'});
 try{
  for(const [name,bin,args]of commands){
   if(only&&name!==only)continue;
@@ -49,3 +51,5 @@ try{
  }
 }finally{await server?.close();}
 process.exitCode=results.some(r=>r.exitCode!==0)?1:0;
+
+await finishSuite(process.exitCode??0);

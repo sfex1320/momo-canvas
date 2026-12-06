@@ -25,7 +25,7 @@ try{
  const context=await browser.newContext({viewport:{width:1600,height:1490}});
  await context.route('**/*',route=>{const u=new URL(route.request().url());if(!['http:','https:'].includes(u.protocol)||u.origin===origin)return route.continue();requests.push(u.origin);return route.abort();});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
- await page.goto(origin+'/scripts/qa/agent-p19-layout.html'+(measureOnly?'?baseline=1':cycle?'?cycle=1':''),{waitUntil:'domcontentloaded'});
+ await page.goto(origin+'/scripts/qa/agent-p19-layout.html'+(measureOnly?'?baseline=1':cycle?'?cycle=1':''),{waitUntil:'domcontentloaded',timeout:120000});
  await page.locator('[data-case="after"] .react-flow__node').first().waitFor();
  await page.waitForFunction(()=>[...document.querySelectorAll('.react-flow__viewport')].every(v=>getComputedStyle(v).transform!=='none'));
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));

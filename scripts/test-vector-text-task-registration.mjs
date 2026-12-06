@@ -11,6 +11,7 @@ const built=await build({entryPoints:['src/modules/canvas/VectorStructuredText.t
   '../../core/utils':"export const isTauri=false;export const errMsg=e=>String(e);",
   '../../ui/PopSelect':'export const PopSelect=()=>null;',
   '../../ui/InfoTip':'export const InfoTip=()=>null;',
+  '../../ui/ExternalDepBadge':'export const ExternalDepBadge=()=>null;',
   '../../ui/icons':'export const IcText=()=>null;export const IcVector=()=>null;',
  };
  b.onResolve({filter:/.*/},a=>Object.hasOwn(ports,a.path)?{path:a.path,namespace:'port'}:undefined);b.onLoad({filter:/.*/,namespace:'port'},a=>({contents:ports[a.path],loader:'js'}));

@@ -1,10 +1,12 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P13-W10：原断言原样运行，只将旧脚本的缓存/证据落点改到本任务目录。 */
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join,relative} from 'node:path';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {createServer} from 'vite';
+import {createServer} from "./qa/test-lifecycle.mjs";
 
 const root=process.cwd(),cache=resolve('work/build-cache/p13-edit'),evidence=resolve('docs/qa/p13/p13-edit/regressions');
 const temp=join(cache,'regression-runner'),port=Number(process.env.MOMO_QA_PORT??1470);
@@ -46,3 +48,5 @@ for(const name of names.filter(n=>!requested.length||requested.includes(n))){
  if(exitCode!==0)process.exitCode=1;
 }
 console.log(JSON.stringify({checks},null,2));
+
+await finishSuite(process.exitCode??0);

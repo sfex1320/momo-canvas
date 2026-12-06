@@ -1,18 +1,20 @@
+import {guardPageRoutes,installBrowserCleanup} from './test-lifecycle.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const {chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+installBrowserCleanup({browser:()=>browser});
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:960}}), errors=[];
 page.on('pageerror',e=>errors.push(e.message));
-const out='work/agent-runs/20261016-agent-upgrade';await mkdir(out,{recursive:true});
+const out=process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/agent-runtime';await mkdir(out,{recursive:true});
 let calls=0,images=0,planner=0,generations=0,reviews=0;
 const blocked=[];
 // 测试只允许本页静态资源和下方明确拦截的假响应，不能误调本机/远程模型。
-await page.route('**/*',async route=>{
+await guardPageRoutes(page).route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url());
-  if(url.origin==='http://127.0.0.1:14305'&&['GET','HEAD'].includes(request.method())&&url.searchParams.get('backend')!=='real'&&!url.pathname.startsWith('/__qa__/'))return route.continue();
+  if(url.origin===`http://127.0.0.1:${process.env.MOMO_QA_PORT??14305}`&&['GET','HEAD'].includes(request.method())&&url.searchParams.get('backend')!=='real'&&!url.pathname.startsWith('/__qa__/'))return route.continue();
   blocked.push({method:request.method(),url:request.url()});return route.abort('blockedbyclient');
 });
 const plan={summary:'两条独立文本任务，再做关键帧；这是隔离模型响应。',assumptions:['先以方形小样验证'],questions:[],tasks:[
@@ -22,7 +24,7 @@ const plan={summary:'两条独立文本任务，再做关键帧；这是隔离�
   {id:'image',goal:'关键帧小样',kind:'imageGen',data:{prompt:'',aspect:'1:1',size:'1024x1024',count:1},dependsOn:['script'],inputs:[],agent:'production',skills:[]},
 ]};
 try {
-  await page.route('**/__qa__/v1/chat/completions',async route=>{
+  await guardPageRoutes(page).route('**/__qa__/v1/chat/completions',async route=>{
     calls++;const body=route.request().postDataJSON(),isPlan=body.messages[0].content.includes('原生自主创作规划师');if(isPlan)planner++;
     const context=JSON.parse(body.messages[1].content);
     let selected=plan;
@@ -46,11 +48,11 @@ try {
     const text=JSON.stringify(value);
     await route.fulfill({status:200,contentType:'text/event-stream',body:`data: ${JSON.stringify({choices:[{delta:{content:text}}]})}\n\ndata: [DONE]\n\n`});
   });
-  await page.route('**/__qa__/v1/images/generations',async route=>{
+  await guardPageRoutes(page).route('**/__qa__/v1/images/generations',async route=>{
     images++;const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1024;c.height=1024;const x=c.getContext('2d');x.fillStyle='#293849';x.fillRect(0,0,1024,1024);x.fillStyle='#aee3df';x.font='80px sans-serif';x.fillText('隔离测试图',80,512);return c.toDataURL('image/png').split(',')[1]});
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data:[{b64_json:png}]})});
   });
-  await page.goto('http://127.0.0.1:14305/scripts/qa/agent-runtime.html');await page.waitForFunction(()=>window.agentRuntimeQA);
+  await page.goto(`http://127.0.0.1:${process.env.MOMO_QA_PORT??14305}/scripts/qa/agent-runtime.html`, { timeout: 120000 });await page.waitForFunction(()=>window.agentRuntimeQA);
   await page.getByRole('button',{name:'Agent 自主创作',exact:true}).click();
   await page.getByLabel('自主创作目标').fill('做一个科幻广告，先写剧本和场景，再生成关键帧小样');
   await page.getByRole('button',{name:'生成计划并落图',exact:true}).click();

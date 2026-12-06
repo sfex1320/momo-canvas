@@ -14,6 +14,22 @@ const validate = (data, userText, extra = {}) => validateAgentPlanResources(plan
 const results = [];
 async function check(name, fn) { try { await fn(); results.push({ name, passed: true }); } catch (error) { results.push({ name, passed: false, error: String(error.stack ?? error) }); } }
 const targetError = /用户要求.*4K.*target\s*:\s*["']4k["']/;
+await check('VOSR本地超分原话保持所选方式且仍核对目标像素', () => {
+  const ready = { vosr: { available: true } };
+  assert.doesNotThrow(() => validate({ target: '4k', engine: 'vosr' }, '用 VOSR 2.0 本地超分把原图放大到4K', ready));
+  assert.throws(() => validate({ target: '4k', engine: 'local' }, '用 VOSR 2.0 本地超分把原图放大到4K'), /VOSR.*engine.*vosr/);
+  assert.throws(() => validate({ factor: 2, engine: 'vosr' }, '用VOSR把图片放大到4K', ready), targetError);
+  assert.doesNotThrow(() => validate({ target: '4k', engine: 'local' }, '不要VOSR，只用本地把原图放大到4K'));
+  assert.doesNotThrow(() => validate({ target: '4k', engine: 'local' }, '不使用VOSR，把原图用本地放大到4K'));
+});
+await check('同一句双图分别指定VOSR和本地时，方式不跨来源传播', () => {
+  const tasks = [task({ target: '4k', engine: 'vosr' }), task({ target: '8k', engine: 'local' }, 'secondUpscale', 'second')];
+  const resources = { ...base, imageNodeIds: ['source', 'second'], imageSizes: { ...base.imageSizes, second: { w: 500, h: 400 } }, vosr: { available: true }, userText: '第一张用VOSR本地超分到4K，第二张用本地放大到8K' };
+  assert.doesNotThrow(() => validateAgentPlanResources(plan(tasks), resources));
+  assert.throws(() => validateAgentPlanResources(plan([tasks[0], { ...tasks[1], data: { target: '8k', engine: 'vosr' } }]), resources), /本地.*engine.*local/);
+  assert.doesNotThrow(() => validateAgentPlanResources(plan(tasks), { ...resources, userText: '第一张用VOSR放大到4K，第二张放大到8K' }));
+  assert.doesNotThrow(() => validate({ target: '4k', engine: 'local' }, '视频用VOSR放大到4K，图片放大到4K'));
+});
 await check('849实际源图factor1.02不能代替用户的4K目标', () => assert.throws(() => validate({ factor: 1.02, engine: 'local' }, '请把已有线稿用免费本地放大到4K，只用本地放大，不要付费。'), targetError));
 await check('target4k与足够倍率都达到3840', () => { assert.doesNotThrow(() => validate({ target: '4k' }, '把线稿放大到4K')); assert.doesNotThrow(() => validate({ factor: 3840 / 849 }, '把线稿放大到4K')); });
 await check('倍率四舍五入后仍小于3840就拒绝', () => assert.throws(() => validate({ factor: 3839 / 849 }, '把线稿放大到4K'), targetError));

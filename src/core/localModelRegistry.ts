@@ -1,18 +1,7 @@
-/**
- * 本地超分模型注册表 —— 模型文件与应用代码解耦（文档 §9）
- *
- * - 解析顺序：AppData/models（用户下载/重下的副本）> 安装包内嵌（resourceDir/models，
- *   便携版即 exe 同级 models/）> 缺失时从镜像自动下载到 AppData + 校验大小 + SHA-256。
- * - 生产基础模型（许可允许再分发、约 125MB）随安装包内嵌；非商业/许可待复核权重一律按需，
- *   不进入公开发行包，避免“本机能跑”被误当成“可以商业分发”。
- * - 节点只存稳定 modelId，不存绝对路径；模型不可用时给中文提示。
- * - 多模型矩阵（实施文档阶段三/四）：SPAN 极速 / NomosWebPhoto 主 / UltraSharpV2 细节 /
- *   1x-DeJPG 去压缩 / FaceUpDAT 人脸 ROI / SCRFD 检测 / GFPGAN·CodeFormer 生成式修复(可选)。
- *
- * 与云端 providerId::model 复合键无关：本地 ONNX 没有 baseUrl/apiKey，模型是文件+算法标签，
- * 因此单列 LocalModel 概念，不污染 ProviderCard（勘察 §settings 结论）。
- */
+/** 本地模型清单，供独立画布放大、矢量参考和皮肤质感使用。 */
 import { isTauri } from "./utils";
+import { cloudApiBaseUrl, isWebCloudApp } from "../platform/env";
+import { loadMirrorConfig, mirrorDownloadPolicy, resolveMirrorUrls, type MirrorKind } from "./mirrorConfig";
 
 export type LocalModelTask = "super-resolution" | "repair" | "face-upscale" | "face-restore" | "face-detect";
 
@@ -28,8 +17,11 @@ export type LocalModel = {
   size: number;
   /** 期望 SHA-256（下载后校验，防损坏/篡改） */
   sha256: string;
-  /** 下载源（hf-mirror 国内镜像，已验证可达） */
+  /** 下载源，由镜像配置中心解析候选地址。 */
   url: string;
+  /** 旧调用方自建的模型对象可以省略镜像元数据。 */
+  mirrorRelativePath?: string;
+  sourceKind?: MirrorKind;
   recommendedTile: number;
   tags: string[];
   license: string;
@@ -43,99 +35,45 @@ export type LocalModel = {
 
 export const LOCAL_MODELS: LocalModel[] = [
   {
-    // 主放大（海报·文化墙档）：照片/网页图取向，保色与结构；ESRGAN 架构，fp32 opset17。
-    id: "nomoswebphoto-esrgan-fp32",
-    displayName: "NomosWebPhoto · 4x (fp32, 主)",
+    id: "localsr-photo-s",
+    displayName: "LocalSR Photo S",
     task: "super-resolution",
     scale: 4,
-    architecture: "ESRGAN",
+    architecture: "PULSE",
     format: "onnx",
-    fileName: "4xNomosWebPhoto_esrgan_fp32_opset17.onnx",
-    size: 67003044,
-    sha256: "e29f473727ee0e32416d3a2d2642568e0159e2608d67236193772fced8696121",
-    url: "https://hf-mirror.com/nesaorg/4xNomosWebPhoto_esrgan_fp32_opset17/resolve/main/4xNomosWebPhoto_esrgan_fp32_opset17.onnx",
-    recommendedTile: 512,
-    tags: ["照片", "海报", "主放大"],
+    fileName: "4xLocalSRPhoto_PULSE-64x8.onnx",
+    mirrorRelativePath: "models/4xLocalSRPhoto_PULSE-64x8.onnx",
+    sourceKind: "githubRelease",
+    size: 2490785,
+    sha256: "ad4a2484e61f08298ac02838134fffabceb369932111ead60ed29837a0d11cd9",
+    url: "https://github.com/HerRei/localsr-models/releases/download/v1/4xLocalSRPhoto_PULSE-64x8.onnx",
+    recommendedTile: 256,
+    tags: ["照片", "自动放大"],
     license: "CC-BY-4.0",
-    licenseUrl: "https://openmodeldb.info/models/4x-NomosWebPhoto-esrgan",
+    licenseUrl: "https://github.com/HerRei/localsr-models/blob/main/LICENSE-WEIGHTS",
     commercialUse: "allowed",
     bundleByDefault: true,
   },
   {
-    // 细节放大（海报·文化墙档细节模型）：锐化取向，补高频纹理；RealPLKSR 架构（文档 §20 要求如实标注）。
-    id: "ultrasharpv2-lite-fp32",
-    displayName: "UltraSharp V2 Lite · 4x (fp32, 细节)",
-    task: "super-resolution",
-    scale: 4,
-    architecture: "RealPLKSR",
+    // 可选源图结构保护去噪（v0.4.1）：仅噪声门控确认污染时在 1K 阶段自动启用，干净原图零触发，缺失时优雅降级。
+    id: "ffdnet-color",
+    displayName: "FFDNet Color · 1x (结构保护去噪)",
+    task: "repair",
+    scale: 1,
+    architecture: "FFDNet",
     format: "onnx",
-    fileName: "4x-UltraSharpV2_Lite_fp32_op17.onnx",
-    size: 29911078,
-    sha256: "ba692ad6c7b59bdebbaa9951c9ef5295a6d69e7444f1c46824c3cafdaab067a8",
-    url: "https://hf-mirror.com/Kim2091/UltraSharpV2/resolve/main/4x-UltraSharpV2_Lite_fp32_op17.onnx",
-    recommendedTile: 512,
-    tags: ["通用", "插画", "细节"],
-    license: "CC-BY-NC-SA-4.0",
-    licenseUrl: "https://huggingface.co/Kim2091/UltraSharpV2",
-    commercialUse: "non-commercial",
+    fileName: "ffdnet-color.onnx",
+    mirrorRelativePath: "models/ffdnet-color.onnx",
+    size: 3414709,
+    sha256: "cf0045292fb3b1ba5fd2ce6a01afb338b6bcb4388c33a0d1abd02a5de7feecb0",
+    url: "https://canvas.jinpengi.site:8118/api/mirrors/models/ffdnet-color.onnx",
+    recommendedTile: 224,
+    tags: ["去噪", "结构保护", "自动门控"],
+    license: "MIT",
+    licenseUrl: "https://github.com/cszn/KAIR/blob/master/LICENSE",
+    commercialUse: "allowed",
+    bundleByDefault: true,
     optional: true,
-  },
-  {
-    // 可选插画细节模型：UltraSharpV2 完整版（DAT2 架构）；仅在专业档显式选择插画并手动调强度时启用。
-    id: "ultrasharpv2-dat2-fp32",
-    displayName: "UltraSharp V2 · 4x (fp32, DAT2 细节)",
-    task: "super-resolution",
-    scale: 4,
-    architecture: "DAT2",
-    format: "onnx",
-    fileName: "4x-UltraSharpV2_fp32_op17.onnx",
-    size: 51800517,
-    sha256: "6c0201e3403745f39a9aa5273c50ed084cf6c4af5a71a4654c30252cf19bf0a5",
-    url: "https://hf-mirror.com/Kim2091/UltraSharpV2/resolve/main/4x-UltraSharpV2_fp32_op17.onnx",
-    recommendedTile: 512,
-    tags: ["专业", "细节", "插画"],
-    license: "CC-BY-NC-SA-4.0",
-    licenseUrl: "https://huggingface.co/Kim2091/UltraSharpV2",
-    commercialUse: "non-commercial",
-    optional: true,
-  },
-  {
-    // 人像档保真主模型：NomosWebPhoto 的 RealPLKSR 转换版（默认单模型，避免锐化分支污染皮肤）。
-    id: "nomoswebphoto-realplksr-fp32",
-    displayName: "NomosWebPhoto · 4x (fp32, RealPLKSR 主)",
-    task: "super-resolution",
-    scale: 4,
-    architecture: "RealPLKSR",
-    format: "onnx",
-    fileName: "4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx",
-    size: 29805849,
-    sha256: "146669e66cd3b22a4b97b0cf83f9bb2bcf20cd4ffd51fe76f91b95a4a8002df6",
-    url: "https://hf-mirror.com/nesaorg/4xNomosWebPhoto_RealPLKSR_fp32_opset17/resolve/main/4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx",
-    recommendedTile: 512,
-    tags: ["人像", "专业", "主放大"],
-    license: "CC-BY-4.0",
-    licenseUrl: "https://huggingface.co/Phips/4xNomosWebPhoto_RealPLKSR",
-    commercialUse: "allowed",
-    bundleByDefault: true,
-  },
-  {
-    // 极速档主模型：SPAN 轻量架构，1.7MB 秒级下载秒级推理；multijpg 训练对压缩图鲁棒。
-    id: "nomosuni-span-multijpg-fp32",
-    displayName: "NomosUni SPAN · 4x (fp32, 极速)",
-    task: "super-resolution",
-    scale: 4,
-    architecture: "SPAN",
-    format: "onnx",
-    fileName: "4xNomosUni_span_multijpg_fp32_opset17.onnx",
-    size: 1717409,
-    sha256: "a435b009109e72c50ce95927dab0a6dde63e594cf57ba5a18ba63da67355698a",
-    url: "https://hf-mirror.com/nesaorg/4xNomosUni_span_multijpg_fp32_opset17/resolve/main/4xNomosUni_span_multijpg_fp32_opset17.onnx",
-    recommendedTile: 512,
-    tags: ["极速", "JPEG鲁棒"],
-    license: "CC-BY-4.0",
-    licenseUrl: "https://openmodeldb.info/models/4x-NomosUni-span-multijpg",
-    commercialUse: "allowed",
-    bundleByDefault: true,
   },
   {
     // 条件去压缩预处理（1x，不变尺寸）：jpegScore>0.3 时在主超分前跑一遍去 JPEG 块效应。
@@ -146,6 +84,8 @@ export const LOCAL_MODELS: LocalModel[] = [
     architecture: "RealPLKSR",
     format: "onnx",
     fileName: "1xDeJPG_realplksr_otf_60_fp32_opset17.onnx",
+    mirrorRelativePath: "models/1xDeJPG_realplksr_otf_60_fp32_opset17.onnx",
+    sourceKind: "huggingface",
     size: 29613083,
     sha256: "6e445abdd309346fa930d26205ff5d61af1ddbe6cb43609301c5d5bb60368dc1",
     url: "https://hf-mirror.com/nesaorg/1xDeJPG_realplksr_otf_60_fp32_opset17/resolve/main/1xDeJPG_realplksr_otf_60_fp32_opset17.onnx",
@@ -165,6 +105,8 @@ export const LOCAL_MODELS: LocalModel[] = [
     architecture: "DAT",
     format: "onnx",
     fileName: "4xFaceUpDAT_fp32_opset17.onnx",
+    mirrorRelativePath: "models/4xFaceUpDAT_fp32_opset17.onnx",
+    sourceKind: "huggingface",
     size: 64531231,
     sha256: "e02a5ac062cc5bee619a3b01bd294064063e090fbdab7dede98cf32cd353a05f",
     url: "https://hf-mirror.com/nesaorg/4xFaceUpDAT_fp32_opset17/resolve/main/4xFaceUpDAT_fp32_opset17.onnx",
@@ -184,6 +126,8 @@ export const LOCAL_MODELS: LocalModel[] = [
     architecture: "SCRFD",
     format: "onnx",
     fileName: "scrfd_2.5g_bnkps.onnx",
+    mirrorRelativePath: "models/scrfd_2.5g_bnkps.onnx",
+    sourceKind: "huggingface",
     size: 3290207,
     sha256: "bc24bb349491481c3ca793cf89306723162c280cb284c5a5e49df3760bf5c2ce",
     url: "https://hf-mirror.com/hsuyabc/scrfd_2.5g_bnkps.onnx/resolve/main/scrfd_2.5g_bnkps.onnx",
@@ -191,44 +135,6 @@ export const LOCAL_MODELS: LocalModel[] = [
     tags: ["人脸检测"],
     license: "InsightFace 模型条款",
     licenseUrl: "https://github.com/deepinsight/insightface/tree/master/model_zoo",
-    commercialUse: "review",
-    optional: true,
-  },
-  {
-    // 生成式人脸修复（可选，默认关闭）：GFPGAN 1.4，512² 固定输入。
-    id: "gfpgan-v1.4",
-    displayName: "GFPGAN 1.4 (生成式人脸修复)",
-    task: "face-restore",
-    scale: 1,
-    architecture: "GFPGAN",
-    format: "onnx",
-    fileName: "GFPGANv1.4.onnx",
-    size: 340256686,
-    sha256: "cd7311b8d9e13cdb1e208b12363182da58c7bf45e26d1aa67bbeac4751aae92e",
-    url: "https://hf-mirror.com/Meeperomi/GFPGANv1.4-onnx/resolve/main/GFPGANv1.4.onnx",
-    recommendedTile: 512,
-    tags: ["人脸修复", "生成式"],
-    license: "模型来源待复核",
-    licenseUrl: "https://github.com/TencentARC/GFPGAN",
-    commercialUse: "review",
-    optional: true,
-  },
-  {
-    // 生成式人脸修复（可选，默认关闭）：CodeFormer，512² 固定输入，部分转换版带 fidelity w 输入（运行时探测）。
-    id: "codeformer",
-    displayName: "CodeFormer (生成式人脸修复)",
-    task: "face-restore",
-    scale: 1,
-    architecture: "CodeFormer",
-    format: "onnx",
-    fileName: "codeformer.onnx",
-    size: 376821950,
-    sha256: "91e7e881c5001fea4a535e8f96eaeaa672d30c963a678a3e27f0429a6620f57a",
-    url: "https://hf-mirror.com/bluefoxcreation/Codeformer-ONNX/resolve/main/codeformer.onnx",
-    recommendedTile: 512,
-    tags: ["人脸修复", "生成式", "fidelity"],
-    license: "模型来源待复核",
-    licenseUrl: "https://github.com/sczhou/CodeFormer",
     commercialUse: "review",
     optional: true,
   },
@@ -265,8 +171,25 @@ export async function bundledModelPath(id: string): Promise<string | null> {
 }
 
 /** 模型在位状态 —— 模型管理 UI 用。downloaded=AppData 副本（可删）；bundled=安装包内嵌（只读不可删） */
-export async function modelStatus(id: string): Promise<{ downloaded: boolean; bytes: number; bundled: boolean; bundledBytes: number }> {
+type ModelStatus = { downloaded: boolean; bytes: number; bundled: boolean; bundledBytes: number; bridgeOffline?: boolean; path?: string | null };
+
+export async function modelStatus(id: string): Promise<ModelStatus> {
   const out = { downloaded: false, bytes: 0, bundled: false, bundledBytes: 0 };
+  if (isWebCloudApp && !isTauri) {
+    const model = LOCAL_MODELS.find(m => m.id === id);
+    if (!model) return out;
+    const { invokeLocalBridge, getLocalBridgeStatus } = await import("../platform/localBridgeClient");
+    try {
+      const result = await invokeLocalBridge<Record<string, ModelStatus>>("local_models_status", {
+        models: [{ id, filename: model.fileName, size: model.size }],
+      });
+      if (!result[id]) throw new Error("本机引擎未返回模型状态，请更新桥接器。");
+      return result[id];
+    } catch (error) {
+      if (await getLocalBridgeStatus() !== "paired") return { ...out, bridgeOffline: true };
+      throw error;
+    }
+  }
   if (!isTauri) return out;
   const { exists, stat } = await import("@tauri-apps/plugin-fs");
   const p = await modelFilePath(id);
@@ -284,6 +207,11 @@ export async function modelStatus(id: string): Promise<{ downloaded: boolean; by
 
 /** 删除模型文件（只删 AppData 副本；内嵌副本随安装包只读分发，删了会回落到内嵌版） */
 export async function deleteModelFile(id: string): Promise<void> {
+  if (isWebCloudApp && !isTauri) {
+    const model = LOCAL_MODELS.find(m => m.id === id);
+    if (model) await (await import("../platform/localBridgeClient")).invokeLocalBridge("local_model_delete", { filename: model.fileName });
+    return;
+  }
   const p = await modelFilePath(id);
   if (!p) return;
   const { exists, remove } = await import("@tauri-apps/plugin-fs");
@@ -294,6 +222,22 @@ export async function deleteModelFile(id: string): Promise<void> {
 export async function redownloadModel(id: string): Promise<void> {
   const m = LOCAL_MODELS.find((x) => x.id === id);
   if (!m) return;
+  if (isWebCloudApp && !isTauri) {
+    const nas = new URL(cloudApiBaseUrl() + "/api/mirrors/models/" + encodeURIComponent(m.fileName), location.href);
+    const { downloadAuthenticatedNasModel, invokeLocalBridge } = await import("../platform/localBridgeClient");
+    try {
+      await downloadAuthenticatedNasModel(m, nas.href);
+      return;
+    } catch {
+      // 缓存缺项或传输中断时由本机继续尝试登记的镜像。
+    }
+    const mirrors = resolveMirrorUrls(m.url, m.sourceKind!, await loadMirrorConfig());
+    const urls = [...new Set([nas.href, ...mirrors.filter(row => row.region !== "nas").map(row => row.url)])];
+    await invokeLocalBridge("local_model_download", {
+      id, filename: m.fileName, sha256: m.sha256, size: m.size, urls,
+    });
+    return;
+  }
   await deleteModelFile(id);
   const { join } = await import("@tauri-apps/api/path");
   await downloadModel(m, await join(await localModelsDir(), m.fileName));
@@ -324,7 +268,8 @@ async function sha256Hex(buf: Uint8Array): Promise<string> {
  */
 export async function resolveLocalModel(id?: string): Promise<{ model: LocalModel; path: string }> {
   if (!isTauri) throw new Error("本地超分仅桌面版支持（浏览器预览无本地推理）");
-  const model = LOCAL_MODELS.find((m) => m.id === id) ?? LOCAL_MODELS[0];
+  const model = id === undefined ? LOCAL_MODELS[0] : LOCAL_MODELS.find((m) => m.id === id);
+  if (!model) throw new Error("此本地模型已停用");
   const { join } = await import("@tauri-apps/api/path");
   const { exists } = await import("@tauri-apps/plugin-fs");
   const dir = await localModelsDir();
@@ -336,18 +281,55 @@ export async function resolveLocalModel(id?: string): Promise<{ model: LocalMode
   return { model, path };
 }
 
-async function downloadModel(model: LocalModel, path: string): Promise<void> {
+const activeDownloads = new Map<string, Promise<void>>();
+
+function downloadModel(model: LocalModel, path: string): Promise<void> {
+  const existing = activeDownloads.get(path);
+  if (existing) return existing;
+  const task = downloadFromMirrors(model, path).finally(() => activeDownloads.delete(path));
+  activeDownloads.set(path, task);
+  return task;
+}
+
+async function downloadFromMirrors(model: LocalModel, path: string): Promise<void> {
   const { xfetch } = await import("./services/http");
-  const { writeFile } = await import("@tauri-apps/plugin-fs");
-  const resp = await xfetch(model.url);
-  if (!resp.ok) throw new Error(`下载模型失败（HTTP ${resp.status}）：${model.url}`);
-  const buf = new Uint8Array(await resp.arrayBuffer());
-  if (buf.length !== model.size) {
-    throw new Error(`模型大小不符：期望 ${model.size} 字节，实际 ${buf.length}（下载可能不完整，请重试）`);
+  const { writeFile, remove } = await import("@tauri-apps/plugin-fs");
+  const candidates = model.sourceKind
+    ? resolveMirrorUrls(model.url, model.sourceKind, await loadMirrorConfig(), { nasRelativePath: model.mirrorRelativePath })
+    : [{ name: "原下载源", url: model.url }];
+  const failures: string[] = [];
+  for (const mirror of candidates) {
+    let buf: Uint8Array;
+    try {
+      const resp = await xfetch(mirror.url, {
+        signal: AbortSignal.timeout(mirrorDownloadPolicy.readTimeoutSec * 1000),
+      }, { timeoutMs: null, metadataOnly: true });
+      if (!resp.ok) {
+        await resp.body?.cancel().catch(() => undefined);
+        failures.push(`${mirror.name}（HTTP ${resp.status}）`);
+        continue;
+      }
+      buf = new Uint8Array(await resp.arrayBuffer());
+    } catch {
+      failures.push(`${mirror.name}（连接失败或下载中断）`);
+      continue;
+    }
+    if (buf.length !== model.size) {
+      failures.push(`${mirror.name}（大小不符，期望 ${model.size} 字节，实际 ${buf.length} 字节）`);
+      continue;
+    }
+    if (await sha256Hex(buf) !== model.sha256) {
+      failures.push(`${mirror.name}（SHA-256 校验失败）`);
+      continue;
+    }
+    try {
+      await writeFile(path, buf);
+    } catch {
+      await remove(path).catch(() => undefined);
+      throw new Error(`模型“${model.displayName}”已通过校验，但保存失败，请检查磁盘空间和目录权限。`);
+    }
+    return;
   }
-  const hash = await sha256Hex(buf);
-  if (hash !== model.sha256) {
-    throw new Error(`模型 SHA-256 校验失败，文件可能损坏或被篡改（期望 ${model.sha256.slice(0, 12)}…，实际 ${hash.slice(0, 12)}…）`);
-  }
-  await writeFile(path, buf);
+  const detail = failures.length ? failures.join("、") : "没有可用的镜像地址";
+  throw new Error(`模型“${model.displayName}”下载失败：${detail}。请检查网络或镜像设置后重试。`);
 }

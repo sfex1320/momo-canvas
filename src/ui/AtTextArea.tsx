@@ -11,10 +11,12 @@ import { collectImageRefsFor } from "../core/runner";
 import { makeThumb, thumbSync } from "./Thumb";
 
 export type AtRef = { label: string; src: string };
+export type AtTextSelection = { source: string; start: number; end: number };
 
 export type AtTextAreaHandle = {
   /** 在光标处插入一个 @ 引用胶囊（未聚焦时插到末尾） */
   insertToken: (label: string) => void;
+  readSelection: () => AtTextSelection | undefined;
 };
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -27,7 +29,7 @@ export function useOwnUpstreamImageRefs(nodeId: string): AtRef[] {
 }
 
 /** DOM → 纯文本（胶囊还原为 @token；<br>/块级元素还原为换行） */
-function serialize(el: HTMLElement): string {
+function serialize(el: ParentNode): string {
   let out = "";
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -48,6 +50,29 @@ function serialize(el: HTMLElement): string {
   };
   el.childNodes.forEach(walk);
   return out;
+}
+
+function readSelection(el: HTMLElement): AtTextSelection | undefined {
+  const selected = window.getSelection();
+  if (!selected?.rangeCount || selected.isCollapsed) return;
+  const range = selected.getRangeAt(0).cloneRange();
+  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return;
+  const pillAt = (node: Node) => (node instanceof HTMLElement ? node : node.parentElement)?.closest("[data-at]");
+  const first = pillAt(range.startContainer);
+  const last = pillAt(range.endContainer);
+  if (first) range.setStartBefore(first);
+  if (last) range.setEndAfter(last);
+
+  const prefix = document.createRange();
+  prefix.selectNodeContents(el);
+  prefix.setEnd(range.startContainer, range.startOffset);
+  const startText = serialize(prefix.cloneContents());
+  prefix.setEnd(range.endContainer, range.endOffset);
+  const endText = serialize(prefix.cloneContents());
+  const source = serialize(el);
+  if (endText.length > startText.length && source.startsWith(endText) && endText.startsWith(startText)) {
+    return { source, start: startText.length, end: endText.length };
+  }
 }
 
 function makePill(r: AtRef, idx: number): HTMLSpanElement {
@@ -131,6 +156,7 @@ export const AtTextArea = forwardRef<
   }, [value, refs]);
 
   useImperativeHandle(handle, () => ({
+    readSelection: () => ref.current && !composing.current ? readSelection(ref.current) : undefined,
     insertToken: (label: string) => {
       const el = ref.current;
       const idx = refsRef.current.findIndex((r) => r.label === label);

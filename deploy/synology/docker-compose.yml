@@ -1,0 +1,29 @@
+services:
+  nas-server:
+    image: momo-canvas-nas:latest
+    platform: linux/amd64
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MOMO_HOST_PORT:-5096}:5096"
+    environment:
+      PORT: "5096"
+      MOMO_DATA_DIR: /data
+      MOMO_STATIC_DIR: /opt/momo/dist
+      MOMO_ADMIN_USER: "${MOMO_ADMIN_USER:-admin}"
+      MOMO_ADMIN_PASS: "${MOMO_ADMIN_PASS:-}"
+      MOMO_MASTER_KEY: "${MOMO_MASTER_KEY:-}"
+    volumes:
+      - /volume1/docker/momo-canvas/db:/data/db
+      - /volume1/docker/momo-canvas/storage:/data/storage
+      - /volume1/docker/momo-canvas/mirrors:/data/mirrors
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

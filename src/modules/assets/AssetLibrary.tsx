@@ -212,17 +212,22 @@ async function renderPdfCover(path: string): Promise<string | null> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const blob = await assetToBlob(path, "application/pdf");
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-  const page = await doc.getPage(1);
-  const base = page.getViewport({ scale: 1 });
-  const vp = page.getViewport({ scale: Math.min(2, 480 / base.width) });
-  const c = document.createElement("canvas");
-  c.width = Math.ceil(vp.width);
-  c.height = Math.ceil(vp.height);
-  await page.render({ canvas: c, viewport: vp }).promise;
-  const url = c.toDataURL("image/webp", 0.8);
-  pdfCoverCache.set(path, url);
-  return url;
+  const loading = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+  try {
+    const doc = await loading.promise;
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(2, 480 / base.width) });
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(vp.width);
+    c.height = Math.ceil(vp.height);
+    await page.render({ canvas: c, viewport: vp }).promise;
+    const url = c.toDataURL("image/webp", 0.8);
+    pdfCoverCache.set(path, url);
+    return url;
+  } finally {
+    await loading.destroy();
+  }
 }
 
 /** PDF 卡封面：截取第一页作固定封面；渲染失败回落文件图标 */
@@ -252,14 +257,45 @@ function KindCover({ kind }: { kind: "vector" | "audio" }) {
   );
 }
 
-function AssetThumb({ item }: { item: AssetItem }) {
+/** 网格、组内和回收站共用观察器；无现成封面的视频和 PDF 进入视野时才读取。 */
+const coverRequests = new WeakMap<Element, () => void>();
+let coverObserver: IntersectionObserver | undefined;
+
+function VisibleMediaCover({ item }: { item: AssetItem }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const cell = marker.current?.parentElement;
+    if (!cell || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    coverObserver ??= new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        coverRequests.get(entry.target)?.();
+        coverRequests.delete(entry.target);
+        coverObserver?.unobserve(entry.target);
+      }
+    });
+    coverRequests.set(cell, () => setVisible(true));
+    coverObserver.observe(cell);
+    return () => {
+      coverRequests.delete(cell);
+      coverObserver?.unobserve(cell);
+    };
+  }, []);
+  if (!visible) return <span ref={marker}>{item.kind === "video" ? <IcVideo size={40} /> : <IcFile size={40} />}</span>;
+  return item.kind === "video" ? <VideoCardThumb item={item} /> : <PdfCover item={item} />;
+}
+
+export function AssetThumb({ item }: { item: AssetItem }) {
   if (imageMediaKind(item.path, item.mime)) return <Thumb src={assetUrl(item.path)} mime={item.mime} thumbnail={item.thumb ? assetUrl(item.thumb) : undefined} alt="" className={imageMediaKind(item.path, item.mime) === "svg" ? "svg-bg" : undefined} />;
   if (item.thumb) return <img src={assetUrl(item.thumb)} alt="" loading="lazy" />;
   if (item.kind === "image") return <img src={assetUrl(item.path)} alt="" loading="lazy" />;
   if (item.kind === "vector") return <KindCover kind="vector" />;
   if (item.kind === "audio") return <KindCover kind="audio" />;
-  if (item.kind === "video") return <VideoCardThumb item={item} />;
-  if (item.kind === "pdf") return <PdfCover item={item} />;
+  if (item.kind === "video" || item.kind === "pdf") return <VisibleMediaCover key={item.path} item={item} />;
   return <IcFile size={40} />;
 }
 
@@ -765,7 +801,7 @@ export function AssetLibrary() {
       for (const it of list) {
         const a = document.createElement("a");
         a.href = assetUrl(it.path);
-        a.download = `${it.name}.${it.path.split(".").pop() ?? "png"}`;
+        a.download = imageMediaKind(it.path, it.mime) ? mediaDownloadName(it.name, it.path, it.mime) : `${it.name}.${it.path.split(".").pop() ?? "png"}`;
         a.click();
       }
       toast(`已开始下载 ${list.length} 个文件`, "ok");
@@ -1129,7 +1165,6 @@ export function AssetLibrary() {
                 const members = [...entry.items].sort((a, b) => groupMemberOrder(a) - groupMemberOrder(b));
                 const grouped = members.length > 1;
                 const it = members.find((x) => x.groupCover) ?? members[0];
-                const idx = filtered.findIndex((x) => x.id === it.id);
                 if (grouped) {
                   const allSelected = members.every((x) => selected.has(x.id));
                   return (
@@ -1213,7 +1248,7 @@ export function AssetLibrary() {
                   }}
                   onClick={() => {
                     if (selected.size || pickMode) toggleSel(it.id);
-                    else setPreviewIdx(idx);
+                    else setPreviewIdx(filtered.indexOf(it));
                   }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
@@ -1537,7 +1572,7 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
       const src = await assetToDataUrl(item.path, item.mime);
       addNode("image", centerPos(), { src, name: item.name, status: "done", resultTestModel: item.testModel === true });
       setOpen(false);
-      toast("已放入画布：图片节点", "ok");
+      toast(item.kind === "vector" ? "已放入画布：SVG 节点" : "已放入画布：图片节点", "ok");
     } catch (e) {
       toast(`读取资产失败：${errMsg(e)}`, "err");
     }
@@ -1586,9 +1621,9 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
         }}
       />
       <div ref={menuRef} className="a-menu glass" style={{ left: pos.x, top: pos.y }}>
-        {item.kind === "image" ? (
+        {item.kind === "image" || item.kind === "vector" ? (
           <>
-            <button
+            {item.kind === "image" && <button
               className="am-row"
               onClick={() => {
                 onClose();
@@ -1596,9 +1631,9 @@ function CardMenu({ item, x, y, onClose }: { item: AssetItem; x: number; y: numb
               }}
             >
               复制图片
-            </button>
+            </button>}
             <button className="am-row" onClick={() => void toCanvasImage()}>
-              作为图片节点放入画布
+              {item.kind === "vector" ? "作为 SVG 节点放入画布" : "作为图片节点放入画布"}
             </button>
           </>
         ) : null}

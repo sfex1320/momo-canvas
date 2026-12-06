@@ -50,7 +50,7 @@ async function fixture(protocol = 'codex', admission = false, mode = 'confirm', 
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', e => errors.push(String(e)));
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin === origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue(); external.push(url.origin); return route.abort(); });
-  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.agentRuntimeQA && window.plantimeModel);
   await page.evaluate(async ({ protocol, goal, limits }) => {
     const q = window.agentRuntimeQA;

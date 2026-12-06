@@ -1,8 +1,13 @@
 import {jobCenter} from '../../../core/studio/jobCenter';
+import {PostSafeToggle,SourceSafeGuides} from "../post/PostSafeGuides";
 import {useBackgroundSession} from '../../../core/backgroundSession';
 import { NumberInput } from "../../../ui/NumberInput";
 import {H3AuthoringPanel} from "./H3AuthoringPanel";
 import { LocalRevisionPanel } from "./LocalRevisionPanel";
+import {H3ValidationPanel} from './H3ValidationPanel';
+import {validateBatchSegments,type H3BatchValidationResult} from '../../../core/studio/h3Validation';
+import {useH3ValidatorSettings} from '../../../core/studio/h3ValidatorSettings';
+import {H3BatchValidation} from './H3BatchValidation';
 /**
  * H3 导演台 — 主工位（导演台 3.0 · 方案 §6.5）
  *
@@ -51,9 +56,9 @@ import { PopSelect, PopLayer } from "../../../ui/PopSelect";
 import { Thumb } from "../../../ui/Thumb";
 import {
   IcPlay, IcStop, IcArrowL, IcArrowR, IcRefresh, IcCheck, IcLoading, IcSearch, IcMusic,
-  IcLink, IcVideo, IcTimer, IcClose, IcSparkles,
+  IcLink, IcVideo, IcClose, IcSparkles,
 } from "../../../ui/icons";
-import type { ContinuityCapsule, DirectorProject, DirectorSegment } from "../../../core/types";
+import type { AssetItem, ContinuityCapsule, DirectorProject, DirectorSegment, DirectorTake } from "../../../core/types";
 
 const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: "all", label: "全部状态" },
@@ -72,6 +77,14 @@ function batchTaskCounts(project: DirectorProject) {
     if (!error || typeof error !== "object" || !("pinTakeProtected" in error) || error.pinTakeProtected !== true) throw error;
     return { missing: 0, failed: 0, blocked: errMsg(error) };
   }
+}
+
+/** 批首预检只提示一次；连接问题直达现有设置页，不自动启动或重投任务。 */
+function notifyPrecheck(message: string, type: "info" | "err") {
+  useUi.getState().toast(message, type, message.includes("ComfyUI") ? {
+    label: "启动与连接设置",
+    run: () => useUi.getState().openSettings("comfy"),
+  } : undefined);
 }
 
 export function H3Station({ project, index }: { project: DirectorProject; index: ObjectIndex }) {
@@ -110,6 +123,9 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
 
   // 生成前预检状态（远程计费等需要确认的场景）
   const [ask, setAsk] = useState<{ text: React.ReactNode; run: () => void } | null>(null);
+  const [skipInvalid,setSkipInvalid]=useState(false);
+  const [batchValidation,setBatchValidation]=useState<H3BatchValidationResult|null>(null);
+  useEffect(()=>{setSkipInvalid(false);setBatchValidation(null);},[project.id]);
 
   /** 生成前预检（§9.4 合同：只阻止受影响片段）。ComfyUI 离线只过滤本地片段（远程照常）；
    *  片段级 blocker 过滤后不送跑；远程计费弹卡确认。run 收到 (ids, excludeIds)。 */
@@ -122,7 +138,7 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
     try {
       pre = await precheckBatch(project, op, ids);
     } catch (e) {
-      useUi.getState().toast?.(errMsg(e), "err");
+      notifyPrecheck(errMsg(e), "err");
       return;
     }
     const segBlockers = pre.issues.filter((i) => i.level === "blocker" && i.scope === "segment");
@@ -131,30 +147,55 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
     const effective = op === "selected" ? (ids ?? []).filter((id) => !blocked.has(id)) : undefined;
     // 全军覆没才整体拦截（合同：部分受影响只过滤部分）
     if (op === "selected" && effective?.length === 0) {
-      useUi.getState().toast?.(`预检拦截：${projectBlockers[0]?.message ?? segBlockers[0]?.message ?? "所选片段均未通过预检"}`, "err");
+      notifyPrecheck(`预检拦截：${projectBlockers[0]?.message ?? segBlockers[0]?.message ?? "所选片段均未通过预检"}`, "err");
       return;
     }
     if (op !== "selected" && blocked.size >= collectBatchTasks(project, op, ids).length) {
-      useUi.getState().toast?.(`预检拦截：${projectBlockers[0]?.message ?? "全部片段未通过预检"}`, "err");
+      notifyPrecheck(`预检拦截：${projectBlockers[0]?.message ?? segBlockers[0]?.message ?? "全部片段未通过预检"}`, "err");
       return;
     }
-    const exclude = blocked.size ? [...blocked] : undefined;
-    const billing = pre.issues.find((i) => i.level === "warn" && i.message.includes("远程计费"));
+    const candidates=collectBatchTasks(project,op,ids).filter(task=>!blocked.has(task.segment.id)).map(task=>task.segment);
+    let validation:H3BatchValidationResult;
+    try{
+      await useH3ValidatorSettings.getState().init();
+      validation=validateBatchSegments(project,candidates);
+    }catch{
+      validation={errors:[],warning:'单段校验暂不可用，本次未完成检查，将照常生成。'};
+    }
+    setBatchValidation(validation);
+    const excluded=new Set([...blocked,...(skipInvalid?validation.errors.map(row=>row.segmentId):[])]);
+    const exclude=excluded.size?[...excluded]:undefined;
+    const allowed=effective?.filter(id=>!excluded.has(id));
+    const remaining=candidates.filter(segment=>!excluded.has(segment.id));
+    if(!remaining.length){
+      notifyPrecheck('本次片段均已跳过，请先修正执行稿。','info');
+      return;
+    }
+    const validationNotice=[validation.errors.length?`${validation.errors.length} 段有校验问题，${skipInvalid?'已按选择跳过':'照常生成'}；可展开「批量校验」查看明细`:'',validation.warning].filter(Boolean).join('；');
+    const remoteRemaining=pre.remoteSegIds?remaining.filter(segment=>pre.remoteSegIds!.has(segment.id)).length:undefined;
+    // 只使用主预检的真实配方判定；旧适配器没有此快照时保留原计费确认。
+    const billing = remoteRemaining===0?undefined:pre.issues.find((i) => i.level === "warn" && i.message.includes("远程计费"));
     if (billing) {
       setAsk({
         text: (
           <>
-            {pre.summary}
+            {excluded.size&&remoteRemaining!==undefined?`范围：${remaining.length} 个片段 · 引擎：本地 ComfyUI ${remaining.length-remoteRemaining} 个，远程 API ${remoteRemaining} 个`:pre.summary}
             {blocked.size ? <div className="st-hint" style={{ marginTop: 4 }}>⚠ {blocked.size} 个片段未通过预检（本地引擎不可用等），将自动跳过。</div> : null}
             <div className="st-hint" style={{ marginTop: 4 }}>{billing.message}；确认后开始提交任务。</div>
+            {validationNotice&&<p className="st-hint">{validationNotice}</p>}
           </>
         ),
-        run: () => void run(effective, exclude),
+        run: () => void run(allowed, exclude),
       });
       return;
     }
-    if (blocked.size) useUi.getState().toast?.(`预检：${blocked.size} 个片段未通过（本地引擎不可用等），已跳过；其余照常生成`, "info");
-    await run(effective, exclude);
+    const notices: string[] = [];
+    if(validationNotice)notices.push(validationNotice);
+    if (blocked.size) notices.push(`预检：${blocked.size} 个片段未通过（本地引擎不可用等），已跳过；其余照常生成`);
+    const warnings = [...new Set(pre.issues.filter(i => i.level === "warn" && (!i.segmentId || !blocked.has(i.segmentId))).map(i => i.message))];
+    if (warnings.length) notices.push(`预检提示：${warnings[0]}${warnings.length > 1 ? `（另有 ${warnings.length - 1} 项）` : ""}；生成后可在版本「本次请求」核对实际规格和素材`);
+    if (notices.length) notifyPrecheck(notices.join("；"), "info");
+    await run(allowed, exclude);
   };
 
   const generateCurrent = async () => {
@@ -381,6 +422,7 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
           </div>
         }
       >
+        {index.segments.length>0&&<H3BatchValidation report={batchValidation} skipErrors={skipInvalid} onSkipErrors={setSkipInvalid} disabled={busy}/>}
         {/* 浏览器预览的资产册降级入口（webkitdirectory 选目录） */}
         <input
           ref={catalogInputRef}
@@ -409,16 +451,9 @@ export function H3Station({ project, index }: { project: DirectorProject; index:
         </div>
         {/* 空态分叉：项目没有片段（冷启动引导）vs 有片段但筛选无结果 */}
         {index.segments.length === 0 ? (
-          <div className="st-empty">
-            <b>项目还没有片段</b>
-            <span>先用 AI 导演共创故事，或把剧本导入剧本库后「送入项目」拆分。</span>
-            <div className="st-row" style={{ justifyContent: "center" }}>
-              <button className="st-btn sm" onClick={() => updateProject(project.id, { studioUi: { ...ui ?? { station: "h3" }, station: "director" } })}>去 AI 导演</button>
-              <button className="st-btn sm" onClick={() => updateProject(project.id, { studioUi: { ...ui ?? { station: "h3" }, station: "scripts" } })}>去剧本库</button>
-            </div>
-          </div>
+          <div className="st-empty"><b>暂无片段</b></div>
         ) : filtered.length === 0 ? (
-          <div className="st-empty"><b>没有匹配片段</b>试试清空搜索或切回「全部状态」。</div>
+          <div className="st-empty"><b>没有匹配片段</b><button className="st-btn sm" onClick={()=>{setQ(""); setFilter("all");}}>清除筛选</button></div>
         ) : null}
         {filtered.map((v) => {
           const poster = v.posterAssetId ? assets.find((a) => a.id === v.posterAssetId) : undefined;
@@ -586,6 +621,7 @@ function MonitorStage({
   const updateProject = useDirector((s) => s.updateProject);
   const assets = useAssets((s) => s.items);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [guides,setGuides]=useState(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
@@ -681,6 +717,7 @@ function MonitorStage({
       }}>
       <div className="st-panel-h">
         监看
+        <PostSafeToggle enabled={guides} onChange={setGuides}/>
         {seg ? (
           <span className="st-hint" style={{ marginLeft: 8 }}>
             {String((index.segments.find((v) => v.segment.id === seg.id)?.storyIndex ?? 0) + 1).padStart(2, "0")} · {seg.summary.slice(0, 30)}
@@ -713,19 +750,19 @@ function MonitorStage({
           /* 冷启动：空项目的监看舞台给「第一步」引导，不让大块黑色显得无意义 */
           <div className="mon-empty">
             <IcVideo size={36} />
-            <b>从故事开始你的影片</b>
-            <span>导入一份剧本，或与 AI 一起构思。分镜与生成画面会在这里呈现。</span>
+            <b>添加第一个片段</b>
+            <span>已有剧本可直接导入，也可以从一个片段开始写。</span>
             <div className="st-row" style={{ gap: 8, marginTop: 6 }}>
               <button
                 className="st-btn sm"
-                title="和 AI 共创故事梗概、角色与分段方案"
+                title="打开分段编写工位"
                 onClick={() => updateProject(project.id, { studioUi: { ...(project.studioUi ?? { station: "h3" }), station: "director" } })}
               >
-                AI 导演共创
+                分段编写
               </button>
               <button
                 className="st-btn sm"
-                title="导入剧本文件 / 三态识别后拆分成片段"
+                title="打开剧本库，导入后送入项目"
                 onClick={() => updateProject(project.id, { studioUi: { ...(project.studioUi ?? { station: "h3" }), station: "scripts" } })}
               >
                 导入剧本
@@ -739,6 +776,7 @@ function MonitorStage({
             <span>补齐参考素材后点下方「生成」，或先在 AI 制图 / 3D 预演产出分镜图。</span>
           </div>
         )}
+        {guides && <SourceSafeGuides source={videoUrl??storyboardAsset?.path} aspect={project.aspect} position={project.postTimeline?.subtitleStyle?.position}/>}
         {running && asset ? (
           <div className="mon-overlay">
             <IcLoading size={12} /> 正在重新生成（监看保持上一版本）
@@ -853,6 +891,7 @@ function MonitorStage({
         })}
       </div>
 
+      {take ? <TakeRequestDetails key={take.id} take={take} assets={assets} /> : null}
       {seg?<ComfyTakeRecoveryControls key={`${project.id}:${seg.id}`} project={project} segment={seg}/>:null}
 
       {/* 22 帧微参考条（§6.5 闭环：来源 · 预览 · 过期 · 重建） */}
@@ -884,6 +923,38 @@ function MonitorStage({
       </div>
     </section>
   );
+}
+
+/** 本次快照只呈现已记录的实际值；旧 Take 不按今天的设置补写或猜测。 */
+function TakeRequestDetails({ take, assets }: { take: DirectorTake; assets: AssetItem[] }) {
+  const applied = take.appliedVideoSpec;
+  const adjustments = take.videoSpecAdjustments ?? [];
+  const unapplied = adjustments.filter(a => a.applied === null);
+  const unappliedCount = new Set(unapplied.map(a => a.field)).size;
+  const rawWarnings = take.paramSnapshot?.__referenceWarnings;
+  const warnings = typeof rawWarnings === "string" ? [rawWarnings] : Array.isArray(rawWarnings) ? rawWarnings.filter((v): v is string => typeof v === "string") : [];
+  const slots = take.slotSnapshot ?? [];
+  if (!applied && !take.requestedVideoSpec && !adjustments.length && !slots.length && !warnings.length) return null;
+  const labels = { resolution: "分辨率", fps: "帧率", durationSec: "时长" };
+  const actual = [
+    applied?.resolution ? `分辨率 ${applied.resolution.label}` : `分辨率${unapplied.some(a => a.field === "resolution") ? "未应用" : "未记录"}`,
+    applied?.fps !== undefined ? `${applied.fps} fps` : `帧率${unapplied.some(a => a.field === "fps") ? "未应用" : "未记录"}`,
+    applied?.durationSec !== undefined ? `${applied.durationSec} 秒` : `时长${unapplied.some(a => a.field === "durationSec") ? "未应用" : "未记录"}`,
+  ];
+  let picture = 0, video = 0, audio = 0;
+  const references = slots.flatMap(slot => slot.assetIds.map(id => {
+    const asset = assets.find(a => a.id === id);
+    const tag = slot.semantic === "referenceVideo" ? `Video ${++video}` : slot.semantic === "referenceAudio" ? `Audio ${++audio}`
+      : take.kind !== "image" && slot.semantic === "firstFrame" ? "首帧" : take.kind !== "image" && slot.semantic === "lastFrame" ? "尾帧" : `Picture ${++picture}`;
+    return `${tag}：${slot.label ? slot.label + " · " : ""}${asset?.name || "素材已不在资产库"}`;
+  }));
+  return <details className="st-hint" style={{ padding: "6px 12px", overflowWrap: "anywhere" }}>
+    <summary style={{ cursor: "pointer" }}>本次请求{unappliedCount ? ` · ${unappliedCount} 项未应用` : ""}</summary>
+    {applied || take.requestedVideoSpec ? <p>实际写入：{actual.join(" · ")}</p> : <p>此版本未记录实际规格。</p>}
+    {adjustments.map((a, i) => <p key={`spec-${i}`}>{a.applied === null ? "未应用 · " : "调整 · "}{labels[a.field]}：{a.reason}</p>)}
+    {warnings.map((warning, i) => <p key={`ref-${i}`}>{warning}</p>)}
+    {references.length ? <><p>参考快照（按本次记录顺序）：</p><ul>{references.map((reference, i) => <li key={i}>{reference}</li>)}</ul></> : <p>本次未记录参考素材。</p>}
+  </details>;
 }
 
 /* 22 帧微参考条：显示来源、可预览、过期可重建（§6.5） */
@@ -989,14 +1060,7 @@ function Inspector({
       <DockPanel className="h3-right" title="检查器" width={ui?.panelWidths?.h3Right ?? 320} projectId={project.id} widthKey="h3Right">
         <div className="st-empty">
           <AgentStyleBibleVersionControls project={project} busy={busy}/>
-          <b>{noSegments ? "项目还没有片段" : "未选中片段"}</b>
-          <span>{noSegments ? "先用 AI 导演共创或剧本库导入并「送入项目」，拆分后在这里逐段配置与生成。" : "在左侧片段树点选一个片段，检查器会同步它。"}</span>
-          {noSegments ? (
-            <div className="st-row" style={{ justifyContent: "center" }}>
-              <button className="st-btn sm" onClick={() => updateProject(project.id, { studioUi: { ...(project.studioUi ?? { station: "h3" }), station: "director" } })}>去 AI 导演</button>
-              <button className="st-btn sm" onClick={() => updateProject(project.id, { studioUi: { ...(project.studioUi ?? { station: "h3" }), station: "scripts" } })}>去剧本库</button>
-            </div>
-          ) : null}
+          {!noSegments && <span>选择片段以查看参数。</span>}
         </div>
       </DockPanel>
     );
@@ -1139,6 +1203,10 @@ function Inspector({
         }
       >
         <H3AuthoringPanel key={seg.id} project={project} seg={seg}/>
+        <H3ValidationPanel key={`validation-${seg.id}`} project={project} seg={seg} onLocate={line=>{
+          setPromptView('en');
+          requestAnimationFrame(()=>{const area=document.querySelector<HTMLTextAreaElement>('[data-h3-execution-editor]');if(!area)return;const at=area.value.split('\n').slice(0,Math.max(0,line-1)).join('\n').length+(line>1?1:0);area.focus();area.setSelectionRange(at,area.value.indexOf('\n',at)<0?area.value.length:area.value.indexOf('\n',at));area.scrollTop=Math.max(0,(line-3)*17);});
+        }}/>
         {(() => {
           const h3 = seg.h3Prompt;
           const locks = seg.locks ?? { structure: !!seg.locked, reviewZh: false, executionEn: !!seg.promptFinalOverride };
@@ -1244,6 +1312,7 @@ function Inspector({
                   <textarea
                     className="st-area"
                     rows={12}
+                    data-h3-execution-editor
                     value={enBody}
                     onChange={(e) => setEn(e.target.value)}
                     readOnly={locks.executionEn}
@@ -1302,14 +1371,32 @@ function Inspector({
 
       {/* ④ 生成 */}
       <InspectorGroup title="生成" open={open("gen")} onToggle={() => toggle("gen")}>
+        <div className="st-row">
+          <button className="st-btn primary" style={{ flex: 1 }} disabled={busy} onClick={onGenerate}>
+            {busy ? <IcLoading size={13} /> : <IcPlay size={13} />} 生成本段
+          </button>
+          <button
+            className="st-btn"
+            title="软取消：跑完当前段后停止"
+            onClick={() => {
+              cancelBatch();
+              useUi.getState().toast?.("将在当前段完成后停止批量", "ok");
+            }}
+          >
+            <IcStop size={12} />
+          </button>
+        </div>
+        <div className="st-row" style={{ flexWrap: "wrap" }}>
+          <BatchSwitches project={project} />
+        </div>
+        <span className="st-hint">{seg.durationSec}s · {recipe ? recipe.name : "远程默认视频模型"}</span>
+        <details><summary>项目生成设置</summary>
         <div className="st-field">
           <label>项目默认配方</label>
           <RecipeSelect project={project} target="project" />
         </div>
         <div className="st-row between">
-          <span className="st-hint">
-            <IcTimer size={11} /> {seg.durationSec}s · {recipe ? recipe.name : "远程默认视频模型"}
-          </span>
+
           <button
             className="st-btn sm ghost"
             title="打开工作流模板管理器（导入 ComfyUI 工作流 / 暴露参数 / 往返编辑）"
@@ -1348,24 +1435,7 @@ function Inspector({
             placeholder="自定义负向（每行一条）"
           />
         </div>
-        <div className="st-row">
-          <button className="st-btn primary" style={{ flex: 1 }} disabled={busy} onClick={onGenerate}>
-            {busy ? <IcLoading size={13} /> : <IcPlay size={13} />} 生成本段
-          </button>
-          <button
-            className="st-btn"
-            title="软取消：跑完当前段后停止"
-            onClick={() => {
-              cancelBatch();
-              useUi.getState().toast?.("将在当前段完成后停止批量", "ok");
-            }}
-          >
-            <IcStop size={12} />
-          </button>
-        </div>
-        <div className="st-row" style={{ flexWrap: "wrap" }}>
-          <BatchSwitches project={project} />
-        </div>
+        </details>
       </InspectorGroup>
 
       {/* ⑤ Skill 栈（引擎路由版，3.0）：本地 H3/LTX 与外调 Kling/Veo 各吃各的 Skill */}

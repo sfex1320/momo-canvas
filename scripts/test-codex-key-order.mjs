@@ -1,9 +1,8 @@
 // Codex 判别键传输的离线回归：真实 schema/校验，模拟后端按字母排序；不调用模型。
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import ts from 'typescript';
 
 const root = process.cwd(), cache = path.resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/p19-keyorder2/schema');
 const evidence = path.resolve(process.env.MOMO_QA_EVIDENCE ?? 'docs/qa/p19/keyorder2/schema');
@@ -32,10 +31,6 @@ async function bundle(contents, offline = false) {
     } }] : [],
   });
   const mod = { exports: {} }; new Function('module', 'exports', 'require', result.outputFiles[0].text)(mod, mod.exports, require); return mod.exports;
-}
-async function declarations(file, names) {
-  const source = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest, true);
-  return names.map(name => { const node = source.statements.find(n => ts.isFunctionDeclaration(n) ? n.name?.text === name : ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(source) === name)); assert(node, '缺真实声明 ' + name); return node.getText(source); }).join('\n');
 }
 const closed = properties => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 const freeze = v => { if (v && typeof v === 'object') { Object.freeze(v); Object.values(v).forEach(freeze); } return v; };
@@ -79,15 +74,9 @@ function wireValue(original, wire, value) {
 }
 
 try {
-  const host = await declarations('src/core/agentRuntime/goalSupervisorHost.ts', ['futureGoalKindAllowed', 'agentGoalFutureTaskSchema']);
-  const local = await declarations('src/core/agentRuntime/localExecutionScope.ts', ['localKinds', 'agentLocalExecutionKindAllowed', 'projectAgentLocalExecutionTaskSchema']);
-  const goal = await declarations('src/core/agentRuntime/goalPlan.ts', ['clauses', 'negative', 'agentGoalProhibitedKinds', 'assertAgentGoalTaskScope']);
   const api = await bundle(`export * from './src/core/services/codexOutputSchema';
-    import {agentPlanJsonSchema} from './src/core/agentRuntime/plan'; export {agentPlanJsonSchema,validateAgentPlan} from './src/core/agentRuntime/plan';
-    import {agentDerivedOutputKind,getAgentDerivedCapability,isAgentPaidImageTask} from './src/core/agentRuntime/derivedCapabilities/index';
-    import {isAgentDerivedKind} from './src/core/agentRuntime/derivedTask';
-    export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema';
-    ${local}\n${goal}\n${host}`);
+    export {agentPlanJsonSchema,agentGoalFutureTaskSchema,validateAgentPlan} from './src/core/agentRuntime/plan';
+    export {agentGoalDecisionJsonSchema} from './src/core/agentRuntime/goalDecisionSchema';`);
   const schema = api.agentPlanJsonSchema(['skill'], ['source']);
   const run = { id: 'keyorder-run', boardId: 'board', revision: 1, goal: '处理图片并整理文字', questions: [], tasks: [],
     goalSupervisor: { enabled: true, manifestFrozen: true, originalGoal: '处理图片并整理文字', deliverables: [{ id: 'full-goal', required: true }], toolReceipts: [] } };

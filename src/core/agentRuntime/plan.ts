@@ -1,3 +1,6 @@
+import type { GoalScopeRun } from './goalMediaScope';
+import { agentGoalTaskScope } from './goalTaskScope';
+import { projectAgentLocalExecutionTaskSchema } from './localExecutionScope';
 import { AGENT_DERIVED_FIELDS, agentDerivedFieldSchema, isAgentDerivedKind, validateAgentDerivedData, validateAgentDerivedSources, type AgentSeedvrAvailability } from "./derivedTask";
 import { getAgentDerivedCapability } from './derivedCapabilities/index';
 import { AGENT_IMAGE_MAX_COUNT } from "../imageCount";
@@ -55,11 +58,16 @@ export function agentGoalCanvasTasks(tasks: AgentTaskDraft[], goal: string, ques
   });
 }
 
+/** 首轮和后续追加共用同一份受限 schema，本地目标继续核对冻结的模型与模板。 */
+export function agentGoalFutureTaskSchema(run: GoalScopeRun, skillIds: string[], contextIds: string[], scope = agentGoalTaskScope(run)): Record<string, unknown> {
+  return projectAgentLocalExecutionTaskSchema(run, agentPlanJsonSchema(skillIds, contextIds, scope.allowsKind));
+}
+
 /** 对支持原生结构化输出的适配器约束解码；返回后仍执行完整本地校验。 */
-export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]): Record<string, unknown> {
+export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[], allowsKind?: (kind: string) => boolean): Record<string, unknown> {
   const text = { type: "string", maxLength: 12000 }, ids = { type: "array", items: { type: "string" }, maxItems: 32 };
   const inputs = contextIds === undefined ? ids : contextIds.length ? { ...ids, items: { type: "string", enum: contextIds } } : { ...ids, maxItems: 0 };
-  const variants = Object.entries(AGENT_FIELDS).map(([kind, fields]) => ({ type: "object", additionalProperties: false,
+  const variants = Object.entries(AGENT_FIELDS).filter(([kind]) => !allowsKind || allowsKind(kind)).map(([kind, fields]) => ({ type: "object", additionalProperties: false,
     required: ["id", "goal", "kind", "data", "dependsOn", "inputs", "agent", "skills"],
     properties: { id: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_-]*$" }, goal: text, kind: { const: kind }, dependsOn: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : ids, inputs: kind === "prompt" || kind === "note" ? { ...ids, maxItems: 0 } : inputs, agent: { enum: Object.keys(AGENT_ROLES) }, skills: { ...ids, maxItems: 6 }, priority: { type: "integer", minimum: 0, maximum: 100 },
       data: { type: "object", additionalProperties: false, required: getAgentDerivedCapability(kind)?.requiredFields ?? (kind === "prompt" || kind === "note" ? ["text"] : kind === "llmText" ? ["op"] : kind === "videoGen" ? ["duration"] : kind === "comfy" ? ["templateId"] : []),
@@ -82,7 +90,7 @@ export function agentPlanJsonSchema(skillIds?: string[], contextIds?: string[]):
 }
 
 /** 结构合法仍须引用本轮真实资源；错误进入有上限的规划校正，不在落图时才暴露。 */
-export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }>; videoNodeIds?: string[]; audioNodeIds?: string[]; textNodeIds?: string[]; sam?: AgentSeedvrAvailability; userText?: string; requirementTexts?: readonly string[]; requirementImageNodeIds?: readonly string[]; mode?: AgentValidationMode; historicalTaskIds?: readonly string[]; existingRun?: AgentRuntimeRun; imageNodeIds?: string[]; imageSizes?: Record<string, { w: number; h: number }>; seedvr?: AgentSeedvrAvailability; imageOutputValidator?: (task: AgentTaskDraft, hasImageInput: boolean) => void }): T {
+export function validateAgentPlanResources<T extends Pick<AgentPlanDraft, "tasks">>(draft: T, resources: { skills: string[]; comfyTemplates: Array<{ id: string; params?: Array<{ key: string }>; variants?: Array<{ id: string; params?: Array<{ key: string }> }> }>; videoNodeIds?: string[]; audioNodeIds?: string[]; textNodeIds?: string[]; sam?: AgentSeedvrAvailability; userText?: string; requirementTexts?: readonly string[]; requirementImageNodeIds?: readonly string[]; mode?: AgentValidationMode; historicalTaskIds?: readonly string[]; existingRun?: AgentRuntimeRun; imageNodeIds?: string[]; imageSizes?: Record<string, { w: number; h: number }>; seedvr?: AgentSeedvrAvailability; vosr?: AgentSeedvrAvailability; imageOutputValidator?: (task: AgentTaskDraft, hasImageInput: boolean) => void }): T {
   validateAgentDerivedSources(draft.tasks, resources.imageNodeIds, resources.videoNodeIds, resources.audioNodeIds, resources.textNodeIds, resources.historicalTaskIds);
   assertAgentStoryboardPlan(draft.tasks, resources);
   const enhanceRequirements = agentEnhanceRequirements(resources.userText, resources.requirementTexts, resources.requirementImageNodeIds ?? resources.imageNodeIds);

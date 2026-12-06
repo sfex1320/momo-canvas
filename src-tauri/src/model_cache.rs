@@ -3,7 +3,7 @@
 //! - `get_or_load(path)` 按路径复用 `Arc<Mutex<Session>>`：同一模型同一时刻只有一个 tile 流在跑
 //!   （Mutex 粒度 = 整个 tiled 推理段，并发任务在锁上排队，避免双份显存）。
 //! - LRU 淘汰只移除缓存句柄；正在使用中的 Arc 由任务侧继续持有，不影响在途推理。
-//! - 可选模型（GFPGAN/CodeFormer 等 ~350MB）用完必须 `release(path)`。
+//! - 可选模型用完必须 `release(path)`。
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -43,16 +43,27 @@ impl SessionCache {
     }
 
     pub fn get_or_load(&mut self, path: &str) -> Result<Arc<Mutex<Session>>, String> {
+        self.get_or_load_config(path, true)
+    }
+
+    fn get_or_load_config(&mut self, path: &str, memory_pattern: bool) -> Result<Arc<Mutex<Session>>, String> {
         if let Some(s) = self.map.get(path) {
             let hit = s.clone();
             self.touch(path);
             return Ok(hit);
         }
         ensure_env();
-        let session = Session::builder()
+        let builder = Session::builder()
             .map_err(es)?
             .with_intra_threads(1)
-            .map_err(es)?
+            .map_err(es)?;
+        // 可按调用方指定禁用 memory pattern；普通超分仍复用默认配置。
+        let mut builder = if memory_pattern {
+            builder
+        } else {
+            builder.with_memory_pattern(false).map_err(es)?
+        };
+        let session = builder
             .commit_from_file(path)
             .map_err(|e| format!("加载模型失败 {}：{}", path, e))?;
         // 先淘汰到 cap-1 再插入（淘汰只丢缓存句柄，在途任务持有的 Arc 不受影响）
@@ -92,6 +103,10 @@ pub fn get_or_load(path: &str) -> Result<Arc<Mutex<Session>>, String> {
     global().lock().unwrap().get_or_load(path)
 }
 
+pub(crate) fn get_or_load_without_memory_pattern(path: &str) -> Result<Arc<Mutex<Session>>, String> {
+    global().lock().unwrap().get_or_load_config(path, false)
+}
+
 pub fn release(path: &str) {
     global().lock().unwrap().release(path);
 }
@@ -107,7 +122,7 @@ mod tests {
     #[test]
     fn cache_hit_returns_same_arc() {
         let mut c = SessionCache::new(2);
-        let p = model("4x-UltraSharpV2_Lite_fp32_op17.onnx");
+        let p = model("4xLocalSRPhoto_PULSE-64x8.onnx");
         assert!(std::path::Path::new(&p).exists(), "测试模型缺失");
         let a = c.get_or_load(&p).unwrap();
         let b = c.get_or_load(&p).unwrap();
@@ -118,8 +133,8 @@ mod tests {
     #[test]
     fn lru_evicts_oldest_beyond_cap() {
         let mut c = SessionCache::new(1); // cap=1 强制淘汰
-        let p1 = model("4x-UltraSharpV2_Lite_fp32_op17.onnx");
-        let p2 = model("4xNomosWebPhoto_esrgan_fp32_opset17.onnx");
+        let p1 = model("4xLocalSRPhoto_PULSE-64x8.onnx");
+        let p2 = model("1xDeJPG_realplksr_otf_60_fp32_opset17.onnx");
         let a = c.get_or_load(&p1).unwrap();
         let _b = c.get_or_load(&p2).unwrap(); // p1 被淘汰
         assert_eq!(c.len(), 1);
@@ -131,7 +146,7 @@ mod tests {
     #[test]
     fn release_removes_entry() {
         let mut c = SessionCache::new(2);
-        let p = model("4x-UltraSharpV2_Lite_fp32_op17.onnx");
+        let p = model("4xLocalSRPhoto_PULSE-64x8.onnx");
         let a = c.get_or_load(&p).unwrap();
         c.release(&p);
         assert_eq!(c.len(), 0);
@@ -139,3 +154,4 @@ mod tests {
         assert!(!Arc::ptr_eq(&a, &b));
     }
 }
+

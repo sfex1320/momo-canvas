@@ -4,6 +4,7 @@ import type {StructuredCandidate} from '../../core/vectorRebuild/structuredCandi
 import {structuredTextSettings,structuredTextSummary,type StructuredTextSettings,type StructuredTextDraft} from '../../core/vectorRebuild/structured/text';
 import {isTauri,errMsg} from '../../core/utils';
 import {PopSelect} from '../../ui/PopSelect';
+import {ExternalDepBadge} from '../../ui/ExternalDepBadge';
 import {InfoTip} from '../../ui/InfoTip';
 import {IcVector,IcText} from '../../ui/icons';
 
@@ -11,6 +12,8 @@ export function VectorStructuredText({source,config,disabled,onChange,onBusy,onA
   const settings=structuredTextSettings(config),plan=settings.textDraft,mode=settings.textMode??'trace';
   const [environment,setEnvironment]=useState({ready:false,message:isTauri?'正在检查本地 OCR 与字体…':'浏览器预览不支持本地 OCR / LaMa，请在桌面版使用；当前按描摹处理'});
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  // 纯展示：环境检查完成前不显示徽标，避免先红后绿地闪一下。
+  const checkingEnvironment=isTauri&&!environment.ready&&environment.message.startsWith('正在检查');
   const controller=useRef<AbortController|null>(null),alive=useRef(true),sourceKey=useRef(source.hash),busyCallback=useRef(onBusy);busyCallback.current=onBusy;sourceKey.current=source.hash;
   useEffect(()=>{alive.current=true;let current=true;controller.current?.abort();setBusy(false);busyCallback.current(false);setError('');
     if(isTauri)void import('../../core/vectorRebuild/structuredText').then(m=>m.structuredTextAvailability()).then(value=>{if(current)setEnvironment(value);}).catch(e=>{if(current)setEnvironment({ready:false,message:errMsg(e)});});
@@ -31,6 +34,7 @@ export function VectorStructuredText({source,config,disabled,onChange,onBusy,onA
         {value:'trace',label:'描摹',icon:<IcVector size={14}/>},
         {value:'font',label:'换成真字体',icon:<IcText size={14}/>,disabled:!environment.ready,desc:environment.ready?'本地识别并使用可编辑字体':environment.message},
       ]} onChange={v=>{if(v==='trace')onChange({textMode:'trace',...(plan?{textDraft:plan}:{})});else if(environment.ready){onChange({textMode:'font',...(plan?{textDraft:plan}:{})});if(!plan)void recognize();}}}/>
+      {!checkingEnvironment?<ExternalDepBadge kind="python" status={environment.ready?'ready':'missing'} detail="换成真字体需要本机 Python（OCR 与可选 LaMa 去字）"/>:null}
     </label>
     <p className="gp-hint vr-hint" data-vr-text-environment>{environment.message}</p>
     {mode==='font'?<>

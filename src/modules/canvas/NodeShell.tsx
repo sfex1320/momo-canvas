@@ -167,6 +167,7 @@ export function NodeShell({  id,
   selected,
   width,
   headExtra,
+  dropTarget,
   hideUpstream,
   hideHead,
   media,
@@ -181,6 +182,7 @@ export function NodeShell({  id,
   width: number;
   /** 节点专属动作（保存/替换/生成…）：渲染进顶部悬浮工具条，建议用 .nt-btn（图标+文字） */
   headExtra?: ReactNode;
+  dropTarget?: Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>;
   /** 隐藏节点上的"上游传入"徽标（生成节点改由生成设置弹窗显示上游） */
   hideUpstream?: boolean;
   /** 隐藏顶部标题行（分镜组切片等纯图外观；工具条仍随悬停出现） */
@@ -201,6 +203,7 @@ export function NodeShell({  id,
     (s) => !!((s.nodes.find((n) => n.id === id)?.data as Record<string, unknown> | undefined)?.ignored),
   );
   const kind = useBoard((s) => s.nodes.find((n) => n.id === id)?.type as NodeKind | undefined);
+  const multiSelecting = useBoard(s => s.nodes.filter(n => n.selected).length >= 2);
   const nodeName = useBoard((s) => s.nodes.find((n) => n.id === id)?.data.name);
   // 只订阅父组类型的布尔值；拖动、组选择不会使所有成员标题刷新。
   const layerMember = useBoard(s => {
@@ -218,6 +221,7 @@ export function NodeShell({  id,
     <div
       className={`mnode ${media ? "media" : ""} ${hideHead ? "no-head" : ""} ${layerMember ? "layer-member" : ""} ${task?"running":status} ${selected ? "sel" : ""} ${hinted ? "prox" : ""} ${ignored ? "ign" : ""} ${editing ? "editing" : ""} ${upPopOpen ? "uppop" : ""}`}
       style={{ width }}
+      {...dropTarget}
     >
       <div className="mnode-head">
         <span className="kind-ic">{icon}</span>
@@ -226,7 +230,7 @@ export function NodeShell({  id,
       {/* 脏标记角标必须作 .mnode 直接子元素：.mnode-head 悬停/选中时整体 opacity:0，放里面会跟着消失 */}
       <DirtyBadge id={id} />
       {task?<button className="node-running-badge nodrag nopan" title={task.progress||"在后台继续运行，点击打开"} onClick={()=>useUi.getState().navigateRun(task)}><i/>{runTaskLabel(task.kind)}{task.percent!==undefined?` · ${task.percent}%`:" · 运行中"}</button>:null}
-      <div className="mnode-toolbar nodrag nowheel">
+      <div className="mnode-toolbar nodrag nowheel" hidden={multiSelecting} style={multiSelecting ? { display: 'none' } : undefined}>
         {!editing ? (
           <>
             {task ? <button className="nt-btn danger" onClick={()=>abortNodeTasks(id)}><IcStop size={14}/> 停止</button> : status === "running" ? <StopTool id={id} /> : null}

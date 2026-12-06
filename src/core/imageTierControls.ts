@@ -1,6 +1,7 @@
 /** 生成栏只提供适配器确实会发送的档位；服务商实际输出仍以结果核验为准。 */
 import type { CustomProtocol, ImageGenData, ModelCard } from './types';
-import { grsaiGptRoute, imageFamily } from './modelMeta';
+import { grsaiGptRoute, imageFamily, imageGenerationSupport, imageQualityNotice } from './modelMeta';
+import { submitTemplateUses } from './protocolTemplate';
 import { imageTierToParams, TIER_LABEL, type GenTierIntent } from './tierMap';
 
 export function imageTierControl(input: ModelCard | undefined, protocols: CustomProtocol[], aspect?: string) {
@@ -10,13 +11,13 @@ export function imageTierControl(input: ModelCard | undefined, protocols: Custom
   if (card.protocol === 'codex') return hidden('Codex 会员通道不接收质量档位');
   const family = imageFamily(card);
   const proto = protocols.find(p => `custom:${p.id}` === card.protocol);
-  const template = `${proto?.submit.url ?? ''} ${proto?.submit.body ?? ''}`;
   const custom = card.protocol.startsWith('custom:');
   const field = family === 'gpt' ? 'quality' : family === 'banana' ? 'resolution' : 'size';
-  if (custom && !template.includes(`{{${field}}}`) && !(field === 'resolution' && template.includes('{{size}}'))) {
+  const support = imageGenerationSupport(card, protocols);
+  if (custom && (field === 'quality' ? imageQualityNotice(card, protocols) : field === 'resolution' ? !support.resolution : !support.size)) {
     return hidden(field === 'quality' ? '此通道不接收质量参数，按所选型号生成' : '此通道未接入像素档位，请使用模型默认规格');
   }
-  if (family === 'banana' && card.protocol !== 'gemini' && (!custom || !template.includes('{{resolution}}')) && (!aspect || aspect === 'auto')) {
+  if (family === 'banana' && card.protocol !== 'gemini' && (!custom || proto && submitTemplateUses(proto, ['resolution']) === false) && (!aspect || aspect === 'auto')) {
     return hidden('选择明确比例后可使用像素档位');
   }
   const tiers = (['draft', 'standard', 'refine'] as GenTierIntent[]).map(intent => {

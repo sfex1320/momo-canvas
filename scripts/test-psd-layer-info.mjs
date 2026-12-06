@@ -66,7 +66,13 @@ const info = psdBytes.subarray(infoStart, infoStart + infoLength);
 let p = 2, channelBytes = 0;
 for (let i = 0; i < 4; i++) {
   p += 16; const channels = info.readUInt16BE(p); p += 2;
-  for (let c = 0; c < channels; c++) { channelBytes += info.readUInt32BE(p + 2); p += 6; }
+  const channelIds = [];
+  for (let c = 0; c < channels; c++) {
+    channelIds.push(info.readInt16BE(p));
+    channelBytes += info.readUInt32BE(p + 2);
+    p += 6;
+  }
+  assert.ok(channelIds.includes(-1), '普通分层导出应为每层保留透明度通道，Photoshop 才能保留可编辑图层');
   assert.equal(info.toString('ascii', p, p + 4), '8BIM'); p += 12;
   const extra = info.readUInt32BE(p); p += 4 + extra;
 }

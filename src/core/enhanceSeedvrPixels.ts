@@ -73,7 +73,7 @@ export function seedvrRgb(image:ImagePixels):ImagePixels {
   for(let i=3;i<data.length;i+=4)data[i]=255;
   return {width:image.width,height:image.height,data};
 }
-async function resample(data:Uint8ClampedArray,width:number,height:number,channels:number,target:SeedvrSize,signal?:AbortSignal) {
+async function resample(data:Uint8ClampedArray,width:number,height:number,channels:number,target:SeedvrSize,signal?:AbortSignal,associateAlpha=false) {
   signal?.throwIfAborted();
   if(!Number.isSafeInteger(target.width)||!Number.isSafeInteger(target.height)||target.width<1||target.height<1)
     throw Error('目标尺寸无效');
@@ -88,19 +88,29 @@ async function resample(data:Uint8ClampedArray,width:number,height:number,channe
     const y=ys[row];
     for(let col=0;col<target.width;col++) {
       const x=xs[col],out=(row*target.width+col)*channels;
+      let coverage=1;
+      if(associateAlpha&&channels===4) {
+        coverage=0;
+        for(let yi=0;yi<y.indices.length;yi++)for(let xi=0;xi<x.indices.length;xi++)
+          coverage+=data[(y.indices[yi]*width+x.indices[xi])*4+3]/255*y.weights[yi]*x.weights[xi];
+      }
       for(let channel=0;channel<channels;channel++) {
         let value=0;
-        for(let yi=0;yi<y.indices.length;yi++)for(let xi=0;xi<x.indices.length;xi++)
-          value+=data[(y.indices[yi]*width+x.indices[xi])*channels+channel]*y.weights[yi]*x.weights[xi];
-        result[out+channel]=value;
+        for(let yi=0;yi<y.indices.length;yi++)for(let xi=0;xi<x.indices.length;xi++) {
+          const pixel=(y.indices[yi]*width+x.indices[xi])*channels;
+          const alpha=associateAlpha&&channels===4&&channel<3?data[pixel+3]/255:1;
+          value+=data[pixel+channel]*y.weights[yi]*x.weights[xi]*alpha;
+        }
+        // 只在显式要求时按 Alpha 加权颜色；浮点计算后再量化，避免半透明边缘变黑。
+        result[out+channel]=associateAlpha&&channels===4&&channel<3?(coverage>0?value/coverage:0):value;
       }
     }
   }
   signal?.throwIfAborted();return result;
 }
-export async function resizeSeedvrPixels(image:ImagePixels,target:SeedvrSize,signal?:AbortSignal):Promise<ImagePixels> {
+export async function resizeSeedvrPixels(image:ImagePixels,target:SeedvrSize,signal?:AbortSignal,associateAlpha=false):Promise<ImagePixels> {
   validPixels(image);
-  return {...target,data:await resample(image.data,image.width,image.height,4,target,signal)};
+  return {...target,data:await resample(image.data,image.width,image.height,4,target,signal,associateAlpha)};
 }
 /** Alpha 只用原图，不采用模型生成的透明度；RGB 已在调用方完成尺寸对齐。 */
 export async function restoreSeedvrAlpha(rgb:ImagePixels,source:ImagePixels,signal?:AbortSignal):Promise<ImagePixels> {

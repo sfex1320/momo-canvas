@@ -11,6 +11,7 @@ await mkdir(out, { recursive: true });
 const originalFetch = globalThis.fetch;
 globalThis.fetch = () => { throw Error('本展示反例禁止网络请求'); };
 const detail = await loadAgentTestModule('src/modules/agent/agentRunDetailModel.ts');
+const technical = await loadAgentTestModule('src/core/agentRuntime/qualityReportText.ts');
 const presentation = await loadAgentTestModule('src/modules/agent/agentRunPresentation.ts');
 const billing = await loadAgentTestModule('src/core/agentRuntime/imageRequestLedger.ts');
 const { agentFingerprint } = await loadAgentTestModule('src/core/agentRuntime/fingerprint.ts');
@@ -132,6 +133,29 @@ await test('未通过与无法确认保留具体原因，用户能知道要改�
     const row = rowsFor(f).find(r => r.id === 'content');
     assert.equal(row.status, status === 'FAIL' ? 'fail' : 'unverified');
     assert.match(row.reason, expected, '应显示此项的具体原因，不能只写“没有通过”');
+  }
+});
+
+await test('尚未运行或旧记录缺少输入正文时，详细步骤保持可读且不补造结果', () => {
+  for (const kind of ['imageGen', 'llmText']) for (const data of [undefined, null, {}]) {
+    const { run } = fixture();
+    const task = { id: 'not-run', nodeId: 'node-not-run', kind, goal: '尚未运行', status: 'pending', dependsOn: [], inputs: [], attempts: [], outputAssetIds: [], quality: [], ...(data === undefined ? {} : { data }) };
+    run.tasks = [task];
+    delete run.goalSupervisor;
+    delete run.goalLifecycle;
+    const before = structuredClone(run);
+    const steps = detail.agentRunDetailSteps(run);
+    assert.equal(steps.length, 1);
+    assert.equal(steps[0].elapsed, '未调用模型');
+    assert.equal(steps[0].prompt, undefined);
+    assert.equal(steps[0].model, undefined);
+    assert.equal(steps[0].cost, undefined);
+    assert.deepEqual(steps[0].parameters, []);
+    assert.equal(steps[0].status, 'pending');
+    const record = technical.agentTechnicalRecordText(run);
+    assert.match(record, /尚未运行/u);
+    assert.ok(!record.includes('实际提交参数：'), '没有执行结果时不补造已发送参数');
+    assert.deepEqual(run, before, '展示兼容不能迁移或改写原记录');
   }
 });
 

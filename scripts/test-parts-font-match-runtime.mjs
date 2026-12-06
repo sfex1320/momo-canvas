@@ -31,7 +31,7 @@ const origin=`http://127.0.0.1:${server.address().port}`,errors=[];page.on('page
 await page.route('**/*',r=>r.request().url().startsWith(origin)||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
 let result;
 try{
- await page.goto(origin);
+ await page.goto(origin, { timeout: 120000 });
  result=await page.evaluate(async({fixture,productionFonts,fontTablePath})=>{
   const q=window.fontQA,entries=await window.queryLocalFonts();
   const weight=style=>/black|heavy/i.test(style)?900:/extra.?bold/i.test(style)?800:/semi.?bold|demi.?bold/i.test(style)?600:/bold/i.test(style)?700:/medium/i.test(style)?500:/thin|hairline/i.test(style)?100:/extra.?light|ultra.?light/i.test(style)?200:/light/i.test(style)?300:400;

@@ -18,7 +18,7 @@ try{
   page.on('pageerror',error=>{caseErrors.push(error.message);errors.push({name,error:error.message});});
   page.on('request',request=>{if(!['[::1]','localhost'].includes(new URL(request.url()).hostname))remote.push(request.url());});
   await page.route('**/__qa_comfy/object_info',route=>route.fulfill({contentType:'application/json',body:'{}'}));
-  await page.goto('http://[::1]:1430/scripts/qa/comfy-branches.html');
+  await page.goto('http://[::1]:1430/scripts/qa/comfy-branches.html', { timeout: 120000 });
   await page.getByRole('button',{name:'返回列表',exact:true}).click();
   await page.getByRole('button',{name:'关闭',exact:true}).click();
   await page.getByRole('button',{name:'进入画布参数',exact:true}).click();

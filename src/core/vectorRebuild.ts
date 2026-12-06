@@ -6,7 +6,7 @@ import { currentMainImage, nodeRevision, probeVectorSource, readVectorDraft, rep
 import { prepareVectorReference, analyzeVectorStructure, analyzeVectorText, vectorTextFonts, cancelVectorRebuild, isVectorRebuildRunning, runVectorRebuild, runVectorRebuildLocal } from "./vectorRebuild/runner";
 import { applyVectorRebuild } from "./vectorRebuild/apply";
 export type { VectorRebuildReference, VectorRebuildEngine, VectorRebuildRegion, VectorRebuildObject, VectorRebuildIssue, VectorRebuildQuality, VectorRebuildCandidate, VectorRebuildDraft } from "./types";
-export { VECTOR_REBUILD_ENGINES, constraintRefusal } from "./vectorRebuild/draft";
+export { VECTOR_REBUILD_ENGINES, ENGINE_LABELS, constraintRefusal, normalizeLlmSvgConfig, estimateLlmSvgCost } from "./vectorRebuild/draft";
 export { auditSvg, extractSvgObjects } from "./vectorRebuild/svgAudit";
 
 export async function openVectorRebuild(nodeId: string, signal?: AbortSignal): Promise<VectorRebuildDraft> {
@@ -36,3 +36,9 @@ export async function openVectorRebuild(nodeId: string, signal?: AbortSignal): P
 }
 export function saveVectorRebuild(draft: VectorRebuildDraft): VectorRebuildDraft { return saveVectorDraft(draft); }
 export { prepareVectorReference, analyzeVectorStructure, analyzeVectorText, vectorTextFonts, runVectorRebuild, runVectorRebuildLocal, cancelVectorRebuild, applyVectorRebuild };
+
+export type { FineVectorConfig, LlmSvgConfig, LlmSvgRoundReport, VectorRebuildConfig } from "./types";
+export { DEFAULT_FINE_VECTOR_CONFIG, normalizeFineVectorConfig, probeExternalVectorTools, type ExternalVectorToolStatus } from "./vectorRebuild/fineConfig";
+export { reapplyCandidateLiveText, runVectorLocalRetrace, refineVectorCandidateByLlm, importSourceSvgCandidate, updateCandidateSvgGrouping } from "./vectorRebuild/runner";
+export { getExportFormatAvailability, exportVectorCandidate, type UnifiedVectorExportFormat, type UnifiedVectorExportOptions,
+  type VectorExportApps, type VectorExportAvailability } from "./vectorRebuild/unifiedExport";

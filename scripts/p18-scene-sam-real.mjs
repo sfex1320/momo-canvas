@@ -49,7 +49,7 @@ try{
   server=createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/bundle.js'?'text/javascript':'text/html');res.end(req.url==='/bundle.js'?bundle.outputFiles[0].contents:'<!doctype html><meta charset="utf-8"><script src="/bundle.js"></script>');});
   await new Promise((res,rej)=>{server.once('error',rej);server.listen(options.port,'127.0.0.1',res);});
   const {chromium}=require(join(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','playwright'));
-  browser=await chromium.launch({headless:true});const page=await browser.newPage();await page.goto(`http://127.0.0.1:${options.port}`);await page.waitForFunction(()=>window.p18sam);
+  browser=await chromium.launch({headless:true});const page=await browser.newPage();await page.goto(`http://127.0.0.1:${options.port}`, { timeout: 120000 });await page.waitForFunction(()=>window.p18sam);
   const png=async(file,url)=>writeFile(join(options.out,file),Buffer.from(url.split(',')[1],'base64'));
   for(const [name,record] of Object.entries(initial.pipelines)){
     const result=record.result,entry={variants:{}};report.pipelines[name]=entry;

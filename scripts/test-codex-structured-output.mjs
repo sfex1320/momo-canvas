@@ -114,7 +114,7 @@ try{
  const runtime=await parse('src/core/agentRuntime/runtime.ts');
  await check('runtime Codex规划请求带原schema',async()=>{
   const requestNode=find(runtime,n=>ts.isVariableDeclaration(n)&&n.name.getText(runtime)==='request'&&n.initializer?.getText(runtime).includes('jsonSchema:'));
-  const request=await evalTs(requestNode.initializer.getText(runtime),{card,SYSTEM:'系统',planningSkill:undefined,confirmedInstructions:'',messages:[],planningTimeoutMs:1000,run,limits:{maxCalls:24,maxCost:0,maxRetries:1,maxParallel:2,perModelParallel:2,timeoutMs:3600000,allowUnknownCost:false},projectAgentLocalExecutionTaskSchema:(_r,s)=>s,agentPlanJsonSchema:api.agentPlanJsonSchema,skillCatalog:[],context:{snapshot:{signatures:{}}}});
+  const request=await evalTs(requestNode.initializer.getText(runtime),{card,SYSTEM:'系统',planningSkill:undefined,confirmedInstructions:'',messages:[],planningTimeoutMs:1000,run,limits:{maxCalls:24,maxCost:0,maxRetries:1,maxParallel:2,perModelParallel:2,timeoutMs:3600000,allowUnknownCost:false},taskSchema:planSchema});
   await evalTs(chatCall(runtime).getText(runtime),{card,chatStream:recorder,messages:[],request,controller:{signal}});assert.deepEqual(state.calls.at(-1).opts.jsonSchema,planSchema);
  });
  const runner=await parse('src/core/runner.ts');const productionCall=find(runner,n=>ts.isCallExpression(n)&&n.expression.getText(runner)==='chatStream'&&n.arguments[2]?.getText(runner).includes('scopedRequest.jsonSchema'));

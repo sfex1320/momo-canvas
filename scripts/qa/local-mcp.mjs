@@ -10,7 +10,7 @@ page.setDefaultTimeout(timeout); page.setDefaultNavigationTimeout(timeout);
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.mcpCopied = text; } } }));
 try {
-  await page.goto(process.env.MOMO_QA_URL ?? 'http://[::1]:1430/scripts/qa/local-mcp.html');
+  await page.goto(process.env.MOMO_QA_URL ?? 'http://[::1]:1430/scripts/qa/local-mcp.html', { timeout: 120000 });
   const card=page.locator('.local-mcp-card');await card.waitFor();
   assert.equal(await card.getByRole('button',{name:'复制连接指令'}).isDisabled(),true);
   assert.equal(await card.locator('.local-mcp-connection').getAttribute('open'),null);

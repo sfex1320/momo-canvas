@@ -1,0 +1,21 @@
+.po-issue-group { border-bottom: 1px solid var(--studio-border); }
+.po-issue-group > summary {
+  display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 10px;
+  list-style: none; cursor: pointer; color: var(--studio-text-1); font-size: var(--fs-12);
+}
+.po-issue-group > summary::-webkit-details-marker { display: none; }
+.po-issue-group > summary:hover { background: var(--studio-hover); }
+.po-issue-group > summary:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
+.po-issue-group > summary::before { content: "▸"; color: var(--studio-text-3); }
+.po-issue-group[open] > summary::before { content: "▾"; }
+.po-issue-level { flex: none; color: var(--danger); font-size: var(--fs-11); }
+.lv-warning .po-issue-level { color: var(--warn); }
+.po-issue-count { margin-left: auto; color: var(--studio-text-2); font-variant-numeric: tabular-nums; }
+.po-left button.po-issue { width: 100%; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.po-left button.po-issue:hover { background: var(--studio-hover); }
+.po-issue-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-12); }
+
+
+.po-issue-sources { padding: 0 10px 6px 12px; color: var(--studio-text-2); font-size: var(--fs-11); }
+.po-issue-sources > summary { width: fit-content; cursor: pointer; }
+.po-issue-sources ul { margin: 4px 0; padding-left: 15px; }

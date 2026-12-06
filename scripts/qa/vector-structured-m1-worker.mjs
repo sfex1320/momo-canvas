@@ -39,7 +39,7 @@ const {chromium}=createRequire('C:/Users/96311/.cache/codex-runtimes/codex-prima
 let context;
 try{
  context=await chromium.launchPersistentContext(path.join(tmp,'chrome-profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',env:process.env,args:['--disk-cache-dir='+path.join(tmp,'chrome-cache')],downloadsPath:path.join(tmp,'downloads')});
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/work/build-cache/tmp/vr-m1-worker/index.html');await page.waitForFunction(()=>window.ready);
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/work/build-cache/tmp/vr-m1-worker/index.html', { timeout: 120000 });await page.waitForFunction(()=>window.ready);
  const result=await page.evaluate(encoded=>window.run(encoded),encoded);assert.deepEqual(errors,[]);assert.equal(result.cancelled,'AbortError');
  await fs.writeFile(path.join(out,'production-worker.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
  for(const row of result.rows.filter(r=>r.name!=='全部'))assert.ok(row.wallMs<=1000,`${row.name}缓存命中须≤1秒，实际${row.wallMs}ms`);

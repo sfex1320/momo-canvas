@@ -638,47 +638,6 @@
   background: var(--d3-hover);
   color: var(--d3-text-1);
 }
-.ds3d-voice {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--d3-panel);
-  border: 1px solid var(--d3-border);
-  color: var(--d3-text-2);
-  border-radius: 11px;
-  padding: 8px 13px;
-  font-size: 12.3px;
-  cursor: pointer;
-  backdrop-filter: blur(14px);
-}
-.ds3d-voice:hover {
-  color: var(--d3-text-1);
-}
-.ds3d-voice.rec {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-}
-.ds3d-recbars {
-  display: flex;
-  align-items: center;
-  gap: 2.5px;
-  height: 13px;
-}
-.ds3d-recbars i {
-  width: 2.5px;
-  border-radius: 1.5px;
-  background: currentColor;
-  animation: ds3d-bars 0.85s ease-in-out infinite;
-}
-.ds3d-recbars i:nth-child(1) { height: 6px; animation-delay: 0s; }
-.ds3d-recbars i:nth-child(2) { height: 11px; animation-delay: 0.12s; }
-.ds3d-recbars i:nth-child(3) { height: 8px; animation-delay: 0.24s; }
-.ds3d-recbars i:nth-child(4) { height: 12px; animation-delay: 0.36s; }
-.ds3d-recbars i:nth-child(5) { height: 6px; animation-delay: 0.48s; }
-@keyframes ds3d-bars {
-  0%, 100% { transform: scaleY(0.45); }
-  50% { transform: scaleY(1); }
-}
 .ds3d-ai {
   display: flex;
   align-items: center;

@@ -1,4 +1,5 @@
 import {trackRunCommand} from './runControl';
+import { previsSegmentNotes } from "./studio/previsSegmentNotes";
 /**
  * 导演台生成队列 — 批量生成调度 + 跨重启恢复
  *
@@ -33,7 +34,10 @@ import { resolveModelCard } from "./stores/settingsStore";
 import { budgetGate } from "./capability/budget";
 import { estimateCost } from "./pricing";
 import { useUsage } from "./stores/usageStore";
-import { toast } from "./stores/uiStore";
+import { toast, useUi } from "./stores/uiStore";
+import { recoverDirectorScenes } from "./directorRecovery";
+import { prepareDirectorProjectRecipes } from "./directorRecipeState";
+import { useDirectorCtx } from "./directorContext";
 import { generateImage } from "./imageGeneration";
 import { generateVideo,prepareRemoteVideoSubmission } from "./services/videoGen";
 import {prepareRemoteImageSubmission} from './services/imageGen';
@@ -45,7 +49,7 @@ import { compilePrompt, compileNegative, segmentShotContexts } from "./directorP
 import { authoredText, shouldRelay } from "./studio/authoring";
 import { directorError, createTake, isH3ReadyPrompt, isOfficialH3Prompt, mpToSize } from "./directorEngine";
 import {isOfficialH3BasePrompt} from "./studio/h3AuthoringCore";
-import { constrainPictureCapacity, refsNoteFromSnapshot, resolveSlotMedia, rewriteOmittedSpatialPictureRefs, type ResolvedMedia } from "./directorRefs";
+import { constrainPictureCapacity, refsNoteFromSnapshot, resolveSlotMedia, rewriteCapacityPictureRefs, type ResolvedMedia } from "./directorRefs";
 import { recordCapsule } from "./directorContinuity";
 import { directorReferenceSupport, type DirectorReferenceSupport } from "./directorRecipeSupport";
 import { routeCtxOfRecipe, routeSkillBindings } from "./studio/skillRoute";
@@ -296,7 +300,7 @@ function withRelayFrame(
   opts: { target: "image" | "video"; namedFirstFrame: boolean },
 ): ResolvedMedia | null {
   if (!relay) return media;
-  if (opts.target === "video" && media?.images.firstFrame) return media;
+  if (opts.target === "video" && opts.namedFirstFrame && media?.images.firstFrame) return media;
   const asFirst = !media?.images.firstFrame && opts.namedFirstFrame;
   // 已持久化进片段槽：原位保留；吃首帧语义时提升为首帧
   if (media && media.images.orderedAll.includes(relay)) {
@@ -404,6 +408,11 @@ export function compileSegmentPrompt(
       );
     }
   }
+  // Attach the most recently edited linked stage directions to the generated draft.
+  if (!pinned && !h3Ready) {
+    const notes=previsSegmentNotes(project,segment.id);
+    if(notes) prompt += "\n\n"+notes;
+  }
   // 负向规则
   if (ctxs.length) {
     const neg = compileNegative(ctxs[0]);
@@ -465,7 +474,7 @@ export async function readDirectorBibleSourceInput(project:DirectorProject,segme
   assertCurrent();const compiled=compileSegmentPrompt(project,segment,kind==='image'?'image-t2i':'video-t2v'),raw=await resolveSlotMedia(project,segment,assertCurrent);assertCurrent();
   const recipe=resolveRecipe(project,segment),tpl=recipe?.engine==='comfy'?useComfy.getState().templates.find(t=>t.id===recipe.templateId):undefined,supported=filterMediaBySupport(raw,directorReferenceSupport(recipe,tpl)),capped=constrainPictureCapacity(supported,referenceImageCapacity(recipe,tpl)),media=capped.media;
   if(shotBibleCanonical(raw?.snapshot??[])!==shotBibleCanonical(media?.snapshot??[])||pinned.slots.flatMap(s=>s.assetIds).length!==(media?.images.orderedAll.length??0))throw Error('本镜版本引用超出配方容量或未完整消费，未提交');
-  const prompt=composeRuntimePrompt(rewriteOmittedSpatialPictureRefs(compiled.prompt,capped.omittedPictureNumbers),[media?refsNoteFromSnapshot(media.snapshot,kind):'',capped.spatialTextNote]);
+  const prompt=composeRuntimePrompt(rewriteCapacityPictureRefs(compiled.prompt,capped),[media?refsNoteFromSnapshot(media.snapshot,kind):'',capped.spatialTextNote]);
   pinnedComfyMap(project,segment,media,prompt,kind);
   const mediaFingerprints:DirectorBibleTakeInput['mediaFingerprints']={images:[],videos:[],audios:[]};
   for(const [key,values]of [['images',media?.images.orderedAll??[]],['videos',media?.videos??[]],['audios',media?.audios??[]]] as const)for(const value of values){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));assertCurrent();mediaFingerprints[key].push(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join(''));}
@@ -478,7 +487,7 @@ export async function freezeDirectorBibleInput(project:DirectorProject,segment:D
   const remote=await preparePinnedRemote(project,segment,kind,source.prompt,source.media,signal,source.assertCurrent,frames);source.assertCurrent();
   return{manifest:pinManifest(project,segment,kind,source.prompt,source.media,source.mediaFingerprints,remote?.submission.proof),media:source.media,compiled:source.compiled,assertCurrent:source.assertCurrent,remote};
 }
-function unresolvedPinnedTake(t:DirectorTake){return !!t.bibleInput&&(t.status==='unknown'||['intent','accepted','unknown'].includes(t.bibleSubmission?.state??''));}
+function unresolvedPinnedTake(t:DirectorTake){return !!(t.bibleInput||t.bibleSubmission)&&(t.status==='unknown'||['intent','accepted','unknown'].includes(t.bibleSubmission?.state??''));}
 type PinnedFlight={mayHaveSubmitted:boolean;intentWriteStarted?:boolean;intentAcknowledged?:boolean;job?:AgentProviderJob;remoteJob?:NonNullable<DirectorTake['bibleSubmission']>['remoteProviderJob'];remoteCard?:ModelCard;remoteProof?:DirectorBibleTakeInput['remoteRequest'];remoteTerminal?:NonNullable<DirectorTake['bibleSubmission']>['remoteTerminal'];intentAt?:number;abort:AbortController;terminal?:NonNullable<DirectorTake['bibleSubmission']>['terminal']};
 const activePinnedFlights=new Set<PinnedFlight>();
 const pinnedTakeOwners=new Map<string,PinnedFlight>();
@@ -721,7 +730,7 @@ export async function previewSegmentPrompt(project: DirectorProject, segment: Di
   const capped = constrainPictureCapacity(supported, referenceImageCapacity(recipe, tpl));
   const media = capped.media;
   const note = media ? refsNoteFromSnapshot(media.snapshot, "video") : "";
-  const runtimePrompt = rewriteOmittedSpatialPictureRefs(prompt, capped.omittedPictureNumbers);
+  const runtimePrompt = rewriteCapacityPictureRefs(prompt, capped);
   return composeRuntimePrompt(runtimePrompt, [note, capped.spatialTextNote]);
 }
 
@@ -857,9 +866,15 @@ export async function executeImageTake(
     const supportedMedia = filterMediaBySupport(injectedMedia, directorReferenceSupport(recipe, comfyTpl));
     const capped = constrainPictureCapacity(supportedMedia, referenceImageCapacity(recipe, comfyTpl));
     const media = capped.media;
+    const referenceWarnings: string[] = [];
+    if (capped.omittedImageLabels?.length) referenceWarnings.push(`图片入口已满，本次未投喂：${capped.omittedImageLabels.join("、")}；桥接帧优先保留，原参考槽不变`);
+    const support = directorReferenceSupport(recipe, comfyTpl);
+    if (!support.firstFrame && mediaRaw?.images.firstFrame) referenceWarnings.push("当前模板没有首帧入口，手动首帧本次未投喂；如需作为普通参考，请移到参考图区");
+    if (!support.lastFrame && mediaRaw?.images.lastFrame) referenceWarnings.push("当前模板没有尾帧入口，手动尾帧本次未投喂");
+    for (const warning of referenceWarnings) onSub?.(warning);
     // 前置引用说明：图N / 视频N / 音频N 编号与模型实际收到的素材顺序严格一致
     const refNote = media ? refsNoteFromSnapshot(media.snapshot, "image") : "";
-    const runtimePrompt = rewriteOmittedSpatialPictureRefs(prompt, capped.omittedPictureNumbers);
+    const runtimePrompt = rewriteCapacityPictureRefs(prompt, capped);
     const finalPrompt = composeRuntimePrompt(runtimePrompt, [refNote, capped.spatialTextNote]);
     let results: string[];
     let modelLabel: string;
@@ -917,7 +932,7 @@ export async function executeImageTake(
       assetId: asset.id,
       promptSnapshot: finalPrompt,
       recipeSnapshot: recipe,
-      paramSnapshot: recipe?.defaultParams,
+      paramSnapshot: { ...recipe?.defaultParams, ...(referenceWarnings.length ? { __referenceWarnings: referenceWarnings } : {}) },
       skillSnapshots: snapshots.length ? snapshots : undefined,
       slotSnapshot: media?.snapshot,
     });
@@ -987,7 +1002,13 @@ export async function executeVideoTake(
     const media = capped.media;
     // 前置引用说明：图N / 视频N / 音频N 编号与模型实际收到的素材顺序严格一致
     const refNote = media ? refsNoteFromSnapshot(media.snapshot, "video") : "";
-    const runtimePrompt = rewriteOmittedSpatialPictureRefs(prompt, capped.omittedPictureNumbers);
+    const referenceWarnings: string[] = [];
+    if (capped.omittedImageLabels?.length) referenceWarnings.push(`图片入口已满，本次未投喂：${capped.omittedImageLabels.join("、")}；桥接帧优先保留，原参考槽不变`);
+    const support = directorReferenceSupport(recipe, comfyTpl);
+    if (!support.firstFrame && mediaRaw?.images.firstFrame) referenceWarnings.push("当前模板没有首帧入口，手动首帧本次未投喂；如需作为普通参考，请移到参考图区");
+    if (!support.lastFrame && mediaRaw?.images.lastFrame) referenceWarnings.push("当前模板没有尾帧入口，手动尾帧本次未投喂");
+    for (const warning of referenceWarnings) onSub?.(warning);
+    const runtimePrompt = rewriteCapacityPictureRefs(prompt, capped);
     const finalPrompt = composeRuntimePrompt(runtimePrompt, [refNote, capped.spatialTextNote]);
     let videoUrl: string;
     let modelLabel: string;
@@ -1098,7 +1119,7 @@ export async function executeVideoTake(
       assetId: asset.id,
       promptSnapshot: finalPrompt,
       recipeSnapshot: recipe,
-      paramSnapshot: remoteParams ?? recipe?.defaultParams,
+      paramSnapshot: { ...(remoteParams ?? recipe?.defaultParams), ...(referenceWarnings.length ? { __referenceWarnings: referenceWarnings } : {}) },
       skillSnapshots: snapshots.length ? snapshots : undefined,
       slotSnapshot: media?.snapshot,
       requestedVideoSpec: resolvedSpec?.requested,
@@ -1144,6 +1165,7 @@ export function cancelBatch(): void {
 /** 在途生成的硬中断信号（「停止」按钮用）：与 batchAbort 分设——batchAbort 只在片段间断点生效，这个直接掐断在途的 ComfyUI 轮询等待 */
 let runAbort: AbortController | null = null;
 let batchRunning = false; // 批量重入锁（3.4）
+const activeBatchTakeIds = new Set<string>();
 
 /**
  * 停止按钮（硬停止）：立即中断在途生成 + 强停 ComfyUI（/interrupt + 清空排队）+ 清空显存内存（/free）。
@@ -1204,16 +1226,20 @@ export async function runBatch(
   excludeIds?: string[],
   signal?: AbortSignal,
 ): Promise<{ done: number; failed: number; cancelled: number }> {
-  const project = useDirector.getState().getById(projectId);
+  let project = useDirector.getState().getById(projectId);
   if (!project) return { done: 0, failed: 0, cancelled: 0 };
   // 重入锁（3.4）：快速双击/确认卡打开期间再点，绝不允许两个批次并存（模块级 AbortController 会被后批覆盖）
   signal?.throwIfAborted();
   if (batchRunning) throw new Error("已有批量生成在运行——请等它结束或先在任务中心取消");
   batchRunning = true;
   const batchFrameKeys=new Set<string>();
+  const batchTakeIds = new Set<string>();
+  let batchJob: ReturnType<typeof jobCenter.begin> | undefined;
   const stopOwnedBatch=()=>{batchAbort?.abort();runAbort?.abort();};
   signal?.addEventListener("abort",stopOwnedBatch,{once:true});
   try {
+  project = await prepareDirectorProjectRecipes(project);
+  signal?.throwIfAborted();
   const all = collectBatchTasks(project, op, selectedIds);
   const tasks = excludeIds?.length ? all.filter((t) => !excludeIds.includes(t.segment.id)) : all;
   if (!tasks.length) return { done: 0, failed: 0, cancelled: 0 };
@@ -1230,7 +1256,7 @@ export async function runBatch(
   for(const task of tasks){if(!task.segment.shots.some(sh=>sh.biblePins))continue;const pair=directorFramePair(project,task.segment,task.kind),frozen=pair?await readDirectorBibleSourceInput(project,task.segment,task.kind,signal):await freezeDirectorBibleInput(project,task.segment,task.kind,signal);if(pair)frameSourceIds.add(task.segment.id);signal?.throwIfAborted();const live=useDirector.getState().getById(projectId);if(!live||shotBibleCanonical({...live,updatedAt:undefined})!==frozenProject)throw Error('入队冻结期间原项目变化，未写新Take');if(frozen)pinnedInputs.set(task.segment.id,'sourceManifest' in frozen?frozen.sourceManifest:frozen.manifest);}
   // 3.4：H3 批量生成进统一任务中心（可观察 + 任务级取消——跑完当前段后停止，不掐正在提交的计费）
   const opLabel = op === "selected" ? "生成所选" : op === "missing" ? "补缺" : "重跑失败";
-  const job = jobCenter.begin({
+  const job = batchJob = jobCenter.begin({
     projectId,
     kind: "generate",
     label: `${opLabel} · ${tasks.length} 段`,
@@ -1248,6 +1274,8 @@ export async function runBatch(
     if(pinnedInputs.has(t.segment.id)){take.bibleInput=pinnedInputs.get(t.segment.id);take.promptSnapshot=take.bibleInput!.prompt;}
     if(frameSourceIds.has(t.segment.id)){const audit={schemaVersion:1 as const,state:'source-only' as const,at:Date.now(),entries:[]},key=pinnedTakeKey(projectId,t.segment.id,take.id);take.bibleFramePreparation=audit;directorFramePermits.set(key,{source:structuredClone(take.bibleInput!),takeSnapshot:shotBibleCanonical({...take,bibleFramePreparation:undefined}),audit:shotBibleCanonical(audit),used:false,budgetPassed:false});batchFrameKeys.add(key);}
     newTakesBySeg.set(t.segment.id, take);
+    batchTakeIds.add(take.id);
+    activeBatchTakeIds.add(take.id);
   }
   // 批量写入项目
   const scenes = project.scenes.map((s) => ({
@@ -1326,7 +1354,7 @@ export async function runBatch(
           curSeg = curProj?.scenes.flatMap((s) => s.segments).find((s) => s.id === t.segment.id);
           if (!curProj || !curSeg) break;
         }
-        onProgress?.(i, total, "准备空间接力…", { msg: needClip ? "提取稳定桥接帧与末尾 2 秒…" : "提取稳定桥接帧…" });
+        onProgress?.(i, total, "准备空间接力…", { msg: needClip ? "提取稳定桥接帧与末尾 2 秒…" : "提取稳定桥接帧（没有空余视频入口，不截末尾视频）…" });
         relayFrame = (await existingRelayFrame(curSeg, sourceTake.id, needClip)) ?? undefined;
         if (!relayFrame) {
           // 来源变化或已有素材损坏时先摘掉旧槽；提取失败也不能把旧段错误接到当前段。
@@ -1376,28 +1404,12 @@ export async function runBatch(
       }
     }
   }
-  // 取消后：仍未执行的（status 仍为 queued）Take 标 cancelled（P1-6 修复）
-  if (aborted) {
-    const curProj = useDirector.getState().getById(projectId);
-    if (curProj) {
-      // 本轮 batch 新建的 take id 集合
-      const batchTakeIds = new Set(Array.from(newTakesBySeg.values()).map((tk) => tk.id));
-      const scenes = curProj.scenes.map((s) => ({
-        ...s,
-        segments: s.segments.map((seg) => ({
-          ...seg,
-          takes: (seg.takes ?? []).map((tk) => {
-            // 只处理本轮 batch 创建的、状态仍是 queued 的（未执行）
-            if (batchTakeIds.has(tk.id) && !foreignTakeIds.has(tk.id) && tk.status === "queued") {
-              cancelled++;
-              return { ...tk, status: "cancelled" as const };
-            }
-            return tk;
-          }),
-        })),
-      }));
-      useDirector.getState().updateProject(projectId, { scenes });
-    }
+  // 无提交的排队占位恢复为待生成；相同清理也在 finally 覆盖异常和项目被删除等退出路径。
+  const remaining = useDirector.getState().getById(projectId);
+  if (remaining) {
+    const cleanup = recoverDirectorScenes(remaining, foreignTakeIds, batchTakeIds);
+    cancelled += cleanup.notStarted;
+    if (cleanup.changed) useDirector.getState().updateProject(projectId, { scenes: cleanup.scenes });
   }
   onProgress?.(total, total, "");
   batchAbort = null;
@@ -1406,8 +1418,17 @@ export async function runBatch(
   else if (failed) job.fail(`完成 ${done}/${total}，失败 ${failed}`);
   else job.done(`完成 ${done}/${total}`);
   return { done, failed, cancelled };
+  } catch (error) {
+    batchJob?.fail(error instanceof Error ? error.message : String(error));
+    throw error;
   } finally {
     // 无论中途抛什么（单段失败已内部消化，这里兜意外异常），重入锁必须释放
+    const remaining = useDirector.getState().getById(projectId);
+    if (remaining && batchTakeIds.size) {
+      const cleanup = recoverDirectorScenes(remaining, new Set(), batchTakeIds);
+      if (cleanup.changed) useDirector.getState().updateProject(projectId, { scenes: cleanup.scenes });
+    }
+    for (const id of batchTakeIds) activeBatchTakeIds.delete(id);
     signal?.removeEventListener("abort",stopOwnedBatch);
     batchAbort=null;runAbort=null;
     for(const key of batchFrameKeys)directorFramePermits.delete(key);
@@ -1423,26 +1444,17 @@ export function recoverInterruptedTasks(): number {
   let count = 0;
   const projects = useDirector.getState().projects;
   for (const proj of projects) {
-    let dirty = false;
-    const scenes = proj.scenes.map((s) => ({
-      ...s,
-      segments: s.segments.map((seg) => ({
-        ...seg,
-        takes: (seg.takes ?? []).map((t) => {
-          if(t.bibleInput&&(t.status==='running'||unresolvedPinnedTake(t))){
-            if(t.status==='unknown'&&t.bibleSubmission?.state==='unknown')return t;
-            count++;dirty=true;return {...t,status:'unknown' as const,error:'本镜上次提交/运行中断，保留原manifest与任务ID，结果未知待核对，不自动补跑',bibleSubmission:{...t.bibleSubmission,schemaVersion:1 as const,state:'unknown' as const,at:Date.now()}};
-          }
-          if (t.status === "running") {
-            dirty = true;
-            count++;
-            return { ...t, status: "error" as const, error: "上次运行中断（应用退出/崩溃）" };
-          }
-          return t;
-        }),
-      })),
-    }));
-    if (dirty) useDirector.getState().updateProject(proj.id, { scenes });
+    const recovered = recoverDirectorScenes(proj, activeBatchTakeIds);
+    if (!recovered.changed) continue;
+    count += recovered.interrupted + recovered.notStarted;
+    useDirector.getState().updateProject(proj.id, { scenes: recovered.scenes });
+    const summary = `上次有 ${recovered.interrupted} 段生成中断、${recovered.notStarted} 段未开始${recovered.notStarted ? "，未开始片段已恢复为待生成" : "，请核对原结果"}`;
+    useUi.getState().toast(summary, "info", { label: `查看「${proj.name}」`, run: () => {
+      if (!useDirector.getState().getById(proj.id)) return;
+      useDirectorCtx.getState().setSeg(null);
+      useDirectorCtx.getState().setCompare(null);
+      useUi.setState({ directorOpen: true, directorNodeId: proj.nodeId, directorProjectId: proj.id });
+    } });
   }
   return count;
 }

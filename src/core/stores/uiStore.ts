@@ -11,6 +11,22 @@ import type { CaptionSpec, CaptionResult } from "../imageCaption";
 
 export type Toast = { id: string; msg: string; type: "info" | "ok" | "err"; action?: {label:string; run:()=>void}; runId?:string };
 
+export type SettingsHighlight = {
+  engineId: string;
+  reason?: string;
+  nonce: number;
+  returnAction?: () => void;
+};
+
+export type OpenSettingsOptions = {
+  highlightEngineId?: string;
+  reason?: string;
+  returnAction?: () => void;
+};
+
+// 同一毫秒内的连续跳转也要触发新的高亮。
+let lastSettingsHighlightNonce = 0;
+
 /** n 等分的内部切割线位置（归一化，不含 0/1）——宫格切分「重置均分」与默认值共用 */
 export const evenSplit = (n: number) => Array.from({ length: Math.max(0, n - 1) }, (_, i) => (i + 1) / n);
 
@@ -20,7 +36,17 @@ export type ErrLogItem = { id: string; time: number; source: string; message: st
 /** 节点图片直接编辑会话（悬浮工具条「编辑」进入）：crop=裁剪；inpaint=局部重绘；mark=标记并合成；gridsplit=宫格切分 */
 export type MediaEditState = {
   nodeId: string;
-  mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption";
+  mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption" | "blurSharpen";
+  /** 模糊锐化：参数只在会话记忆，不改原节点。 */
+  filterMode?: 'blur' | 'sharpen';
+  blurRadius?: number;
+  sharpenAmount?: number;
+  filterSessionId?: string;
+  filterSource?: string;
+  filterDragging?: boolean;
+  filterCompare?: boolean;
+  filterError?: string;
+  filterPreviewBusy?: boolean;
   /** caption：只在当前编辑会话保留本地预览，不写入全局设置。 */
   caption?: CaptionSpec;
   captionPreview?: CaptionResult;
@@ -68,9 +94,9 @@ const runningMediaEdits=new Map<string,MediaEditState>();
 let mediaEditMemory: Partial<MediaEditState> = {};
 function rememberMediaEdit(me: MediaEditState) {
   if(Object.values(useRunTasks.getState().tasks).some(t=>t.nodeId===me.nodeId))runningMediaEdits.set(me.nodeId,me);
-  const { tool, brush, modelId, preserveInpaint, preserveOutpaint, channel, markTool, markColor, markOpacity, mode, gridRows, gridCols } = me;
+  const { tool, brush, modelId, preserveInpaint, preserveOutpaint, channel, markTool, markColor, markOpacity, mode, gridRows, gridCols, filterMode, blurRadius, sharpenAmount } = me;
   // 不持有大尺寸蒙版或标记 dataURL。
-  mediaEditMemory = { tool, brush, modelId, preserveInpaint, preserveOutpaint, channel, markTool, markColor, markOpacity, mode, gridRows, gridCols };
+  mediaEditMemory = { tool, brush, modelId, preserveInpaint, preserveOutpaint, channel, markTool, markColor, markOpacity, mode, gridRows, gridCols, filterMode, blurRadius, sharpenAmount };
 }
 
 export type AddMenuState = {
@@ -82,6 +108,9 @@ export type AddMenuState = {
   screenY: number;
   /** 从某个输出拖线松手时：来源节点，用于自动连线 */
   sourceNode?: string;
+  /** 拖线时冻结多选和画布归属，菜单期间改选区不改变这次连线。 */
+  sourceNodes?: string[];
+  sourceBoardId?: string;
   sourcePort?: "text" | "image" | "video" | "audio";
 } | null;
 
@@ -180,7 +209,9 @@ type UiState = {
   setAgentOpen: (v: boolean) => void;
   setGenPanelSuppressed: (v: boolean) => void;
   setGalleryOpen: (v: boolean) => void;
-  openSettings: (tab?: string) => void;
+  settingsHighlight: SettingsHighlight | null;
+  clearSettingsHighlight: () => void;
+  openSettings: (tab?: string, options?: OpenSettingsOptions) => void;
   closeSettings: () => void;
   openOnboarding: () => void;
   closeOnboarding: () => void;
@@ -199,7 +230,7 @@ type UiState = {
   toggleTool: () => void;
   setGroupDraw: (v: boolean) => void;
   /** 进入节点图片直接编辑（同一时刻仅一个会话；重复进入同节点同模式 = 无操作） */
-  openMediaEdit: (nodeId: string, mode: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption") => void;
+  openMediaEdit: (nodeId: string, mode: MediaEditState["mode"]) => void;
   patchMediaEdit: (p: Partial<MediaEditState>) => void;
   closeMediaEdit: () => void;
   setLayerEditorNodeId: (id: string | null) => void;
@@ -223,7 +254,7 @@ export const useUi = create<UiState>((set) => ({
       else if(task.editView==='assistant')set({agentOpen:true,galleryOpen:false});
       else if(task.editView==='skills')set({skillMgrOpen:true});
       else if(task.editView==='errors')set({errlogOpen:true,errlogUnread:0});
-      else if(task.editView)set({settingsOpen:true,settingsTab:task.editView});
+      else if(task.editView)useUi.getState().openSettings(task.editView);
       else void import('../studio/jobCenter').then(({useJobCenter})=>useJobCenter.getState().setPanelOpen(true));
     }
   },
@@ -232,6 +263,7 @@ export const useUi = create<UiState>((set) => ({
   galleryOpen: false,
   settingsOpen: false,
   settingsTab: "models",
+  settingsHighlight: null,
   onboardingOpen: false,
   settingsProviderCreate: false,
   sideEditorOpen: false,
@@ -286,9 +318,19 @@ export const useUi = create<UiState>((set) => ({
   setGenPanelSuppressed: (v) =>
     set((s) => (s.genPanelSuppressed === v ? s : { genPanelSuppressed: v })),
   setGalleryOpen: (v) => set({ galleryOpen: v, ...(v ? { agentOpen: false } : {}) }),
-  openSettings: (tab) => set({ settingsOpen: true, ...(tab ? { settingsTab: tab } : {}) }),
-  closeSettings: () => set({ settingsOpen: false, sideEditorOpen: false, settingsProviderCreate: false }),
-  openOnboarding: () => set({ onboardingOpen: true, settingsOpen: false, sideEditorOpen: false, errlogOpen: false }),
+  openSettings: (tab, options) => set({
+    settingsOpen: true,
+    ...(tab ? { settingsTab: tab } : {}),
+    settingsHighlight: options?.highlightEngineId ? {
+      engineId: options.highlightEngineId,
+      reason: options.reason,
+      returnAction: options.returnAction,
+      nonce: lastSettingsHighlightNonce = Math.max(Date.now(), lastSettingsHighlightNonce + 1),
+    } : null,
+  }),
+  clearSettingsHighlight: () => set({ settingsHighlight: null }),
+  closeSettings: () => set({ settingsOpen: false, settingsHighlight: null, sideEditorOpen: false, settingsProviderCreate: false }),
+  openOnboarding: () => set({ onboardingOpen: true, settingsOpen: false, settingsHighlight: null, sideEditorOpen: false, errlogOpen: false }),
   closeOnboarding: () => set({ onboardingOpen: false }),
   setSideEditorOpen: (v) => set({ sideEditorOpen: v }),
   setTemplateMgr: (v, editId) => set({ templateMgrOpen: v, templateMgrEdit: v ? (editId ?? null) : null }),
@@ -329,6 +371,7 @@ export const useUi = create<UiState>((set) => ({
         mediaEdit: {
           nodeId,
           mode,
+          ...(mode === "blurSharpen" ? { filterMode: previous.filterMode ?? "blur", blurRadius: previous.blurRadius ?? 8, sharpenAmount: previous.sharpenAmount ?? 60, filterSessionId: uid(), filterCompare: false, filterDragging: false } : {}),
           ...(mode === "caption" ? { caption: { text: "", position: "bottom" as const, size: "auto" as const, color: "#ffffff", strokeColor: "#000000", strokeWidth: .14, font: "auto", bold: true } } : {}),
           tool: previous.tool === "rect" || previous.tool === "ellipse" || previous.tool === "eraser" ? previous.tool : "brush",
           brush: previous.brush ?? 64,

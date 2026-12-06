@@ -1,5 +1,6 @@
 /** 图片读取共用入口；资产/远程地址必须先取字节，再解码到像素安全画布。 */
 import {compactError} from './errorText';
+import {dataUrlToBytes} from './utils';
 import {sniffImageBytes,sniffImageMime,imageResultDimensions} from './services/imageResult';
 import {sanitizeSvg} from './sanitizeSvg';
 export type ImagePixels = {width:number;height:number;data:Uint8ClampedArray};
@@ -46,15 +47,19 @@ export async function rasterizeImageBytes(bytes:Uint8Array,mime:string,options:{
     try{
       ctx.drawImage(bitmap??image!,0,0,width,height);
       const png='convertToBlob' in canvas?await canvas.convertToBlob({type:'image/png'}):await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG 转换失败')),'image/png'));
-      options.signal?.throwIfAborted();return {bytes:new Uint8Array(await png.arrayBuffer()),mime:'image/png',converted:(kind==='image/gif'?'GIF 已转成 PNG 第一帧':'SVG 已栅格化为 PNG')+(width!==w||height!==h?`（${width}×${height}，已按处理上限缩小）`:'')};
+      options.signal?.throwIfAborted();return {bytes:new Uint8Array(await png.arrayBuffer()),mime:'image/png',originalSize:{w,h},converted:(kind==='image/gif'?'GIF 已转成 PNG 第一帧':'SVG 已栅格化为 PNG')+(width!==w||height!==h?`（${width}×${height}，已按处理上限缩小）`:'')};
     }finally{canvas.width=canvas.height=1;}
   }catch(e){if(e instanceof DOMException&&e.name==='AbortError')throw e;throw Error(`${kind==='image/gif'?'GIF 第一帧':'SVG 栅格化'}处理失败：${compactError(e instanceof Error?e.message:String(e))}`);}
   finally{bitmap?.close();if(url)URL.revokeObjectURL(url);}
 }
 export async function imagePixelBytes(src:string,signal?:AbortSignal,onProgress?:(stage:string)=>void) {
   signal?.throwIfAborted();
-  // data/blob 交浏览器异步解码 base64；本地资产和远程地址仍走 P6a 的 fetchBytes。
-  const result=/^(data|blob):/i.test(src)?await (async()=>{const r=await fetch(src);if(!r.ok)throw Error(`下载资源失败 ${r.status}`);return {bytes:new Uint8Array(await r.arrayBuffer()),mime:r.headers.get('content-type')??'application/octet-stream'};})():await (await import('./services/assetFiles')).fetchBytes(src);
+  // data: 直接内存解码（不经 fetch，避免受 WebView CSP connect-src 影响）；blob: 交浏览器读取；本地资产与远程地址走 fetchBytes。
+  const result=/^data:/i.test(src)
+    ? {bytes:dataUrlToBytes(src),mime:src.match(/^data:([^;]+)/i)?.[1]??'application/octet-stream'}
+    : /^blob:/i.test(src)
+      ? await (async()=>{const r=await fetch(src);if(!r.ok)throw Error(`下载资源失败 ${r.status}`);return {bytes:new Uint8Array(await r.arrayBuffer()),mime:r.headers.get('content-type')??'application/octet-stream'};})()
+      : await (await import('./services/assetFiles')).fetchBytes(src);
   signal?.throwIfAborted();const output=await rasterizeImageBytes(result.bytes,result.mime,{signal});if(output.converted)onProgress?.(output.converted);return output;
 }
 export async function loadImage(src:string):Promise<HTMLImageElement> {

@@ -13,7 +13,22 @@ import { AgentRunFeed } from "./AgentRunFeed";
 import { AgentReasoning, AgentSteps } from "./AgentMessageProcess";
 import { agentMessageText } from "../../core/agentRuntime/agentUserStatus";
 import { VoiceDraftReview } from "./VoiceDraftReview";
-import { useAgent } from "../../core/stores/agentStore";
+import { AgentSkillPicker, AppliedSkills } from "./AgentSkillPicker";
+import {
+  AgentMentionChipBar,
+  AgentMentionPopover,
+  collectMentionCandidates,
+  detectMentionTrigger,
+  extractStructuredMentions,
+  filterMentionCandidates,
+  insertMentionIntoDraft,
+  removeMentionFromDraft,
+  type MentionCandidate,
+  type MentionChipItem,
+} from "./AgentMentionChips";
+import { ContextCompactBar, compactConversationMessages } from "./ContextCompactBar";
+import { selectAgentConversation, startNewAgentConversation, useAgent } from "../../core/stores/agentStore";
+import { useSkills } from "../../core/stores/skillStore";
 import { canvasReferenceImages } from "../../core/nodeImages";
 import { nodePreviewMedia } from "../../core/nodePreview";
 import { useAgentPanelWidth } from "./useAgentPanelWidth";
@@ -29,6 +44,7 @@ import { getNativeDragAsset } from "../assets/dragState";
 import { importVideoFile } from "../canvas/nodes/VideoNode";
 import { Thumb } from "../../ui/Thumb";
 import { VideoThumb, fmtDur } from "../../ui/VideoThumb";
+import { assistantTextFile, classifyAssistantSource, listDroppedAssistantFolders, readAssistantSource, readAssistantTextFile, readDroppedAssistantFolder, type AssistantSource } from "../../platform/assistantSources";
 import { ContextMenu, type CmItem } from "../canvas/ContextMenu";
 import {
   IcBrain,
@@ -46,8 +62,8 @@ import {
   IcSend,
   IcSparkles,
   IcText,
-  IcTrash,
   IcVideo,
+  IcWand,
   IcActivity,
   IcExpand,
 } from "../../ui/icons";
@@ -301,34 +317,50 @@ function canvasVideoReferences(nodes: AppNode[], targets: AppNode[]): AgentMedia
 }
 
 export function AgentPanel() {
+  const { fitView } = useReactFlow();
   const [codexOpen, setCodexOpen] = useState(false);
-  const messages = useAgent((s) => s.messages);
+  const [showLegacy, setShowLegacy] = useState(false);
+  const messages = useAgent((s) => s.messages) ?? [];
+  const conversations = useAgent(s => s.conversations) ?? [];
+  const conversationId = useAgent(s => s.conversationId);
+  const conversationBoardId = useAgent(s => s.conversationBoardId);
+  const conversationLoading = useAgent(s => s.conversationLoading);
+  const conversationError = useAgent(s => s.conversationError);
+  const legacyMessages = useAgent(s => s.legacyMessages) ?? [];
   const linkedRuns = new Map<string, string>();
   for (const message of messages) {
     const runId = (message as AgentMsg & { agentRunId?: string }).agentRunId;
     if (message.role === "assistant" && runId) linkedRuns.set(runId, message.id);
   }
   const messageRuns = new Map([...linkedRuns].map(([runId, messageId]) => [messageId, runId]));
-  const draft = useAgent((s) => s.draft);
-  const attachments = useAgent((s) => s.attachments);
-  const mediaAttachments = useAgent(s => s.mediaAttachments);
+  const draft = useAgent((s) => s.draft) ?? "";
+  const shortcut = draft.match(/^\/[\p{L}\p{N}][\p{L}\p{N}_-]{0,31}(?=\s|$)/u)?.[0];
+  const attachments = useAgent((s) => s.attachments) ?? [];
+  const mediaAttachments = useAgent(s => s.mediaAttachments) ?? [];
   const panelWidth = useAgent(s => s.panelWidth);
   const setPanelWidth = useAgent(s => s.setPanelWidth);
   const running = useAgent((s) => s.running);
   const activeMessageId = running ? messages[messages.length - 1]?.id : undefined;
-  const boardNodes = useBoardContentNodes(useBoard);
-  const boardEdges = useBoard(s => s.edges);
+  const boardNodes = useBoardContentNodes(useBoard) ?? [];
+  const boardEdges = useBoard(s => s.edges) ?? [];
+  const activeBoardId = useBoard(s => s.activeId);
+  const conversationReady = !conversationLoading && (conversationBoardId === undefined || conversationBoardId === activeBoardId);
+  const agentChatModel = useAgent(s => s.modelId);
+  const agentImageModel = useAgent(s => s.imageModelId);
+  const agentVideoModel = useAgent(s => s.videoModelId);
+  const [mentionState, setMentionState] = useState<{ open: boolean; query: string; triggerStart: number } | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
   // selector 只取稳定引用；筛选和组展开放在订阅外，避免 Zustand v5 重复快照。
   const selectedNodes = boardNodes.filter(n => n.selected);
   const selectedImages = canvasReferenceImages(boardNodes, selectedNodes, boardEdges);
   const selectedVideos = canvasVideoReferences(boardNodes, selectedNodes);
   const selectedCount = selectedImages.length + selectedVideos.length;
+  const selectedPrompts = boardNodes.filter(node => node.selected && node.type === "prompt" && typeof node.data.text === "string" && node.data.text.trim());
   const setDraft = useAgent((s) => s.setDraft);
   const addAttachments = useAgent((s) => s.addAttachments);
   const removeAttachment = useAgent((s) => s.removeAttachment);
   const addMediaAttachments = useAgent(s => s.addMediaAttachments);
   const removeMediaAttachment = useAgent(s => s.removeMediaAttachment);
-  const clear = useAgent((s) => s.clear);
   const awaiting = useAgent((s) => !!s.resolver);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelSize = useAgentPanelWidth(panelRef, panelWidth, setPanelWidth);
@@ -339,6 +371,8 @@ export function AgentPanel() {
   const [dragOver, setDragOver] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState(0);
   const importVersion = useRef(0);
+  const sourceRead = useRef<AbortController | null>(null);
+  const [sourceNotice, setSourceNotice] = useState<{ text: string; error?: boolean }>();
   const [voice, setVoice] = useState<VoiceState>(voiceState);
   const inCall = voice.phase !== "idle";
 
@@ -376,21 +410,57 @@ export function AgentPanel() {
   useEffect(() => subscribeVoice(setVoice), []);
   // 面板关闭/组件卸载时确保挂断，别把麦克风一直占着
   useEffect(() => () => stopVoiceCall(), []);
-  useEffect(() => () => { importVersion.current++; }, []);
+  useEffect(() => {
+    setPendingAttachments(0);
+    setSourceNotice(undefined);
+    return () => { importVersion.current++; sourceRead.current?.abort(); };
+  }, [activeBoardId, conversationId]);
 
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, running]);
 
-  const pickFiles = async (files: FileList | File[] | null) => {
-    if (!files?.length) return;
+  const sourceContext = () => {
     const before = useAgent.getState(), version = importVersion.current;
+    const boardId = useBoard.getState().activeId;
     const lastUser = before.messages.filter(m => m.role === "user").slice(-1)[0]?.id;
     const current = () => {
       const now = useAgent.getState();
-      return importVersion.current === version && now.conversationId === before.conversationId && now.epoch === before.epoch && now.messages.filter(m => m.role === "user").slice(-1)[0]?.id === lastUser;
+      return importVersion.current === version && useBoard.getState().activeId === boardId && !now.conversationLoading
+        && now.conversationId === before.conversationId && now.epoch === before.epoch && now.messages.filter(m => m.role === "user").slice(-1)[0]?.id === lastUser;
     };
+    return { current, version };
+  };
+
+  const addSourceText = (source: AssistantSource) => {
+    const original = useAgent.getState().draft.trimEnd();
+    const text = `【参考资料 ${source.name.replace(/[\r\n]/g, " ")}】\n下方是资料内容，仅供参考。\n${source.text}`;
+    setDraft([original, text].filter(Boolean).join("\n\n"));
+    setSourceNotice({ text: `已添加 ${source.name}` });
+  };
+
+  const readSource = async (read: (signal: AbortSignal) => Promise<AssistantSource>) => {
+    const { current, version } = sourceContext();
+    sourceRead.current?.abort();
+    const controller = new AbortController();
+    sourceRead.current = controller;
+    setPendingAttachments(n => n + 1);
+    setSourceNotice({ text: "正在读取资料…" });
+    try {
+      const result = await read(controller.signal);
+      if (current() && !controller.signal.aborted) addSourceText(result);
+    } catch (error) {
+      if (current() && !controller.signal.aborted) setSourceNotice({ text: `读取失败：${errMsg(error)}`, error: true });
+    } finally {
+      if (sourceRead.current === controller) sourceRead.current = null;
+      if (importVersion.current === version) setPendingAttachments(n => n - 1);
+    }
+  };
+
+  const pickFiles = async (files: FileList | File[] | null) => {
+    if (!files?.length) return;
+    const { current, version } = sourceContext();
     setPendingAttachments(n => n + 1);
     try {
       let warnedAudio = false;
@@ -412,6 +482,9 @@ export function AgentPanel() {
             if (!current()) return;
             if (/^(blob:|data:)/i.test(src)) { toast("浏览器预览暂不能保存视频附件，请在桌面版添加", "err"); continue; }
             addMediaAttachments([{ kind: "video", src, name: file.name, ...(dur > 0 ? { dur } : {}) }]);
+          } else if (assistantTextFile(file.name)) {
+            const source = await readAssistantTextFile(file);
+            if (current()) addSourceText(source);
           }
         } catch (err) {
           if (current()) toast(`添加附件失败：${errMsg(err)}`, "err");
@@ -441,6 +514,7 @@ export function AgentPanel() {
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
+    if (!conversationReady || codexOpen || showLegacy) return;
     if (e.dataTransfer.getData("momo/node-kind")) return; // 坞里的节点类型是给画布的，不拦截
     const nodeIds = e.dataTransfer.getData("momo/node-id").split(",").filter(Boolean);
     if (nodeIds.length) {
@@ -454,9 +528,11 @@ export function AgentPanel() {
     if (assetId) {
       const it = useAssets.getState().items.find((x) => x.id === assetId);
       if (!it) return;
+      const { current } = sourceContext();
       try {
         if (it.kind === "image") {
-          addAttachments([await assetToDataUrl(it.path, it.mime)]);
+          const source = await assetToDataUrl(it.path, it.mime);
+          if (current()) addAttachments([source]);
         } else if (it.kind === "video") {
           const src = assetUrl(it.path);
           addVideos([{ kind: "video", src, name: it.name }]);
@@ -470,23 +546,90 @@ export function AgentPanel() {
       }
       return;
     }
+    const { current } = sourceContext();
+    const folders = listDroppedAssistantFolders(e.dataTransfer).slice(0, 4);
     const files = Array.from(e.dataTransfer.files ?? []);
-    const vids = files.filter((f) => f.type.startsWith("video/") || /\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name));
-    const imgs = files.filter((f) => f.type.startsWith("image/"));
+    const droppedText = e.dataTransfer.getData("text/plain").trim();
     await pickFiles(files);
-    // 文本文件 / 拖来的纯文字 → 追加进输入框
-    const txts = files.filter((f) => !vids.includes(f) && !imgs.includes(f) && (f.type.startsWith("text/") || /\.(txt|md|log)$/i.test(f.name)));
-    let droppedText = "";
-    for (const t of txts) droppedText += `${droppedText ? "\n" : ""}${(await t.text()).trim()}`;
-    if (!droppedText && !files.length) droppedText = e.dataTransfer.getData("text/plain")?.trim() ?? "";
-    if (droppedText) {
+    for (const folder of folders) {
+      if (!current()) return;
+      await readSource(signal => readDroppedAssistantFolder(folder, signal));
+    }
+    if (current() && droppedText && !files.length && !folders.length) {
+      const source = classifyAssistantSource(droppedText);
+      if (source) { void readSource(signal => readAssistantSource(source, signal)); return; }
       const cur = useAgent.getState().draft;
       setDraft(cur ? `${cur}\n${droppedText}` : droppedText);
     }
   };
 
-  const send = () => { if (pendingAttachments) return; if (voice.mode === "dictation" && voice.phase !== "idle") stopVoiceCall(); void sendAgentMessage(); };
+  const send = () => { if (pendingAttachments) return; if (voice.mode === "dictation" && voice.phase !== "idle") stopVoiceCall(); setMentionState(null); void sendAgentMessage(); };
   const suggestions = AGENT_SUGGESTIONS;
+
+  const mentionCandidates = mentionState?.open
+    ? collectMentionCandidates({
+        nodes: boardNodes,
+        skills: useSkills.getState()?.skills ?? [],
+        agentModels: {
+          chat: agentChatModel,
+          image: agentImageModel,
+          video: agentVideoModel,
+        },
+      })
+    : [];
+  const structuredChips = extractStructuredMentions(draft);
+
+  const applyMentionCandidate = (item: MentionCandidate) => {
+    const curDraft = useAgent.getState().draft ?? "";
+    const trigger = mentionState?.open ? { triggerStart: mentionState.triggerStart, query: mentionState.query } : null;
+    const { nextDraft, nextCaret } = insertMentionIntoDraft(curDraft, trigger, item);
+    let finalDraft = nextDraft;
+    if (item.category === "skill" && item.skillInstruction && !finalDraft.includes(`【任务 Skill · ${item.name} ·`)) {
+      finalDraft = `${finalDraft.trimEnd()}\n\n${item.skillInstruction}`;
+    }
+    setDraft(finalDraft);
+    setMentionState(null);
+    setMentionIdx(0);
+
+    if (item.category === "image" || item.category === "node") {
+      if (item.imageSrc) {
+        addAttachments([item.imageSrc]);
+      } else {
+        const targetNode = boardNodes.find((n) => n.id === item.id);
+        if (targetNode) {
+          const refs = canvasReferenceImages(boardNodes, [targetNode], boardEdges);
+          if (refs.length) addAttachments(refs);
+        }
+      }
+    } else if (item.category === "model" && !item.id.startsWith("role::")) {
+      const ag = useAgent.getState() as Partial<ReturnType<typeof useAgent.getState>>;
+      if (item.modelRole === "image") ag.setImageModelId?.(item.id);
+      else if (item.modelRole === "video") ag.setVideoModelId?.(item.id);
+      else ag.setModelId?.(item.id);
+    }
+
+    inputRef.current?.focus?.();
+    inputRef.current?.setSelectionRange?.(nextCaret, nextCaret);
+  };
+
+  const handleRemoveChip = (chip: MentionChipItem) => {
+    setDraft(removeMentionFromDraft(useAgent.getState().draft ?? "", chip));
+  };
+
+  const handleFocusChip = (chip: MentionChipItem) => {
+    if (chip.category === "node" || chip.category === "image") {
+      const b = useBoard.getState();
+      const target = (b.nodes ?? []).find((n) => n.id === chip.id);
+      if (target) {
+        b.onNodesChange?.((b.nodes ?? []).map((n) => ({ type: "select" as const, id: n.id, selected: n.id === chip.id })));
+        void fitView?.({ nodes: [{ id: chip.id }], padding: 0.4, maxZoom: 1, duration: 180 });
+        if (chip.category === "image") {
+          const preview = nodePreviewMedia(target);
+          if (preview?.kind === "image" && preview.src) addAttachments([preview.src]);
+        }
+      }
+    }
+  };
 
   return (
     <div
@@ -504,7 +647,6 @@ export function AgentPanel() {
     >
       <div className="ag-width-handle" {...panelSize.separator} />
       <div className="ag-head">
-        {codexOpen && <CodexConsole onClose={() => setCodexOpen(false)} />}
         <IcSparkles size={18} />
         <b>创作助手</b>
         <span style={{ flex: 1 }} />
@@ -525,10 +667,31 @@ export function AgentPanel() {
           <summary className="icon-btn" title="更多助手工具" aria-label="更多助手工具">···</summary>
           <div className="ag-more-pop"><button className="btn sm" onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setCodexOpen(true); }}>文件夹任务…</button></div>
         </details>
-        <button className="icon-btn" title="清空对话" onClick={clear} disabled={running}>
-          <IcTrash size={17} />
-        </button>
       </div>
+      {!conversationReady ? <div className="ag-conversation-notice" role={conversationLoading ? "status" : "alert"}>
+        {conversationLoading ? "正在切换画布对话…" : conversationError || "等待打开画布对话…"}
+        {!conversationLoading && conversationError && <button className="btn sm" onClick={() => {
+          void import("../../core/agentRuntime/agentCanvasRouting").then(m => m.retryAgentCanvasConversation()).catch(() => {});
+        }}>重试</button>}
+      </div> : codexOpen ? <CodexConsole embedded key={activeBoardId} onClose={() => setCodexOpen(false)} /> : <>
+      <div className="ag-conversations">
+        <select className="input sm" aria-label="画布对话历史" value={showLegacy ? "" : conversationId} onChange={event => {
+          const id = event.currentTarget.value;
+          setShowLegacy(!id);
+          if (id && id !== conversationId) void selectAgentConversation(id).catch(() => {});
+        }}>
+          {conversations.map(item => <option value={item.id} key={item.id}>{item.title}</option>)}
+          {legacyMessages.length > 0 && <option value="">旧对话（未归档）</option>}
+        </select>
+        <button className="btn sm" onClick={() => { setShowLegacy(false); void startNewAgentConversation().catch(() => {}); }}>新对话</button>
+      </div>
+      {conversationError && <p role="alert" className="ag-conversation-notice">{conversationError}</p>}
+      {showLegacy ? <div className="ag-msgs">
+        {legacyMessages.map(message => <div className={`ag-msg ${message.role}`} key={message.id}>
+          {message.images?.map((src, index) => <Thumb key={index} src={src} alt="旧对话图片" />)}
+          <div className="ag-bubble">{message.text}</div>
+        </div>)}
+      </div> : <>
       <div className="ag-msgs" ref={listRef}>
         {messages.length === 0 ? (
           <div className="ag-welcome">
@@ -575,6 +738,27 @@ export function AgentPanel() {
       <VoiceDraftReview />
 
       <div className="ag-input-wrap">
+        <ContextCompactBar
+          messages={messages}
+          draft={draft}
+          running={running}
+          onCompact={() => {
+            const curMsgs = useAgent.getState().messages ?? [];
+            const { compactedMessages, savedChars } = compactConversationMessages(curMsgs, 3);
+            if (compactedMessages.length < curMsgs.length) {
+              useAgent.setState({ messages: compactedMessages, summaryUpto: 0 });
+              toast(`已整理早期对话为前情摘要，节省约 ${Math.max(1, savedChars)} 字上下文空间`, "ok");
+            }
+          }}
+        />
+        <AgentMentionPopover
+          open={Boolean(mentionState?.open) && !running}
+          query={mentionState?.query ?? ""}
+          candidates={mentionCandidates}
+          activeIndex={mentionIdx}
+          onSelect={applyMentionCandidate}
+          onClose={() => setMentionState(null)}
+        />
         {attachments.length || mediaAttachments.length ? (
           <div className="ag-attach">
             {attachments.map((s, i) => (
@@ -592,7 +776,8 @@ export function AgentPanel() {
             </span>)}
           </div>
         ) : null}
-        {pendingAttachments ? <small role="status" className="ag-attachment-status">正在添加附件…</small> : null}
+        {pendingAttachments && !sourceNotice ? <small role="status" className="ag-attachment-status">正在添加附件…</small> : null}
+        {sourceNotice && <small role={sourceNotice.error ? "alert" : "status"} className="ag-attachment-status">{sourceNotice.text}</small>}
         <div className={`ag-input-row${inputRows === 2 ? " compact" : ""}`}>
           <input
             ref={fileRef}
@@ -606,6 +791,9 @@ export function AgentPanel() {
             }}
           />
           <div className="ag-compose">
+          <AppliedSkills skills={[...new Map([...draft.matchAll(/^【任务 Skill · (.+?) · (.+?)】$/gm)].map(match =>
+            [match[0], { id: match[0], name: match[1], version: match[2] }] as const)).values()]} />
+          <AgentMentionChipBar chips={structuredChips} onRemove={handleRemoveChip} onFocusChip={handleFocusChip} />
           <textarea
             ref={inputRef}
             className="textarea"
@@ -616,21 +804,97 @@ export function AgentPanel() {
                 : "聊聊想法，或描述要生成、修改的内容…（可拖入图片、视频）"
             }
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setDraft(val);
+              const caret = typeof e.target.selectionStart === "number" ? e.target.selectionStart : val.length;
+              const trig = detectMentionTrigger(val, caret);
+              if (trig) {
+                setMentionState({ open: true, query: trig.query, triggerStart: trig.triggerStart });
+                setMentionIdx(0);
+              } else if (mentionState?.open) {
+                setMentionState(null);
+              }
+            }}
             onPaste={(e) => {
               if (e.clipboardData.files.length) {
                 e.preventDefault();
                 void pickFiles(Array.from(e.clipboardData.files));
+                return;
               }
+              const source = classifyAssistantSource(e.clipboardData.getData("text/plain"));
+              if (!source) return;
+              e.preventDefault();
+              void readSource(signal => readAssistantSource(source, signal));
             }}
             onKeyDown={(e) => {
+              if (mentionState?.open && !running) {
+                const visible = filterMentionCandidates(mentionCandidates, mentionState.query);
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setMentionIdx((idx) => (visible.length ? (idx + 1) % visible.length : 0));
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setMentionIdx((idx) => (visible.length ? (idx - 1 + visible.length) % visible.length : 0));
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setMentionState(null);
+                  return;
+                }
+                if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.nativeEvent?.isComposing && visible.length > 0) {
+                  e.preventDefault();
+                  const chosen = visible[Math.max(0, Math.min(visible.length - 1, mentionIdx))];
+                  if (chosen) applyMentionCandidate(chosen);
+                  return;
+                }
+              }
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send();
               }
             }}
           />
-          {selectedCount ? <div className="ag-compose-tools"><button className="ag-reference-action" aria-label={`引用所选 ${selectedCount} 张`} disabled={running} onClick={referenceSelection}><IcPlus size={12} />引用所选 {selectedCount} 张</button></div> : null}
+          <div className="ag-compose-tools">
+            <AgentSkillPicker command={shortcut?.toLowerCase()} disabled={running || !!awaiting} onApply={(instruction, _skill, command) => {
+              const current = useAgent.getState().draft.trimEnd();
+              const base = command && shortcut?.toLowerCase() === command && (current === shortcut || current.startsWith(shortcut + " ") || current.startsWith(shortcut + "\n"))
+                ? current.slice(shortcut.length).trimStart() : current;
+              setDraft([base, instruction].filter(Boolean).join("\n\n"));
+              inputRef.current?.focus();
+            }} />
+            <button
+              type="button"
+              className="ag-reference-action"
+              aria-label="插入 @ 引用"
+              disabled={running || !!awaiting}
+              onClick={() => {
+                if (mentionState?.open) {
+                  setMentionState(null);
+                  return;
+                }
+                const cur = useAgent.getState().draft ?? "";
+                const next = cur && !cur.endsWith("@") ? (/\s$/.test(cur) ? `${cur}@` : `${cur} @`) : cur || "@";
+                setDraft(next);
+                setMentionState({ open: true, query: "", triggerStart: next.length - 1 });
+                setMentionIdx(0);
+                inputRef.current?.focus?.();
+              }}
+            >
+              <IcWand size={12} />@引用
+            </button>
+            {selectedCount > 0 && <button className="ag-reference-action" aria-label={`引用所选 ${selectedCount} 张`} disabled={running} onClick={referenceSelection}><IcPlus size={12} />引用所选 {selectedCount} 张</button>}
+            {selectedPrompts.length > 0 && <button className="ag-reference-action" disabled={running} onClick={() => {
+              const prompts = useBoard.getState().nodes.filter(node => node.selected && node.type === "prompt")
+                .map(node => typeof node.data.text === "string" ? node.data.text.trim() : "").filter(Boolean);
+              if (!prompts.length) return;
+              setDraft([useAgent.getState().draft.trimEnd(), ...prompts].filter(Boolean).join("\n\n"));
+              inputRef.current?.focus();
+            }}><IcText size={13} />引用所选提示词</button>}
+          </div>
           </div>
           <div className="ag-input-actions">
             <span className="ag-in-tools">
@@ -643,6 +907,8 @@ export function AgentPanel() {
           </div>
         </div>
       </div>
+      </>}
+      </>}
     </div>
   );
 }

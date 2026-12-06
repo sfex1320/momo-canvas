@@ -1,3 +1,4 @@
+import { StudioHelp } from "../shared/StudioHelp";
 import {useBackgroundSession} from '../../../core/backgroundSession';
 import { NumberInput } from "../../../ui/NumberInput";
 /**
@@ -184,6 +185,16 @@ export function MVStation({ project }: { project: DirectorProject }) {
     }
   };
 
+  const create = () => {
+    const next = createMvProject(project.id, `MV ${mvs.length + 1}`);
+    updateProject(project.id, { studioUi: { ...project.studioUi, station: "mv", mvId: next.id } });
+    setRegionSel(null);
+    setLrcText("");
+  };
+  if (!mv) return <section className="st-empty" style={{flex:1}}>
+    <IcMusic size={30}/><b>新建音乐短片</b><span>选择歌曲后，按音乐区间编排画面。</span>
+    <button className="st-btn primary" onClick={create}><IcPlus size={13}/>新建 MV</button>
+  </section>;
   return (
     <>
       {/* 左：歌曲 / 歌词 / 素材池 */}
@@ -197,10 +208,7 @@ export function MVStation({ project }: { project: DirectorProject }) {
           <button
             className="st-btn sm"
             style={{ marginLeft: "auto" }}
-            onClick={() => {
-              const m = createMvProject(project.id, `MV ${mvs.length + 1}`);
-              updateProject(project.id, { studioUi: { ...project.studioUi ?? { station: "h3" }, mvId: m.id } });
-            }}
+            onClick={create}
           >
             <IcPlus size={12} /> 新建
           </button>
@@ -216,8 +224,7 @@ export function MVStation({ project }: { project: DirectorProject }) {
             />
           </div>
         ) : null}
-        {mv ? (
-          <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="st-field">
               <label>歌曲（资产库音频）</label>
               <PopSelect
@@ -240,11 +247,11 @@ export function MVStation({ project }: { project: DirectorProject }) {
               <span className="st-hint">
                 {mv.analysis
                   ? `${mv.analysis.durationSec.toFixed(1)}s${mv.analysis.bpm ? ` · ≈${mv.analysis.bpm} BPM` : ""} · ${mv.analysis.sections?.length ?? 0} 段 · ${ready}/${mv.regions.length} 区间就绪`
-                  : "尚未分析——点顶部「分析音乐」探测时长/节拍/段落"}
+                  : "尚未分析"}
               </span>
             </div>
             <div className="st-field">
-              <label>歌词（LRC 粘贴或手填；进成片字幕）</label>
+              <label>歌词字幕（LRC）</label>
               <textarea
                 className="st-area"
                 rows={4}
@@ -262,15 +269,11 @@ export function MVStation({ project }: { project: DirectorProject }) {
                 <IcTrash size={12} /> 删除 MV
               </button>
             ) : null}
-          </div>
-        ) : (
-          <div className="st-empty"><b>新建一个 MV</b>选择歌曲 → 分析 → 绑图 → 逐区间生成。</div>
-        )}
+        </div>
       </DockPanel>
 
       {/* 中：波形 + 轨道（连续暗色 Stage） */}
-      {mv ? (
-        <section className="st-stage" style={{ flex: 1 }}>
+      <section className="st-stage" style={{ flex: 1 }}>
           <div className="st-panel-h">
             <IcMusic size={13} /> {mv.name}
             <SkillStationBadge project={project} context="studio.mv" />
@@ -391,10 +394,7 @@ export function MVStation({ project }: { project: DirectorProject }) {
               {playhead.toFixed(1)}s / {(mv.analysis?.durationSec ?? 0).toFixed(1)}s
             </span>
           </div>
-        </section>
-      ) : (
-        <div className="st-empty" style={{ flex: 1 }}><IcMusic size={30} /><b>新建 MV 项目开始</b></div>
-      )}
+      </section>
 
       {/* 右：区间检查器 */}
       <DockPanel className="mv-right" title="区间" projectId={project.id} widthKey="mvRight" width={project.studioUi?.panelWidths?.mvRight ?? 300}>
@@ -403,7 +403,7 @@ export function MVStation({ project }: { project: DirectorProject }) {
         ) : (
           <div className="st-empty">
             <b>选择一个视觉区间</b>
-            <span>在轨道上点选区间（或点 + 新建）；每段音乐可绑不同的图 / 角色 / 口型。</span>
+            <StudioHelp label="如何编排视觉区间">在轨道上选中或新增区间，再为这一段音乐绑定图片、角色或口型。</StudioHelp>
           </div>
         )}
         {/* 素材池：可点击追加到当前区间 */}
@@ -412,14 +412,14 @@ export function MVStation({ project }: { project: DirectorProject }) {
             <span className="st-hint">素材池（点图追加到当前区间）</span>
             <div className="ch-refs" style={{ marginTop: 6 }}>
               {imageAssets.slice(0, 18).map((a) => (
-                <div
+                <button type="button"
                   key={a.id}
                   className="ch-ref"
-                  title={a.name}
+                  aria-label={`添加参考图：${a.name}`} title={a.name}
                   onClick={() => patchRegion(project.id, mv.id, selRegion.id, { imageAssetIds: [...selRegion.imageAssetIds, a.id] })}
                 >
                   <Thumb src={assetUrl(a.path)} style={{ width: "100%", height: "100%" }} />
-                </div>
+                </button>
               ))}
             </div>
           </div>

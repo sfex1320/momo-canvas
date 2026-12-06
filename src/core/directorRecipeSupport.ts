@@ -1,6 +1,37 @@
 import { isAudioLoaderClass, isImageLoaderClass, isVideoLoaderClass } from "./services/comfy";
 import type { ComfyWfNode, DirectorRecipe } from "./types";
 
+/** 按真实生成节点和入口建立配方；没有视频加载器并不代表输出是图片。 */
+export function directorRecipeForTemplate(
+  tpl: { id: string; name: string; workflow: unknown },
+  id: string,
+): DirectorRecipe {
+  const nodes = Object.values(tpl.workflow as Record<string, ComfyWfNode>);
+  const imageNodes = nodes.filter((n) => isImageLoaderClass(n.class_type));
+  const videos = nodes.filter((n) => isVideoLoaderClass(n.class_type)).length;
+  const audios = nodes.filter((n) => isAudioLoaderClass(n.class_type)).length;
+  const namedFirst = imageNodes.some((n) => /首帧|first/i.test(n._meta?.title ?? ""));
+  const namedLast = imageNodes.some((n) => /尾帧|末帧|last|end/i.test(n._meta?.title ?? ""));
+  const h3 = /MiniMax[_ ]?H3|T2VA|I2VA|FL2VA|L2VA|REF2VA/i.test(tpl.name) || nodes.some((n) => /MiniMaxH3/i.test(n.class_type));
+  const reference = videos > 0 || /REF2VA|多参考/i.test(tpl.name) || nodes.some((n) => /MiniMaxH3ReferenceToVideo/i.test(n.class_type));
+  const videoOutput = reference || /T2VA|I2VA|FL2VA|L2VA|文生视频|图生视频/i.test(tpl.name) || nodes.some((n) => /MiniMaxH3.*ToVideo|SaveVideo|VideoCombine|CreateVideo/i.test(n.class_type));
+  const imageOutput = /文生图|\bt2i\b/i.test(tpl.name) || !videoOutput && !videos && !audios && nodes.some((n) => /SaveImage|PreviewImage/i.test(n.class_type));
+  const onlyLast = /(?<![FR])L2VA|仅尾帧/i.test(tpl.name);
+  const mode: DirectorRecipe["mode"] = imageOutput ? (imageNodes.length ? "i2i" : "t2i")
+    : reference ? "r2v" : onlyLast ? "l2v" : /T2VA|文生视频/i.test(tpl.name) || !imageNodes.length ? "t2v"
+    : namedLast || /FL2VA/i.test(tpl.name) ? "fl2v" : "i2v";
+  return {
+    id, name: tpl.name, engine: "comfy", output: imageOutput ? "image" : "video", mode, templateId: tpl.id,
+    capabilitySnapshot: {
+      firstFrame: !imageOutput && !reference && !onlyLast && (namedFirst || imageNodes.length > 0),
+      lastFrame: !imageOutput && !reference && (namedLast || onlyLast || mode === "fl2v" && imageNodes.length > 1),
+      referenceImages: mode === "r2v" || mode === "i2i" ? imageNodes.length : 0,
+      referenceVideos: videos, referenceAudio: audios, nativeAudio: !imageOutput && h3,
+    },
+    defaultParams: {},
+  };
+}
+
 /** 当前生成配方真正开放的五类参考入口。 */
 export type DirectorReferenceSupport = {
   firstFrame: boolean;

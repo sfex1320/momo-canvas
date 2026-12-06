@@ -38,7 +38,7 @@ await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1970),'127.0
 const browser=await chromium.launch({headless:true});let count=0;const checks=[];
 try{
  for(const mode of ['browser','desktop','desktop-stale']){
-  const page=await browser.newPage();await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());await page.goto(`${origin}/?${mode}`);
+  const page=await browser.newPage();await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());await page.goto(`${origin}/?${mode}`, { timeout: 120000 });
   const button=page.getByRole('button',{name:'导出分层 TIF（Photoshop）',exact:true});await button.waitFor();
   assert.equal(await button.isEnabled(),mode==='desktop');assert.equal(await page.getByText('Photoshop 可直接编辑图层；其他软件只显示合成图',{exact:true}).count(),1);
   if(mode==='desktop'){

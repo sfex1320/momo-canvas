@@ -1,0 +1,39 @@
+[package]
+name = "momo-local-bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dev-dependencies]
+roxmltree = "0.20"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff", "ico"] }
+png = "0.18.1"
+tiff = "0.11.3"
+vtracer = "0.6.5"
+hex = "0.4"
+bytes = "1"
+futures-util = "0.3"
+getrandom = "0.3"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+sysinfo = "0.37"
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Graphics_Dxgi","Win32_Graphics_Dxgi_Common","Win32_Graphics_Direct3D12","Win32_Graphics_Direct3D","Win32_System_LibraryLoader","Win32_System_Registry","Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_System_JobObjects","Win32_System_Threading","Win32_Security","Win32_System_Diagnostics_ToolHelp"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+opt-level = "s"

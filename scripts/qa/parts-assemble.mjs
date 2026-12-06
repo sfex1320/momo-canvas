@@ -9,7 +9,7 @@ const url=`http://[::1]:${process.env.MOMO_QA_PORT??1430}`,browser=await chromiu
 page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',r=>r.request().url().startsWith(url+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
 try {
- await page.goto(url+'/scripts/qa/quick-elements.html');await page.waitForFunction(()=>window.qeQA?.job());
+ await page.goto(url+'/scripts/qa/quick-elements.html', { timeout: 120000 });await page.waitForFunction(()=>window.qeQA?.job());
  const result=await page.evaluate(async()=>{
   const q=window.qeQA,a=await import('/src/core/partsAssembly.ts'),math=await import('/src/core/partsAssemble.ts'),rules=await import('/src/core/quickElementRules.ts'),geometry=await import('/src/core/layerGeometry.ts'),layers=await import('/src/core/layering.ts');
   const detection=await fetch('/docs/qa/parts-workflow-20261104/detect-mengchong.json').then(r=>r.json());

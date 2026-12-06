@@ -19,15 +19,31 @@ import {
   type Settings,
   type UnitPrice,
 } from "../types";
-import { loadJSON, saveJSON } from "../persist";
+import { loadJSON, loadJSONChecked, saveJSON } from "../persist";
 import { isTauri, uid } from "../utils";
 import { PROTO_PRESETS, presetProtoId } from "../protoPresets";
 import { useLocalGguf } from "./localGgufStore";
 import { useLocalAsr } from "./localAsrStore";
 import { toast } from "./uiStore";
-import { modelKey, splitModelKey } from "../modelKeys";
+import { modelKey, splitModelKey as splitLegacyKey } from "../modelKeys";
+import { cloudModelLabel, isCloudProvider, startCloudModelBridge, withCloudCatalog } from "../../platform/cloudModelBridge";
+import { isWebCloudApp } from "../../platform/env";
+
+export function splitModelKey(key?: string) {
+  // 自配服务商本身含有分隔符，后面的 user:: 才是模型标识的起点。
+  if (key?.startsWith("momo-user::")) {
+    const boundary = key.indexOf("::user::", "momo-user::".length);
+    return boundary < 0 ? { pid: key } : { pid: key.slice(0, boundary), model: key.slice(boundary + 2) };
+  }
+  return splitLegacyKey(key);
+}
+let cloudCards: Parameters<typeof withCloudCatalog>[1] | undefined;
+function runtimeSettings(s: Settings): Settings {
+  return cloudCards ? { ...s, models: withCloudCatalog(s.models, cloudCards) } : s;
+}
 import { flattenModelCard } from "../modelCards";
-export { modelKey, splitModelKey } from "../modelKeys";
+import { migrateGrsaiImageProtocols, normalizeProtocolBackups, restoreGrsaiProtocolBackup } from "../grsaiProtocolMigration";
+export { modelKey } from "../modelKeys";
 import { normalizeHotkeys } from "../hotkeys";
 import { normalizeProxyEndpoint } from "../proxyEndpoint";
 import { normalizeProxyCore, proxyCoreSecrets } from "../proxyCoreImport";
@@ -38,6 +54,7 @@ const KEY_ENC_PREFIX = "dpapi:";
 
 /** 落盘前把密钥和转发密码换成 DPAPI 密文（返回浅拷贝；加密失败保持明文） */
 async function encryptKeysForDisk(s: Settings): Promise<Settings> {
+  if (cloudCards || s.models.providers.some(p => isCloudProvider(p.id))) s = { ...s, models: withCloudCatalog(s.models, [], false) };
   if (!isTauri) return s; // 浏览器预览无 DPAPI：保持明文
   const { invoke } = await import("@tauri-apps/api/core");
   const enc = async (k: string) => {
@@ -114,7 +131,10 @@ function injectLocalGgufProviders(providers: ProviderCard[]): ProviderCard[] {
   const asr = useLocalAsr.getState().status;
   providers = providers.filter(p => p.id !== "local-asr");
   if (asr?.models.length) providers.push({ id: "local-asr", name: "本地语音识别 · 离线", baseUrl: "", apiKey: "", models: { asr: { protocol: "local-asr", models: asr.models.map(m => m.id) } } });
-  providers = [...providers.filter(p => p.id !== "codex-membership"), {id:"codex-membership",name:"Codex 会员 · 本机桥接",baseUrl:"",apiKey:"",models:{chat:{protocol:"codex",models:["codex-chat"]},image:{protocol:"codex",models:["codex-image"]}}}];
+  providers = providers.filter(p => p.id !== "codex-membership");
+  if (!isWebCloudApp) {
+    providers = [...providers, {id:"codex-membership",name:"Codex 会员 · 本机桥接",baseUrl:"",apiKey:"",models:{chat:{protocol:"codex",models:["codex-chat"]},image:{protocol:"codex",models:["codex-image"]}}}];
+  }
   const localModels = useLocalGguf.getState().models;
   if (!localModels.length) return providers;
   const chatModels = localModels.map((m) => m.name);
@@ -250,13 +270,16 @@ type SettingsState = {
   reorderProviders: (from: number, to: number) => void;
   /** 从导出的 JSON 恢复整套配置 */
   importSettings: (raw: unknown) => void;
+  /** 恢复迁移前的比例与档位；其他协议内容与凭据保持当前值。 */
+  restoreProtocolBackup: (protocolId: string) => void;
 };
 
 /** 任意来源的部分配置 → 规整为完整 Settings（缺项补默认，槽位/默认键规整为新结构） */
 function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings {
   if (!import.meta.env?.DEV) v = cleanMockSelections(v);
   const providers = normalizeProviders(v.models?.providers ?? []);
-  const protos = syncPresetProtocols(providers, v.customProtocols ?? []);
+  const migration = migrateGrsaiImageProtocols(providers, v.customProtocols ?? [], normalizeProtocolBackups(v.protocolBackups, providers));
+  const protos = syncPresetProtocols(providers, migration.protocols);
   return {
     onboarding: normalizeOnboarding(v.onboarding, providers, usage),
     codexAllowCredits: v.codexAllowCredits === true,
@@ -271,7 +294,7 @@ function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings 
     search: { ...DEFAULT_SETTINGS.search, ...(v.search ?? {}) },
     save: { ...DEFAULT_SETTINGS.save, ...(v.save ?? {}) },
     comfy: { ...DEFAULT_SETTINGS.comfy, ...(v.comfy ?? {}) },
-    theme: v.theme ?? "dark",
+    theme: v.theme ?? DEFAULT_SETTINGS.theme,
     cursorStyle: normalizeCursorStyle(v.cursorStyle),
     gpuBoost: v.gpuBoost ?? true,
     sound: { ...DEFAULT_SETTINGS.sound, ...(v.sound ?? {}) },
@@ -279,6 +302,7 @@ function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings 
     // 兼容旧快捷方式；网站与系统图标字段从同一个归一化入口加载/导入。
     shortcuts: (v.shortcuts ?? []).filter(s=>s&&typeof s.path==="string"&&s.path.trim()).map(s=>({...s,kind:/^https?:\/\//i.test(s.path)?"website":s.kind==="folder"?"folder":"app",icon:typeof s.icon==="string"&&s.icon.startsWith("data:image/")?s.icon:undefined})),
     customProtocols: protos,
+    protocolBackups: migration.backups,
     // 稳定性/成本：浅合并默认值，老数据无这些键 → 拿全默认（submitMax=0 不重复扣费）
     retry: { ...DEFAULT_SETTINGS.retry, ...(v.retry ?? {}) },
     budget: { ...DEFAULT_SETTINGS.budget, ...(v.budget ?? {}) },
@@ -309,6 +333,7 @@ function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings 
           url: s.url.trim(),
           enabled: s.enabled !== false,
           headers: s.headers && typeof s.headers === "object" ? s.headers : undefined,
+          localHost: s.localHost && (["browser", "windows", "blender", "resolve"] as const).includes(s.localHost) ? s.localHost : undefined,
         })),
     },
     // 网络出口：浅合并默认值，老数据无此键 → 默认跟随系统代理
@@ -322,6 +347,7 @@ function normalize(v: Partial<Settings>, usage: OnboardingUsage = {}): Settings 
 
 function applyTheme(theme: Settings["theme"]) {
   document.documentElement.setAttribute("data-theme", theme);
+  try { localStorage.setItem("momo.theme.v1", theme); } catch { /* 禁用存储时忽略 */ }
 }
 
 /** 画布 GPU 加速开关 → 根元素 class（canvas.css 按 .gpu-boost 作用域生效） */
@@ -386,7 +412,7 @@ function migrateV1(old: LegacySettingsV1): Partial<Settings> {
   if (old.chat?.baseUrl || old.chat?.model)
     cards.push({ id: uid(8), role: "chat", name: "中转站 A", protocol: "openai", baseUrl: old.chat.baseUrl ?? "", apiKey: old.chat.apiKey ?? "", model: old.chat.model ?? "" });
   if (old.image?.baseUrl || old.image?.model)
-    cards.push({ id: uid(8), role: "image", name: "中转站 A", protocol: "openai", baseUrl: old.image.baseUrl ?? "", apiKey: old.image.apiKey ?? "", model: old.image.model ?? "", size: old.image.size ?? "1024x1024" });
+    cards.push({ id: uid(8), role: "image", name: "中转站 A", protocol: old.image.protocol ?? "openai", baseUrl: old.image.baseUrl ?? "", apiKey: old.image.apiKey ?? "", model: old.image.model ?? "", size: old.image.size ?? "1024x1024" });
   if (old.video?.baseUrl || old.video?.model)
     cards.push({ id: uid(8), role: "video", name: "中转站 A", protocol: (old.video.style as ModelCard["protocol"]) ?? "zhipu", baseUrl: old.video.baseUrl ?? "", apiKey: old.video.apiKey ?? "", model: old.video.model ?? "" });
   return {
@@ -394,7 +420,9 @@ function migrateV1(old: LegacySettingsV1): Partial<Settings> {
     search: { ...DEFAULT_SETTINGS.search, ...(old.search ?? {}) },
     save: { ...DEFAULT_SETTINGS.save, ...(old.save ?? {}) },
     comfy: { ...DEFAULT_SETTINGS.comfy, ...(old.comfy ?? {}) },
-    theme: old.theme ?? "dark",
+    theme: old.theme ?? DEFAULT_SETTINGS.theme,
+    customProtocols: old.customProtocols,
+    protocolBackups: old.protocolBackups,
   };
 }
 
@@ -411,7 +439,7 @@ void import("./logStore").then(({ registerSecretSource }) => {
 
 export const useSettings = create<SettingsState>((set, get) => {
   const commit = (next: Settings) => {
-    set({ settings: next });
+    set({ settings: runtimeSettings(next) });
     // 落盘前 API Key 转 DPAPI 密文（内存保持明文，运行期无感）
     void encryptKeysForDisk(next).then((disk) => saveJSON("settings.json", "v4", disk));
   };
@@ -453,7 +481,13 @@ export const useSettings = create<SettingsState>((set, get) => {
           }
         }
         // 加载后把 dpapi: 密文 Key 解回明文（换机器/用户解不开 → 保留密文 + toast 提示重填）
-        let final = (merged ? await decryptKeysFromDisk(merged) : null) ?? normalize(DEFAULT_SETTINGS, onboardingUsage);
+        let savedLocalTheme: Settings["theme"] | null = null;
+        try {
+          const t = localStorage.getItem("momo.theme.v1");
+          if (t === "light" || t === "dark" || t === "black") savedLocalTheme = t;
+        } catch { /* 忽略 */ }
+        let final = (merged ? await decryptKeysFromDisk(merged) : null) ?? normalize({ ...DEFAULT_SETTINGS, ...(savedLocalTheme ? { theme: savedLocalTheme } : {}) }, onboardingUsage);
+        if (!v4?.theme && savedLocalTheme) final = { ...final, theme: savedLocalTheme };
         // 首次没有任何 ASR 默认时，可直接使用已在本机安装的模型；不改已有网络/本地选择。
         await useLocalAsr.getState().init();
         const localAsrModels = useLocalAsr.getState().status?.models ?? [];
@@ -463,10 +497,19 @@ export const useSettings = create<SettingsState>((set, get) => {
         applyTheme(final.theme);
         applyCursorStyle(final.cursorStyle);
         applyGpu(final.gpuBoost);
-        set({ settings: final, loaded: true });
-        if (adoptLocalAsr || !v4?.onboarding) commit(final);
+        set({ settings: runtimeSettings(final), loaded: true });
+        const protocolMigrated = final.protocolBackups?.some(b => {
+          const before = v4?.customProtocols?.find(p => p.id === b.protocolId);
+          const after = final.customProtocols.find(p => p.id === b.protocolId);
+          return before && after && before.submit.body !== after.submit.body;
+        });
+        if (adoptLocalAsr || !v4?.onboarding || protocolMigrated || JSON.stringify(v4?.protocolBackups ?? []) !== JSON.stringify(final.protocolBackups ?? [])) commit(final);
         // 每次启动写一份备份（同样加密落盘），任何升级/迁移出问题都能从备份找回
-        if (merged) void encryptKeysForDisk(final).then((d) => saveJSON("settings.backup.json", "v4", d));
+        if (merged) void (async () => {
+          // 云端写入要求旧版本号，正常载入主设置时也要先读取备份的版本。
+          if (isWebCloudApp && !(await loadJSONChecked("settings.backup.json", "v4")).ok) return;
+          await saveJSON("settings.backup.json", "v4", await encryptKeysForDisk(final));
+        })().catch(() => { /* 其他窗口已更新备份时保留其内容。 */ });
       })()),
 
     importSettings: (raw) => {
@@ -476,6 +519,12 @@ export const useSettings = create<SettingsState>((set, get) => {
       applyCursorStyle(next.cursorStyle);
       applyGpu(next.gpuBoost);
       commit(next);
+    },
+
+    restoreProtocolBackup: (protocolId) => {
+      const s = get().settings;
+      const restored = restoreGrsaiProtocolBackup(s.customProtocols, s.protocolBackups ?? [], protocolId);
+      if (restored.protocols !== s.customProtocols) commit({ ...s, customProtocols: restored.protocols, protocolBackups: restored.backups });
     },
 
     update: (key, value) => {
@@ -546,6 +595,12 @@ export const useSettings = create<SettingsState>((set, get) => {
     },
   };
 });
+
+const stopCloudBridge = startCloudModelBridge(cards => {
+  cloudCards = cards;
+  useSettings.setState(state => ({ settings: runtimeSettings(state.settings) }));
+});
+if (stopCloudBridge) import.meta.hot?.dispose(stopCloudBridge);
 
 // 仅开发分支加载本机偏好和虚拟服务商；发行版不会打包对应模块。
 if (import.meta.env?.DEV) {
@@ -625,7 +680,7 @@ function selectModel(role: ModelRole, key?: string): { card: ModelCard | null; s
   if (!card) return { card: null, selection: { source: "none", ...(missing ? { missing } : {}) } };
   const codex = card.id === "codex-membership";
   const modelLabel = codex ? (role === "chat" ? "Codex 对话" : "Codex 生图")
-    : card.id === "local-asr" ? (useLocalAsr.getState().status?.models.find(m => m.id === card.model)?.name ?? card.model) : card.model;
+    : card.id === "local-asr" ? (useLocalAsr.getState().status?.models.find(m => m.id === card.model)?.name ?? card.model) : cloudModelLabel(p!, card.model) ?? card.model;
   return { card, selection: { key: modelKey(card.id, card.model), providerName: card.name, modelLabel, source, ...(missing ? { missing } : {}), ...(codex ? { codex: true } : {}) } };
 }
 

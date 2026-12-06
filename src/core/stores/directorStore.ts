@@ -14,6 +14,8 @@ import { migrateDirectorProjects, DIRECTOR_SCHEMA_VERSION } from "../directorMig
 import { DEFAULT_UI_STATE } from "../directorContext";
 import type { DirectorProject } from "../types";
 import { directorProjectSignature, directorAssetSignature } from "../directorDeliveryInputs";
+import { isWebCloudApp } from "../../platform/env";
+import { bindCloudSnapshot, requireCloudSpace } from "../../platform/cloudSession";
 
 type PersistShape = {
   projects: DirectorProject[];
@@ -41,6 +43,7 @@ type DirectorState = {
   patchSegment: (projectId: string, segmentId: string, patch: Partial<DirectorProject["scenes"][number]["segments"][number]>) => void;
   /** 删除项目 → 移入归档（不删素材） */
   archiveProject: (id: string) => void;
+  restoreArchived: (id: string) => DirectorProject | undefined;
   /** 彻底删除归档项目 */
   purgeArchived: (id: string) => void;
   /** 媒体工具偏好（渲染引擎找不到 ffmpeg 时由用户指定） */
@@ -99,6 +102,11 @@ function invalidateChangedDelivery(project: DirectorProject, previous?: Director
 
 function saveSnapshot(state: { projects: DirectorProject[]; archived: DirectorProject[]; mediaTool?: { ffmpegPath?: string; ffprobePath?: string } }) {
   const data = { projects: state.projects, archived: state.archived, mediaTool: state.mediaTool, schemaVersion: DIRECTOR_SCHEMA_VERSION };
+  if (isWebCloudApp) bindCloudSnapshot(data, requireCloudSpace());
+  return enqueueSnapshot(data);
+}
+
+function enqueueSnapshot(data: PersistShape) {
   const pending = saveChain.catch(() => {}).then(() => saveJSON("director-projects.json", "v1", data, { throwOnError: true }));
   saveChain = pending;
   return pending;
@@ -119,11 +127,12 @@ function persist(state: { projects: DirectorProject[]; archived: DirectorProject
     mediaTool: state.mediaTool,
     schemaVersion: DIRECTOR_SCHEMA_VERSION,
   } satisfies PersistShape;
+  if (isWebCloudApp) bindCloudSnapshot(data, requireCloudSpace());
   // 序号守卫（与 boardStore 同款）：saveJSON 是异步的，高频调用时慢的旧快照不能覆盖新快照。
   // 用 setTimeout(0) 让出微任务，等同步代码里可能触发的后续 persist 都 ++saveSeq 后再检查。
   setTimeout(() => {
     if (mySeq !== saveSeq) return; // 已有更新的保存发起，丢弃这一份
-    void saveSnapshot(data).catch(e => console.warn("[导演台] 保存失败", e));
+    void enqueueSnapshot(data).catch(e => console.warn("[导演台] 保存失败", e));
   }, 0);
 }
 
@@ -143,9 +152,10 @@ export const useDirector = create<DirectorState>((set, get) => ({
       // 按 nodeId 分组保留片段最多的一份，其余移入归档（可恢复，不删数据）
       const byNode = new Map<string, DirectorProject[]>();
       for (const p of projects) {
-        const list = byNode.get(p.nodeId) ?? [];
+        const key = p.nodeId ? JSON.stringify([p.boardId, p.nodeId]) : "";
+        const list = byNode.get(key) ?? [];
         list.push(p);
-        byNode.set(p.nodeId, list);
+        byNode.set(key, list);
       }
       const kept: DirectorProject[] = [];
       const dupArchived: DirectorProject[] = [];
@@ -171,7 +181,7 @@ export const useDirector = create<DirectorState>((set, get) => ({
 
   createProject: (nodeId, boardId, name) => {
     // 幂等（3.4）：同一画布节点只持有一个项目——历史非幂等曾造成重复项目（init 有去重迁移兜底）
-    const exist = get().projects.find((p) => p.nodeId === nodeId && p.boardId === boardId);
+    const exist = nodeId && get().projects.find((p) => p.nodeId === nodeId && p.boardId === boardId);
     if (exist) return exist;
     const now = Date.now();
     const project: DirectorProject = {
@@ -192,11 +202,11 @@ export const useDirector = create<DirectorState>((set, get) => ({
       workspaceMode: "pro",
       uiState: { ...DEFAULT_UI_STATE },
       postTimeline: { clipOverrides: {}, titleCards: [], subtitles: [], fit: "contain" },
-      // 3.0 工位态：新项目直接落在 H3 导演台（主工位）
+      // 新项目从剧本开始；已有项目继续使用上次选择的工位。
       scripts: [],
       mvProjects: [],
       imageStudio: {},
-      studioUi: { station: "h3", segId: null },
+      studioUi: { station: "scripts", segId: null },
       schemaVersion: DIRECTOR_SCHEMA_VERSION,
     };
     const projects = [project, ...get().projects];
@@ -243,6 +253,15 @@ export const useDirector = create<DirectorState>((set, get) => ({
     const archived = [proj, ...s.archived];
     set({ projects, archived });
     persist(get());
+  },
+
+  restoreArchived: (id) => {
+    const state=get(), saved=state.archived.find(p=>p.id===id);
+    if(!saved || state.projects.some(p=>p.id===id))return;
+    const occupied=saved.nodeId && state.projects.some(p=>p.nodeId===saved.nodeId && p.boardId===saved.boardId);
+    const restored=occupied ? {...saved,nodeId:"",boardId:""} : saved;
+    set({projects:[restored,...state.projects],archived:state.archived.filter(p=>p.id!==id)});
+    persist(get());return restored;
   },
 
   purgeArchived: (id) => {

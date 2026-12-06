@@ -19,6 +19,7 @@ globalThis.__partsTest={writes,invokes,dialogs,removes,board,save:opts=>{dialogs
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};globalThis.Image=Image;
 globalThis.ImageData=ImageData;
 const stubs={
+ './localEditLandingAssets':'export const collectLocalEditLanding=async()=>{};',
  './stores/localGgufStore':'export const useLocalGguf={getState:()=>({})};',
  './services/assetFiles':'export const assetsDir=async()=>"G:/fixture";',
  '@tauri-apps/api/path':'export const dirname=async p=>p.slice(0,p.lastIndexOf("/"));export const join=async(...p)=>p.join("/");',
@@ -26,7 +27,7 @@ const stubs={
  '@tauri-apps/plugin-dialog':'export const save=async opts=>globalThis.__partsTest.save(opts);',
  '@tauri-apps/plugin-fs':'export const writeFile=(...args)=>globalThis.__partsTest.write(...args);export const remove=path=>globalThis.__partsTest.remove(path);export const mkdir=()=>{};export const copyFile=()=>{throw Error("此夹具不附字体文件");};export const readFile=()=>{};',
  './stores/boardStore':'export const useBoard=globalThis.__partsTest.board;',
- './stores/uiStore':'export const toast=()=>{};',
+ './stores/uiStore':'export const toast=()=>{};export const pushError=()=>{};',
  './nodeEdit':'export const nodeMainImage=n=>n?.data.src;',
  './quickElements':'export const quickElementsBusy=()=>false;export const editQuickElements=()=>{throw Error("本测试不编辑草稿");};',
  './productionTools':'export const productionPrefs=async()=>({});export const productionRun=()=>{throw Error("禁止生产工具");};',

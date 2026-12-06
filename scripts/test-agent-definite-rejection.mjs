@@ -8,7 +8,7 @@ import { completeAgentUnusedModule, agentEvidenceDir } from './qa/agent-test-sup
 const root = process.cwd(), core = path.join(root, 'src/core');
 const require = createRequire(import.meta.url), ts = require('typescript');
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
-const cache = path.join(root, 'work/build-cache/stk3-n1');
+const cache = path.resolve(process.env.MOMO_QA_CACHE ?? path.join(root, 'work/build-cache/stk3-n1'));
 await fs.mkdir(cache, { recursive: true });
 const dir = await fs.mkdtemp(path.join(cache, 'definite-rejection-'));
 const originalFetch = globalThis.fetch, tests = [], q = {};

@@ -3,6 +3,9 @@
  */
 import type { CSSProperties, ReactNode } from "react";
 
+/** 模糊锐化：柔化圆弧与清晰折线组成独立手绘图标。 */
+export const IcBlurSharpen = (p: IconProps) => <I {...p}><path d="M10 4c-4 0-7 3-7 8s3 8 7 8M7 7c-2 1-2 3-2 5s0 4 2 5M13 4v16l8-8-8-8Z"/><path d="m16 9 3 3-3 3"/></I>;
+
 type IconProps = { size?: number; className?: string; style?: CSSProperties };
 
 /** 拆件蒙版：原创手绘轮廓，保持全局描边与主题颜色。 */
@@ -93,6 +96,18 @@ export const IcExpand = (p: IconProps) => (
   </I>
 );
 
+export const IcPromptExpand = ({ expanded, ...p }: IconProps & { expanded: boolean }) => (
+  <I {...p}>
+    {expanded
+      ? <path d="m3 3 6 6m0-5v5H4m17-6-6 6m0-5v5h5M3 21l6-6m-5 0h5v5m12 1-6-6m0 5v-5h5" />
+      : <path d="M9 9 3 3m0 5V3h5m7 6 6-6m-5 0h5v5M9 15l-6 6m0-5v5h5m7-6 6 6m-5 0h5v-5" />}
+  </I>
+);
+
+export const IcResizeCorner = (p: IconProps) => (
+  <I {...p}><path d="m5 19 14-14m-7 0h7v7M5 12v7h7" /></I>
+);
+
 /* 抠图：剪刀 + 主体轮廓 */
 export const IcScissors = (p: IconProps) => (
   <I {...p}>
@@ -134,6 +149,15 @@ export const IcUpscale = (p: IconProps) => (
     <circle cx="10.5" cy="10.5" r="6.8" />
     <path d="m15.4 15.4 5.1 5.1" />
     <path d="M10.5 13.8V8.6M8.1 10.7l2.4-2.4 2.4 2.4" />
+  </I>
+);
+
+/* 超分细节：像素网格与清晰度星芒，与本地放大分辨。 */
+export const IcSuperResolution = (p: IconProps) => (
+  <I {...p}>
+    <rect x="3.5" y="6.5" width="14" height="14" rx="2" />
+    <path d="M8.2 6.5v14M12.8 12v8.5M3.5 11.2H12M3.5 15.8h14" />
+    <path d="m18 2 1.2 3.3L22.5 6.5l-3.3 1.2L18 11l-1.2-3.3-3.3-1.2 3.3-1.2Z" />
   </I>
 );
 
@@ -244,7 +268,14 @@ export const IcFlow = (p: IconProps) => (
 export const IcGear = (p: IconProps) => (
   <I {...p}>
     <circle cx="12" cy="12" r="3.2" />
-    <path d="M12 2.8 13.5 5h2.6l.9 2.4 2.3 1.1-.4 2.6 1.6 2-1.6 2 .4 2.6-2.3 1.1-.9 2.4h-2.6L12 21.2 10.5 19H7.9L7 16.6l-2.3-1.1.4-2.6-1.6-2 1.6-2-.4-2.6L7 5.3 7.9 5h2.6L12 2.8Z" />
+    <path d="M10.65 2.65L13.35 2.65 13.82 5.25A6.99 6.99 0 0 1 15.49 5.94
+      L17.66 4.43L19.57 6.34 18.06 8.51A6.99 6.99 0 0 1 18.75 10.18
+      L21.35 10.65L21.35 13.35 18.75 13.82A6.99 6.99 0 0 1 18.06 15.49
+      L19.57 17.66L17.66 19.57 15.49 18.06A6.99 6.99 0 0 1 13.82 18.75
+      L13.35 21.35L10.65 21.35 10.18 18.75A6.99 6.99 0 0 1 8.51 18.06
+      L6.34 19.57L4.43 17.66 5.94 15.49A6.99 6.99 0 0 1 5.25 13.82
+      L2.65 13.35L2.65 10.65 5.25 10.18A6.99 6.99 0 0 1 5.94 8.51
+      L4.43 6.34L6.34 4.43 8.51 5.94A6.99 6.99 0 0 1 10.18 5.25Z" />
   </I>
 );
 

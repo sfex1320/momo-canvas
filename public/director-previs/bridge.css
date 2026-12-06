@@ -1,0 +1,6 @@
+html,body{margin:0;background:#f5f6f8;color:#263042}
+#main{padding:12px 16px 24px;max-width:1600px;margin:auto;width:100%;box-sizing:border-box}
+#notice:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222b37;color:#fff;padding:10px 16px;border-radius:8px;z-index:100}
+.pv-desk{gap:12px}.pd-setup{margin:0 0 12px;padding:12px 16px}.pd-setup h2{font-size:16px}
+.pv-plan h3,.pv-subhead h2{font-size:16px}.pv-deliver{position:relative}.pv-actions:empty{display:none}
+@media(max-width:760px){#main{padding:8px}.pd-scenes{flex-wrap:wrap}}

@@ -3,7 +3,11 @@ import type { DirectorProject } from "../types";
 /** 只给出下一步入口，不自动拆剧本、不生成、不改采用版本。 */
 export function nextStudioStep(project: DirectorProject) {
   const segments = project.scenes.flatMap(scene => scene.segments);
-  if (!segments.length) return { station: "scripts" as const, label: "导入剧本", hint: "已有剧本直接导入，也可到分段编写逐行记录。", stage: 0 };
+  if (!segments.length) {
+    const hasScript = project.scripts?.some(doc => doc.status !== "archived" && doc.versions.some(v => v.body.trim()));
+    return { station: "scripts" as const, label: hasScript ? "查看剧本并拆分" : "导入剧本",
+      hint: hasScript ? "在剧本库选择版本，预览拆分后送入项目。" : "已有剧本直接导入，也可到分段编写逐行记录。", stage: 0 };
+  }
   const running = segments.find(s => s.takes?.some(t => t.status === "running" || t.status === "queued"));
   if (running) return { station: "h3" as const, segmentId: running.id, label: "查看生成进度", hint: "已有任务执行中，可以查看当前片段。", stage: 2 };
   const empty = segments.find(s => ![s.summary, s.promptOverride, s.promptFinalOverride, s.h3Prompt?.en?.promptBody].some(t => t?.trim()));

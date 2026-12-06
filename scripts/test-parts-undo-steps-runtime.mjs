@@ -1,3 +1,4 @@
+import {guardPageRoutes,installBrowserCleanup} from './qa/test-lifecycle.mjs';
 /** P13-W10：真实②③④面板与鼠标/键盘，桌面 IPC 和 OCR/LaMa 为离线桩。 */
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -33,6 +34,7 @@ q.stopUndoMeasurement=()=>{q.measuringUndo=false;window.removeEventListener('key
 `);
 const baseline=process.env.MOMO_QA_BASELINE==='1',port=Number(process.env.MOMO_QA_PORT??1470),origin=`http://[::1]:${port}`;
 const server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(cache,'vite-cache'),esbuild:{jsx:'automatic'},plugins:[{name:'离线历史夹具',enforce:'pre',load(id){if(baseline&&id.replaceAll('\\','/').endsWith('/src/modules/canvas/QuickElementsPanel.tsx'))return execFileSync('git',['show','2f6083e:src/modules/canvas/QuickElementsPanel.tsx'],{encoding:'utf8'});},configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!=='/__undo-fixture')return next();res.setHeader('Content-Type','application/json');res.end(JSON.stringify(resolvedFixture));});}}],optimizeDeps:{entries:[join(cache,'harness.tsx')],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/shallow','nanoid','ag-psd','jszip','@xyflow/react','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http']},server:{host:'::1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+installBrowserCleanup({browser:()=>browser,server:()=>server});
 let browser;const checks=[],errors=[],blocked=[],result={checks,errors,blocked,fixtureBytes:Buffer.byteLength(fixtureRaw),fixtureItems:fixture.items.length,filter:process.env.MOMO_QA_CHECK??null};
 const check=async(name,fn)=>{if(process.env.MOMO_QA_CHECK&&!name.includes(process.env.MOMO_QA_CHECK))return;await fn();checks.push(name);console.log('通过：'+name);};
 try{
@@ -41,8 +43,8 @@ try{
   if(cmd==='poster_local'){const q=window.qeQA;if(args.operation==='fonts')return {fonts:q?.fonts??[{postScriptName:'ArialMT',family:'Arial',label:'Arial'}]};if(args.operation==='ocr'){q.ocrCalls=(q.ocrCalls??0)+1;return {texts:q.ocrRows??[]};}if(['inpaint_lama','inpaint','erase_alpha'].includes(args.operation)){q.repairCalls=(q.repairCalls??0)+1;return {src:q.source,method:'lama',needsReview:true};}throw Error('意外模型操作 '+args.operation);}
   if(cmd==='plugin:path|resolve_directory')return '/qa';if(cmd==='plugin:path|join')return args.paths.join('/');if(cmd==='plugin:fs|exists')return true;if(cmd==='plugin:store|load')return 1;if(cmd==='plugin:store|get')return [null,false];if(cmd.startsWith('plugin:store|'))return null;if(cmd.startsWith('plugin:event|'))return 1;if(cmd==='plugin:fs|mkdir')return;throw Error('意外桌面调用 '+cmd);
  }};});
- await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(blocked.push(r.request().url()),r.abort()));
- await page.route('**/src/core/quickElements.ts*',async route=>{const response=await route.fetch(),body=await response.text(),pattern=/export async function newQuickElements\([^)]*\)\s*\{/;assert.ok(pattern.test(body));await route.fulfill({response,body:body.replace(pattern,matched=>matched+' if(window.qeQA?.openGate)await window.qeQA.openGate;')});});
+ await guardPageRoutes(page).route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(blocked.push(r.request().url()),r.abort()));
+ await guardPageRoutes(page).route('**/src/core/quickElements.ts*',async route=>{const response=await route.fetch(),body=await response.text(),pattern=/export async function newQuickElements\([^)]*\)\s*\{/;assert.ok(pattern.test(body));await route.fulfill({response,body:body.replace(pattern,matched=>matched+' if(window.qeQA?.openGate)await window.qeQA.openGate;')});});
  await page.goto(origin+'/'+relative(process.cwd(),join(cache,'index.html')).replaceAll('\\','/'),{timeout:180000});await page.waitForFunction(()=>window.qeQA?.seedUndo&&window.qeQA.job(),null,{timeout:180000});
  const job=()=>page.evaluate(()=>window.qeQA.job()),item=async(id='A')=>(await job()).items.find(i=>i.id===id),popup=()=>page.getByRole('dialog',{name:/构件设置/});
  const closePopup=async()=>{while(await page.locator('body > .pop-layer').count())await page.keyboard.press('Escape');};

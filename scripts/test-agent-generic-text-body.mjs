@@ -2,14 +2,14 @@ const { completeAgentUnusedModule } = await import('file:///' + process.cwd().re
 const { agentEvidenceDir, readAgentFixture, readAgentFixtureSync } = await import('file:///' + process.cwd().replaceAll('\\', '/') + '/scripts/qa/agent-test-support.mjs');
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {existsSync} from 'node:fs';
+import {existsSync,statSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 const workspace=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),main=(process.env.MOMO_MAIN_ROOT??process.cwd()).replaceAll('\\','/');
 const require=createRequire(path.join(main,'package.json')),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
 globalThis.fetch=()=>{throw Error('本专项禁止网络、模型或App请求');};
-const makeOverlay=(mocks={})=>({name:'readonly-main-dependencies',setup(b){b.onResolve({filter:/^\./},args=>{const absolute=path.resolve(args.resolveDir,args.path),rel=absolute.startsWith(workspace+path.sep)?path.relative(workspace,absolute):path.relative(main,absolute);if(!rel.startsWith('src'+path.sep))return;for(const root of[workspace,main])for(const suffix of['','.ts','.tsx','/index.ts']){const file=path.join(root,rel+suffix),key=(rel+suffix).replaceAll('\\','/');if(mocks[key])return{path:key,namespace:'controlled'};if(existsSync(file))return{path:file};}});b.onLoad({filter:/.*/,namespace:'controlled'},args=>({contents:mocks[args.path],loader:'ts',resolveDir:main}));}}),overlay=makeOverlay();
+const makeOverlay=(mocks={})=>({name:'readonly-main-dependencies',setup(b){b.onResolve({filter:/^\./},args=>{const absolute=path.resolve(args.resolveDir,args.path),rel=absolute.startsWith(workspace+path.sep)?path.relative(workspace,absolute):path.relative(main,absolute);if(!rel.startsWith('src'+path.sep))return;for(const root of[workspace,main])for(const suffix of['','.ts','.tsx','/index.ts']){const file=path.join(root,rel+suffix),key=(rel+suffix).replaceAll('\\','/');if(mocks[key])return{path:key,namespace:'controlled'};if(existsSync(file)&&statSync(file).isFile())return{path:file};}});b.onLoad({filter:/.*/,namespace:'controlled'},args=>({contents:mocks[args.path],loader:'ts',resolveDir:main}));}}),overlay=makeOverlay();
 const bundle=await build({logLimit:0,loader:{'.md':'text'},stdin:{contents:"export * from './src/core/agentRuntime/content.ts';",resolveDir:workspace},plugins:[overlay],nodePaths:[path.join(main,'node_modules')],bundle:true,platform:'node',format:'cjs',write:false});
 const m={exports:{}};new Function('module','exports','require',bundle.outputFiles[0].text)(m,m.exports,require);const api=m.exports;
 if(process.argv.includes('--delta-v3')){

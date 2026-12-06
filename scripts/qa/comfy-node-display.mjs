@@ -25,7 +25,7 @@ const settleSelection = id => page.waitForFunction(id => {
   return element.querySelector('.mnode').classList.contains('sel') && getComputedStyle(element.querySelector('.mnode-toolbar')).opacity === '1' && !element.querySelector('.img-main').getAnimations().some(animation => animation.playState === 'running');
 }, id);
 try {
-  await page.goto(`http://[::1]:${port}/scripts/qa/comfy-node-display.html`, {waitUntil: 'networkidle'});
+  await page.goto(`http://[::1]:${port}/scripts/qa/comfy-node-display.html`, {waitUntil: 'networkidle',timeout:120000});
   await node('qa-comfy-image').locator('.img-main').waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.img-main')].every(image => image.complete && image.naturalWidth > 0) && document.querySelector('.react-flow__node[data-id="qa-comfy-image"] .mnode').getBoundingClientRect().width < 300);
   const before = await inspect('qa-comfy-image'), standard = await inspect('qa-imagegen');

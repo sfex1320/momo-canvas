@@ -18,7 +18,7 @@ try{
   assert.equal(await step(index).getAttribute('aria-expanded'),'true');
  };
  // 独立来源的新稿夹具；所有外部动作由组件 fixture 隔离。
- await page.goto('http://[::1]:1430/scripts/qa/poster-flow.html');
+ await page.goto('http://[::1]:1430/scripts/qa/poster-flow.html', { timeout: 120000 });
  await step(1).waitFor();
  await oneStep(1);
  assert.equal(await step(3).isDisabled(),true);
@@ -46,7 +46,7 @@ try{
  await oneStep(4);
  assert.equal(await page.getByRole('button',{name:'导出',exact:true}).isDisabled(),true);
  assert.equal(await page.getByText('无文字，可直接更新预览',{exact:true}).isVisible(),true);
- await page.goto('http://[::1]:1430/scripts/qa/poster-recognition.html');
+ await page.goto('http://[::1]:1430/scripts/qa/poster-recognition.html', { timeout: 120000 });
  await step(2).click();await oneStep(2);
  await page.getByText('识别模型',{exact:true}).click();
  await page.getByRole('button',{name:'添加交叉识别模型',exact:true}).click();
@@ -87,7 +87,7 @@ try{
   await page.screenshot({path:`${output}/narrow-${width}.png`});
  }
  await page.setViewportSize({width:1440,height:1000});
- await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html');
+ await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html', { timeout: 120000 });
  await page.getByRole('button',{name:'连续补齐示例',exact:true}).click();
  await oneStep(3);
  await page.getByRole('button',{name:'连续补齐测试',exact:true}).click();

@@ -1,0 +1,45 @@
+.sc-start {
+  min-width: 0;
+  max-width: none;
+  align-self: stretch;
+  padding-inline: 16px;
+}
+.sc-start h2 {
+  margin: 4px 0 0;
+  color: var(--studio-text-1);
+  font-size: 19px;
+  line-height: 1.4;
+}
+.sc-start p { margin: 0; }
+.sc-start-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+button.sc-doc {
+  display: block;
+  width: 100%;
+  background: transparent;
+  text-align: start;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-left: 2px solid transparent;
+}
+.sc-doc .sc-doc-m { display: block; }
+.sc-manage { border-top: 1px solid var(--studio-border); padding-top: 8px; }
+.sc-manage summary { cursor: pointer; color: var(--studio-text-2); }
+.sc-manage button { margin-top: 8px; margin-inline-end: 6px; }
+.sw-upload.sc-material-import {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: 14px;
+  gap: 10px;
+}
+.sw-page > section.sc-start { padding-block: 28px; }
+
+

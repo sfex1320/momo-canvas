@@ -16,7 +16,7 @@ const hostFile=path.resolve('src/core/agentRuntime/goalSupervisorHost.ts'),hostI
 const tree=ts.createSourceFile(hostFile,await fs.readFile(hostFile,'utf8'),ts.ScriptTarget.Latest,true);
 for(const n of tree.statements){
   if(!ts.isImportDeclaration(n)||n.importClause?.isTypeOnly)continue;
-  const spec=n.moduleSpecifier.text;if(['../capability','./semanticCanvasSections'].includes(spec))continue;
+  const spec=n.moduleSpecifier.text;if(['../capability','./semanticCanvasSections','./goalMediaScope'].includes(spec))continue;
   hostImports.set(spec,[...new Set([...(hostImports.get(spec)??[]),...(n.importClause?.namedBindings?.elements??[]).filter(e=>!e.isTypeOnly).map(e=>(e.propertyName??e.name).text)])]);
 }
 // 保留真实工具信封和总控 blocked 映射，只隔离 Store、模型与文件运输边界。
@@ -27,7 +27,7 @@ const special={
   useBoard:'{getState:()=>globalThis.__derivedSections.state.board}',
   useAgent:'{getState:()=>({conversationId:globalThis.__derivedSections.state.conversationId})}',
   createAgentAssetHandleHost:'()=>({})',assertAgentLocalExecutionScopeLive:'()=>{}',assertAgentLocalExecutionToolArgs:'()=>{}',
-  agentGoalProhibitedKinds:'()=>new Set()',agentGoalReworkEligible:'()=>false',agentGoalReadOutputInputSchema:'{}',
+  agentGoalReworkEligible:'()=>false',agentGoalReadOutputInputSchema:'{}',
   agentTaskOutputFingerprint:'(_run,t)=>globalThis.__derivedSections.output(t)',
 };
 const built=await build({logLimit:0,loader:{'.md':'text'},stdin:{resolveDir:root,loader:'ts',contents:[

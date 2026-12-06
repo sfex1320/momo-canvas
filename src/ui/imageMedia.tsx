@@ -37,7 +37,7 @@ export function useImageMedia(src: string, mime?: string) {
   }, [src, kind]);
   const count = state.src === src ? state.count : counts.get(src);
   const label = kind === 'gif' ? count ? `GIF · ${count} 帧` : 'GIF' : kind === 'svg' ? 'SVG' : undefined;
-  const title = kind === 'svg' ? '矢量图（模型生成）' : kind === 'gif' ? count ? `动图 GIF · ${count} 帧，悬停播放` : '动图 GIF，悬停播放' : undefined;
+  const title = kind === 'svg' ? '可缩放矢量图' : kind === 'gif' ? count ? `动图 GIF · ${count} 帧，悬停播放` : '动图 GIF，悬停播放' : undefined;
   return { kind, label, title };
 }
 

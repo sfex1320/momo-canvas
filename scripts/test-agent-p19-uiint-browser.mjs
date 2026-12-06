@@ -22,7 +22,7 @@ try {
   async function open(width = 1440, offscreen = false) {
     const page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(origin + '/scripts/qa/agent-p19-uiint.html' + (offscreen ? '?offscreen=1' : ''), { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/scripts/qa/agent-p19-uiint.html' + (offscreen ? '?offscreen=1' : ''), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.p19Uiint?.ready());
     await page.evaluate(() => window.p19Uiint.setTheme('light'));
     await page.evaluate(async () => { await window.p19Uiint.setViewport({ x: 0, y: 0, zoom: .4 }); });

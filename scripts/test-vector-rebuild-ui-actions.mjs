@@ -127,7 +127,7 @@ async function fixture({width=480,height=320,secondCandidate=false,textPlan=fals
   const page=await browser.newPage({viewport:{width:1400,height:900}});
   page.setDefaultTimeout(5000);
   const pageErrors=[];page.on("pageerror",error=>pageErrors.push(String(error)));
-  await page.goto(base);
+  await page.goto(base, { timeout: 120000 });
   await page.evaluate(async ({width,height,secondCandidate,textPlan,constraints,failedCandidate,staleRun,assetPreview,referencePreview,flatColors,pixelGrid,c1Plan,c2Size,c2Plan})=>{
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path d="M0 0H${width}V${height}H0Z" fill="#20408c"/></svg>`;
     const src="data:image/svg+xml;base64,"+btoa(svg);
@@ -510,14 +510,15 @@ try{
   });
   await test("E4 智能矢量共享参数运行时冻结，完成后恢复",{},async page=>{
     await switchEngine(page,"智能矢量");
-    const ranges=page.locator('.vr-smart-controls input[type=range]');
-    assert.equal(await ranges.count(),3);
-    for(let i=0;i<3;i++)assert.equal(await ranges.nth(i).isDisabled(),false);
+    const background=page.getByRole('checkbox',{name:'去底色',exact:true});
+    const group=page.getByRole('checkbox',{name:'同色自动分组',exact:true});
+    assert.equal(await background.isChecked(),false);assert.equal(await group.isChecked(),true);
+    await background.check();await group.uncheck();
+    await page.waitForFunction(()=>window.__vrTest.peek().config.smart.removeBackground===true && window.__vrTest.peek().config.smart.groupColors===false);
     await (await rerun(page)).click();await waitStats(page,"s.globalRuns===1");
-    for(let i=0;i<3;i++)assert.equal(await ranges.nth(i).isDisabled(),true);
-    assert.equal(await page.locator('.vr-smart-controls button[aria-label="矢量化类型"]').isDisabled(),true);
+    assert.equal(await background.isDisabled(),true);assert.equal(await group.isDisabled(),true);
     await page.evaluate(()=>window.__vrTest.resolveRun());await (await rerun(page)).waitFor();
-    for(let i=0;i<3;i++)assert.equal(await ranges.nth(i).isDisabled(),false);
+    assert.equal(await background.isDisabled(),false);assert.equal(await group.isDisabled(),false);
   });
 }finally{
   boardGate?.resolve();await browser?.close();await new Promise(resolve=>server.close(resolve));

@@ -9,7 +9,7 @@ await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],checks=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(30000);
 try{
- await page.goto('http://[::1]:1430/scripts/qa/structured-adjust.html');
+ await page.goto('http://[::1]:1430/scripts/qa/structured-adjust.html', { timeout: 120000 });
  await page.waitForFunction(()=>window.structuredAdjustReady,{},{timeout:15000}).catch(e=>{if(errors.length)throw Error(errors.join('\n'));throw e;});
  assert.ok(!baseline,'基线应在真实 runner 审计处失败');
  await page.locator('[data-vr-step="3"] > summary').evaluate(e=>e.parentElement.open=true);

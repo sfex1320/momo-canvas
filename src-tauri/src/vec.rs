@@ -480,6 +480,17 @@ fn run_core_cancel(
         // 圆弧按像素轮廓细分；几何识别另走有质量回评的图元拟合。
         base.mode=PathSimplifyMode::Polygon;
     }
+    if cfg.preset == "simple-colors" {
+        progress(VecEvent::Stage { stage: "识别主色并保留透明孔洞".into(), pct: 0.12 });
+        rgba = crate::flat_art::simple_colors(&rgba);
+        base.corner_threshold = 20;
+        base.layer_difference = 0;
+    }
+    let simple_palette = (cfg.preset == "simple-colors").then(|| {
+        let mut colors = crate::flat_art::simple_palette(&rgba);
+        let transparent = crate::flat_art::key_simple_alpha(&mut rgba, &mut colors);
+        (colors, transparent)
+    });
     // ---- analysisMap 消费（文档 §5.3 跨节点复用）：自动微调 + 提示 ----
     let mut hint: Option<String> = None;
     if cfg.preset == "photo" {
@@ -571,6 +582,10 @@ fn run_core_cancel(
             Ok(()) => {
                 let s = std::fs::read_to_string(&out_tmp)
                     .map_err(|e| format!("读候选 SVG 失败：{}", e))?;
+                let s = match &simple_palette {
+                    Some((colors, transparent)) => crate::flat_art::align_simple_fills(&s, colors, *transparent),
+                    None => s,
+                };
                 svgs.push((cand.label.clone(), s));
             }
             Err(e) => progress(VecEvent::Log {

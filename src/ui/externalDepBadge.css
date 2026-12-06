@@ -1,0 +1,118 @@
+/* 第三方环境依赖角落小徽标（T6）：只用主题令牌，云白/深空蓝/深邃黑三主题自适应 */
+.extdep {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-solid);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 400;
+  white-space: nowrap;
+  user-select: none;
+  cursor: help;
+  vertical-align: middle;
+  transition: background var(--t-fast, 120ms), color var(--t-fast, 120ms), border-color var(--t-fast, 120ms);
+}
+
+/* 已就绪：低调常驻，不抢视线 */
+.extdep[data-status="ready"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-3);
+}
+/* 未安装/未配置：高亮提示 */
+.extdep[data-status="missing"] {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+/* 可点击（未启动/未安装）：指针与悬停反馈 */
+.extdep[data-action="true"] {
+  cursor: pointer;
+}
+.extdep[data-action="true"]:hover {
+  color: var(--text-1);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--hover);
+}
+.extdep[data-action="true"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+
+.extdep-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-3);
+}
+.extdep[data-status="missing"] .extdep-icon {
+  color: currentColor;
+}
+.extdep-label {
+  letter-spacing: 0.01em;
+}
+
+/* 三态圆点：绿=已就绪，黄=已安装未启动，灰=未安装 */
+.extdep-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-3);
+}
+.extdep[data-status="ready"] .extdep-dot {
+  background: var(--ok);
+}
+.extdep[data-status="stopped"] .extdep-dot {
+  background: var(--warn);
+}
+
+/* 角落常驻：贴在父容器（position: relative）的右上小角落 */
+.extdep-corner {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: inline-flex;
+  pointer-events: none;
+}
+.extdep-corner > .info-tip {
+  pointer-events: auto;
+}
+
+/* 悬浮说明层内容 */
+.extdep-tip {
+  display: grid;
+  gap: 6px;
+}
+.extdep-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-1);
+  font-size: var(--fs-12);
+}
+.extdep-tip-head b {
+  font-weight: 600;
+}
+.extdep-tip-head span[data-status="ready"] {
+  color: var(--ok);
+}
+.extdep-tip-head span[data-status="stopped"] {
+  color: var(--warn);
+}
+.extdep-tip-head span[data-status="missing"] {
+  color: var(--danger);
+}
+.extdep-tip-detail {
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.extdep-tip-action {
+  justify-self: start;
+}

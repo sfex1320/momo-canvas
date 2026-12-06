@@ -4,14 +4,24 @@
 //! - ort 2.x + DirectML（5090 是 sm_120，CUDA EP 无 kernel，DirectML 走 DX12 唯一稳路）。
 //! - 模型始终读取原图分辨率；整数倍率完成融合/保护/去纹理/一致性，最后面积缩小或防振铃放大。
 //! - 滤波使用带重叠的横条缓冲，保留完整整数倍率结果，不用预缩小掩盖资源开销。
-//! - 主模型(NomosWebPhoto)保色结构 + 细节模型(UltraSharp)补高频，内容掩膜×权重路由，
+//! - LocalSR Photo S 供普通本地放大使用；按实际输入处理规则条纹，
 //!   双频段融合（比拉普拉斯金字塔快 ~3x，文档 §4.6 允许的等价多频段）。
 //! - 笨 Tile + 三角窗无缝拼接；Alpha 单独缩放回贴；精确缩放到目标长边（可上采到目标）；原子写。
+mod alpha;
+mod deband;
+mod ffdnet;
+pub(crate) mod frequency;
+mod noise_gate;
+pub(crate) mod original_periodic;
+mod periodic;
+mod precision;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use crate::denoise::color::ColorEncoding;
 use crate::enhance2::{
     analyze, enforce_source_consistency, for_rows, resize_array, smooth_flat_areas, source_bounds,
     FidelityReport, QualityReport, EDGE_MARGIN,
@@ -307,6 +317,52 @@ fn resize_rgba(input: &RgbaImage, w: u32, h: u32) -> RgbaImage {
     ImageBuffer::from_raw(w, h, bytes).unwrap()
 }
 
+fn resize_rgba16(
+    source: ImageBuffer<Rgba<u16>, Vec<u16>>,
+    w: u32,
+    h: u32,
+) -> ImageBuffer<Rgba<u16>, Vec<u16>> {
+    if source.dimensions() == (w, h) {
+        return source;
+    }
+    // In units of 1/dest_len source pixels, every overlap is integral.
+    // This keeps the last 16-bit code even for noninteger reduction ratios.
+    fn spans(src_len: u32, dest_len: u32) -> Vec<Vec<(usize, u64)>> {
+        let src = u64::from(src_len);
+        let dest = u64::from(dest_len);
+        (0..dest).map(|i| {
+            let left = i * src;
+            let right = left + src;
+            (left / dest..right.div_ceil(dest)).map(|s| {
+                (s as usize, right.min((s + 1) * dest) - left.max(s * dest))
+            }).collect()
+        }).collect()
+    }
+    let (sw, sh) = source.dimensions();
+    let xs = spans(sw, w);
+    let ys = spans(sh, h);
+    let area = u64::from(sw) * u64::from(sh);
+    let mut output = ImageBuffer::new(w, h);
+    for_rows(output.as_mut(), w as usize * 4, |y, row| {
+        for (x, out) in row.chunks_exact_mut(4).enumerate() {
+            let mut sums = [0u64; 4];
+            for &(sy, wy) in &ys[y] {
+                for &(sx, wx) in &xs[x] {
+                    let offset = 4 * (sy * sw as usize + sx);
+                    let weight = wy * wx;
+                    for c in 0..4 {
+                        sums[c] += weight * u64::from(source.as_raw()[offset + c]);
+                    }
+                }
+            }
+            for c in 0..4 {
+                out[c] = ((sums[c] + area / 2) / area) as u16;
+            }
+        }
+    });
+    output
+}
+
 fn resize_alpha(
     input: &ImageBuffer<Luma<u8>, Vec<u8>>,
     w: u32,
@@ -366,8 +422,7 @@ fn validate_working_set(iw: u32, ih: u32, cfg: &EnhanceConfig) -> SResult<()> {
     Ok(())
 }
 
-/// 按指定格式写图（PNG/TIFF 保 Alpha；JPEG 先压平到 RGB）。不依赖文件扩展名。
-fn extract_icc(input: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn extract_icc(input: &[u8]) -> Option<Vec<u8>> {
     use img_parts::{DynImage, ImageICC};
     DynImage::from_bytes(input.to_vec().into())
         .ok()??
@@ -375,7 +430,38 @@ fn extract_icc(input: &[u8]) -> Option<Vec<u8>> {
         .map(|bytes| bytes.to_vec())
 }
 
-fn save_image(img: &RgbaImage, path: &str, fmt: &str, dpi: u32, icc: Option<&[u8]>) -> SResult<()> {
+fn decode_sr_input(bytes: &[u8]) -> SResult<(image::DynamicImage, ColorEncoding)> {
+    use image::{codecs::tiff::TiffDecoder, DynamicImage, ImageDecoder, Limits};
+    use std::io::Cursor;
+    // The generic format guesser recognizes classic TIFF, but misses BigTIFF.
+    let tiff = matches!(bytes.get(..4), Some(b"II*\0" | b"MM\0*" | b"II+\0" | b"MM\0+"));
+    if !tiff {
+        let img = image::load_from_memory(bytes).map_err(es)?;
+        let encoding = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            ColorEncoding::read(bytes)?
+        } else {
+            ColorEncoding::with_icc(extract_icc(bytes))
+        };
+        return Ok((img, encoding));
+    }
+    let mut decoder = TiffDecoder::new(Cursor::new(bytes)).map_err(es)?;
+    let profile = decoder.icc_profile().ok().flatten();
+    // Keep the same output-buffer budget as ImageReader::decode.
+    let mut limits = Limits::default();
+    limits.reserve(decoder.total_bytes()).map_err(es)?;
+    decoder.set_limits(limits).map_err(es)?;
+    Ok((DynamicImage::from_decoder(decoder).map_err(es)?, ColorEncoding::with_icc(profile)))
+}
+
+fn jpeg_white_rgb(p: &Rgba<u8>) -> image::Rgb<u8> {
+    let a = u32::from(p[3]);
+    image::Rgb(std::array::from_fn(|c| {
+        ((u32::from(p[c]) * a + 255 * (255 - a) + 127) / 255) as u8
+    }))
+}
+
+/// 按指定格式写图（PNG/TIFF 保 Alpha；JPEG 先压平到白底）。不依赖文件扩展名。
+pub(crate) fn save_image(img: &RgbaImage, path: &str, fmt: &str, dpi: u32, icc: Option<&[u8]>) -> SResult<()> {
     use std::fs::File;
     use std::io::BufWriter;
     if matches!(fmt.to_ascii_lowercase().as_str(), "tiff" | "tif") {
@@ -386,7 +472,9 @@ fn save_image(img: &RgbaImage, path: &str, fmt: &str, dpi: u32, icc: Option<&[u8
             .map_err(|e| format!("初始化 TIFF 失败：{}", e))?
             .with_compression(Compression::Deflate(Default::default()));
         let mut image = enc
-            .new_image::<colortype::RGBA8>(img.width(), img.height())
+            .new_image::<colortype::RGB8>(img.width(), img.height())
+            .map_err(|e| e.to_string())?;
+        image.extra_samples(&[tiff::tags::ExtraSamples::UnassociatedAlpha])
             .map_err(|e| e.to_string())?;
         image
             .encoder()
@@ -436,7 +524,9 @@ fn save_image(img: &RgbaImage, path: &str, fmt: &str, dpi: u32, icc: Option<&[u8
     if matches!(format, image::ImageFormat::Jpeg) {
         use image::ImageEncoder;
         // JPEG 不支持 Alpha → 压平到 RGB（白底）
-        let rgb = image::DynamicImage::ImageRgba8(img.clone()).to_rgb8();
+        let rgb = image::RgbImage::from_fn(img.width(), img.height(), |x, y| {
+            jpeg_white_rgb(img.get_pixel(x, y))
+        });
         let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(w, 95);
         if let Some(profile) = icc {
             encoder
@@ -488,7 +578,9 @@ fn save_image_16(
             .map_err(|e| format!("初始化 TIFF 失败：{}", e))?
             .with_compression(Compression::Deflate(Default::default()));
         let mut image = enc
-            .new_image::<colortype::RGBA16>(img.width(), img.height())
+            .new_image::<colortype::RGB16>(img.width(), img.height())
+            .map_err(|e| e.to_string())?;
+        image.extra_samples(&[tiff::tags::ExtraSamples::UnassociatedAlpha])
             .map_err(|e| e.to_string())?;
         image
             .encoder()
@@ -732,8 +824,8 @@ impl SrDump {
 
     fn record_final(&mut self, out_path: &str) {
         // 回读正式文件，确保 JPEG 编码、16→8 位转换也与最终写盘内容对应。
-        match image::open(out_path) {
-            Ok(image) => self.record("07-final", &image.to_rgba8()),
+        match crate::image_readback::decode_file(Path::new(out_path)) {
+            Ok(image) => self.record("07-final", &image.into_rgba8()),
             Err(e) => self.error(format!("最终图回读：{e}")),
         }
     }
@@ -805,6 +897,36 @@ pub(crate) fn test_cpu_environment() {
     }
 }
 
+/// 定位可选 FFDNet 源图去噪模型（优先主模型同级目录 → 程序同级 models/ → 开发期 models/sr/）。
+fn locate_ffdnet_model(main_model_path: &str) -> Option<PathBuf> {
+    if let Some(dir) = Path::new(main_model_path).parent() {
+        let sibling = dir.join("ffdnet-color.onnx");
+        if sibling.is_file() {
+            return Some(sibling);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let bundled = dir.join("models").join("ffdnet-color.onnx");
+            if bundled.is_file() {
+                return Some(bundled);
+            }
+        }
+    }
+    #[cfg(debug_assertions)]
+    {
+        let dev = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("models")
+            .join("sr")
+            .join("ffdnet-color.onnx");
+        if dev.is_file() {
+            return Some(dev);
+        }
+    }
+    None
+}
+
 pub fn run_core(
     task_id: &str,
     input_bytes: &[u8],
@@ -827,16 +949,59 @@ pub fn run_core(
     }
     let _clean = Clean(task_id.to_string());
     crate::model_cache::ensure_env();
-    let input_icc = extract_icc(input_bytes);
 
     progress(SrEvent::Stage {
         stage: "解码输入".into(),
         pct: 0.05,
     });
-    let img = image::load_from_memory(input_bytes).map_err(|e| format!("解码输入图失败：{}", e))?;
+    let (img, encoding) = decode_sr_input(input_bytes).map_err(|e| format!("解码输入图失败：{}", e))?;
     let (iw, ih) = img.dimensions();
-    let rgba: RgbaImage = img.to_rgba8();
     validate_working_set(iw, ih, cfg)?;
+    let managed_png = cfg.output_format.eq_ignore_ascii_case("png") && encoding.needs_png_color_encoding();
+    if managed_png {
+        encoding.validate_source(&img)?;
+    }
+    let save_output = |output: image::DynamicImage, path: &str| -> SResult<()> {
+        let dpi = cfg.output_dpi.unwrap_or(72);
+        let file = || std::fs::File::create(path).map(std::io::BufWriter::new).map_err(es);
+        match output {
+            image::DynamicImage::ImageRgba16(img) if managed_png => encoding.encode16(file()?, &img).map_err(es),
+            image::DynamicImage::ImageRgba8(img) if managed_png => encoding.encode(file()?, &img).map_err(es),
+            image::DynamicImage::ImageRgba16(img) => save_image_16(&img, path, &cfg.output_format, dpi, encoding.icc.as_deref()),
+            image::DynamicImage::ImageRgba8(img) => save_image(&img, path, &cfg.output_format, dpi, encoding.icc.as_deref()),
+            _ => unreachable!("SR produces RGBA8 or RGBA16"),
+        }
+    };
+    let has_alpha_channel = img.color().has_alpha();
+    let jpeg_out = cfg.output_format.eq_ignore_ascii_case("jpg")
+        || cfg.output_format.eq_ignore_ascii_case("jpeg");
+    let resample_16 = cfg.bit_depth == 16 && !jpeg_out
+        && cfg.target_long_edge.is_some_and(|edge| edge <= iw.max(ih));
+    // Quality analysis uses 8-bit samples. A 16-bit exact-size export or
+    // area reduction must retain the decoded source precision independently.
+    let (mut rgba, resample_source, input_precision) = if resample_16 {
+        (img.to_rgba8(), Some(img), None)
+    } else if cfg.bit_depth == 16 && !jpeg_out && precision::supports(img.color()) {
+        let rgba = img.to_rgba8();
+        let precision = precision::InputPrecision::new(img.into_rgba16(), &rgba);
+        (rgba, None, precision)
+    } else {
+        (img.into_rgba8(), None, None)
+    };
+    // JPEG has a white matte. Analysis and inference must see the same visible
+    // input as a pre-flattened poster, including the antialiased edges.
+    let matte_jpeg = jpeg_out && has_alpha_channel && rgba.pixels().any(|p| p[3] < 255);
+    let upscale = cfg.target_long_edge.map_or(cfg.scale > 1, |t| t > iw.max(ih));
+    let pad_edges = !jpeg_out && upscale && has_alpha_channel && rgba.pixels().any(|p| p[3] == 0);
+    let guide_source = (cfg.emit_assets && (matte_jpeg || pad_edges)).then(|| rgba.clone());
+    if matte_jpeg {
+        for p in rgba.pixels_mut().filter(|p| p[3] < 255) {
+            let [r, g, b] = jpeg_white_rgb(p).0;
+            *p = Rgba([r, g, b, 255]);
+        }
+    } else if pad_edges {
+        alpha::extend_edge_colors(&mut rgba, &cancel)?;
+    }
     clock.finish("解码输入");
     let qa = analyze(&rgba);
     clock.finish("质量分析");
@@ -863,7 +1028,11 @@ pub fn run_core(
         let ap = format!("{}.analysis.json", out_path);
         let gp = format!("{}.guide.png", out_path);
         let gj = format!("{}.guide.json", out_path);
-        let analysis = match write_analysis_map(&qa, &rgba, &ap, task_id, iw, ih) {
+        let guide_image = guide_source.as_ref().unwrap_or(&rgba);
+        let source_analysis = guide_source.as_ref().map(analyze);
+        let analysis = match write_analysis_map(
+            source_analysis.as_ref().unwrap_or(&qa), guide_image, &ap, task_id, iw, ih,
+        ) {
             Ok(()) => Some(ap),
             Err(e) => {
                 progress(SrEvent::Log {
@@ -872,7 +1041,7 @@ pub fn run_core(
                 None
             }
         };
-        let guide = match write_vector_guide(&rgba, &gp, &gj, task_id) {
+        let guide = match write_vector_guide(guide_image, &gp, &gj, task_id) {
             Ok(()) => Some(gp),
             Err(e) => {
                 progress(SrEvent::Log {
@@ -885,6 +1054,7 @@ pub fn run_core(
     } else {
         (None, None)
     };
+    drop(guide_source);
 
     if cfg.emit_assets {
         clock.finish("生成分析与矢量引导资产");
@@ -899,10 +1069,13 @@ pub fn run_core(
                 pct: 0.5,
             });
             let (tw, th) = target_dims(iw, ih, t);
-            let out_img: RgbaImage = if (tw, th) == (iw, ih) {
-                rgba.clone()
+            let output = if let Some(source) = resample_source {
+                drop(rgba);
+                image::DynamicImage::ImageRgba16(resize_rgba16(source.into_rgba16(), tw, th))
+            } else if (tw, th) == (iw, ih) {
+                image::DynamicImage::ImageRgba8(rgba)
             } else {
-                resize_rgba(&rgba, tw, th)
+                image::DynamicImage::ImageRgba8(resize_rgba(&rgba, tw, th))
             };
             clock.finish("面积平均缩放");
             steps.push(if (tw, th) == (iw, ih) {
@@ -915,38 +1088,7 @@ pub fn run_core(
                 pct: 0.97,
             });
             let tmp = format!("{}.tmp", out_path);
-            if cfg.bit_depth == 16
-                && !matches!(
-                    cfg.output_format.to_ascii_lowercase().as_str(),
-                    "jpeg" | "jpg"
-                )
-            {
-                let src = Array3::from_shape_fn((ih as usize, iw as usize, 4), |(y, x, c)| {
-                    rgba.get_pixel(x as u32, y as u32)[c] as f32 / 255.0
-                });
-                let resized = resize_array(src.view(), th as usize, tw as usize);
-                let out16 = ImageBuffer::from_fn(tw, th, |x, y| {
-                    Rgba(std::array::from_fn(|c| {
-                        (resized[(y as usize, x as usize, c)].clamp(0.0, 1.0) * 65535.0).round()
-                            as u16
-                    }))
-                });
-                save_image_16(
-                    &out16,
-                    &tmp,
-                    &cfg.output_format,
-                    cfg.output_dpi.unwrap_or(72),
-                    input_icc.as_deref(),
-                )?;
-            } else {
-                save_image(
-                    &out_img,
-                    &tmp,
-                    &cfg.output_format,
-                    cfg.output_dpi.unwrap_or(72),
-                    input_icc.as_deref(),
-                )?;
-            }
+            save_output(output, &tmp)?;
             std::fs::rename(&tmp, out_path).map_err(|e| format!("移动输出文件失败：{}", e))?;
             clock.finish("转换 RGBA 与编码输出");
             if let Some(dump) = &mut dump {
@@ -977,6 +1119,45 @@ pub fn run_core(
                 face_report: None,
             });
         }
+    }
+
+    // 仅在真正放大时检查全画面重复的规则纹与源图彩色随机噪点；矢量高清参考保留独立的去压缩配方。
+    let mut rgba = rgba;
+    let is_pulse_default = cfg.dejpeg_model_path.is_none()
+        && Path::new(model_path)
+            .file_name()
+            .is_some_and(|name| name == "4xLocalSRPhoto_PULSE-64x8.onnx");
+    let source_noise = if is_pulse_default {
+        let map = noise_gate::NoiseMap::measure(&rgba);
+        clock.finish("源图噪声门控评估");
+        Some(map)
+    } else {
+        None
+    };
+    if is_pulse_default {
+        progress(SrEvent::Stage { stage: "检查规则条纹".into(), pct: 0.075 });
+        let count = periodic::suppress(&mut rgba, cancel.as_ref())?;
+        if count > 0 {
+            steps.push(format!("规则条纹抑制（{} 组）", count));
+        }
+        clock.finish("检查并抑制规则条纹");
+    }
+    let mut ffdnet_applied = false;
+    if let Some(map) = source_noise.as_ref().filter(|m| m.active()) {
+        if let Some(path) = locate_ffdnet_model(model_path) {
+            match ffdnet::apply(&mut rgba, map, &path.to_string_lossy()) {
+                Ok(applied) => {
+                    ffdnet_applied = applied;
+                    if applied {
+                        steps.push("结构保护去噪".into());
+                    }
+                }
+                Err(error) => steps.push(format!("跳过不可用的 FFDNet：{error}")),
+            }
+        } else {
+            steps.push("跳过缺失的 FFDNet 模型".into());
+        }
+        clock.finish("结构保护去噪");
     }
 
     // ---- 加载模型（走 Session 缓存：同路径复用，常驻 ≤2）----
@@ -1031,7 +1212,8 @@ pub fn run_core(
             *v = model_rgba.as_raw()[(y * miw as usize + x) * 4 + 3];
         }
     });
-    let has_transparency = alpha.as_raw().iter().any(|&a| a < 255);
+    let has_transparency = alpha.as_raw().iter().any(|&a| a < 255)
+        || input_precision.as_ref().is_some_and(|p| p.alpha.is_some());
 
     clock.finish("提取 Alpha");
     let tile = if cfg.tile_size == 0 {
@@ -1380,13 +1562,16 @@ pub fn run_core(
         }
     }
 
-    progress(SrEvent::Stage {
-        stage: "平坦区去纹理".into(),
-        pct: 0.912,
-    });
-    smooth_flat_areas(&mut fused, &rgba);
-    clock.finish("平坦区去纹理");
-    steps.push("平坦区去纹理".into());
+    // 若已完成源图 FFDNet 结构保护去噪，跳过重复平坦区模糊以避免微纹理叠加平滑。
+    if !ffdnet_applied {
+        progress(SrEvent::Stage {
+            stage: "平坦区去纹理".into(),
+            pct: 0.912,
+        });
+        smooth_flat_areas(&mut fused, &rgba);
+        clock.finish("平坦区去纹理");
+        steps.push("平坦区去纹理".into());
+    }
     if let Some(dump) = &mut dump {
         dump.record_rgb("05b-flat-smoothed", &fused, &alpha);
         clock.finish("诊断导出去纹理");
@@ -1423,10 +1608,6 @@ pub fn run_core(
         stage: "合并".into(),
         pct: 0.92,
     });
-    let jpeg_out = matches!(
-        cfg.output_format.to_ascii_lowercase().as_str(),
-        "jpeg" | "jpg"
-    );
     let use16 = cfg.bit_depth == 16 && !jpeg_out;
     if cfg.bit_depth == 16 && jpeg_out {
         progress(SrEvent::Log {
@@ -1441,13 +1622,18 @@ pub fn run_core(
         stage: "精确缩放".into(),
         pct: 0.95,
     });
-    let final_rgb = if (fw, fh) == (out_w, out_h) {
+    let mut final_rgb = if (fw, fh) == (out_w, out_h) {
         fused
     } else {
         let resized = resize_array(fused.view(), fh as usize, fw as usize);
         drop(fused);
         resized
     };
+    let retained_input_precision = input_precision.is_some();
+    let exact_alpha = input_precision.and_then(|precision| {
+        precision.restore_rgb(&mut final_rgb);
+        precision.alpha
+    });
     clock.finish("最终尺寸缩放");
     steps.push(if (fw, fh) == (out_w, out_h) {
         "整数尺寸直出".into()
@@ -1459,9 +1645,17 @@ pub fn run_core(
     // Alpha 与 RGB 使用相同倍率路径，避免振铃造成透明轮廓白边；保持浮点到编码。
     let final_alpha = if has_transparency {
         let mut a = Array3::zeros((mih as usize, miw as usize, 1));
-        for_rows(a.as_slice_mut().unwrap(), miw as usize, |y, row| {
-            for (x, v) in row.iter_mut().enumerate() {
-                *v = alpha.as_raw()[y * miw as usize + x] as f32 / 255.0;
+        let stride = miw as usize;
+        for_rows(a.as_slice_mut().unwrap(), stride, |y, row| {
+            let start = y * stride;
+            if let Some(exact) = &exact_alpha {
+                for (x, v) in row.iter_mut().enumerate() {
+                    *v = f32::from(exact[start + x]) / 65535.0;
+                }
+            } else {
+                for (x, v) in row.iter_mut().enumerate() {
+                    *v = f32::from(alpha.as_raw()[start + x]) / 255.0;
+                }
             }
         });
         let big = resize_array(a.view(), out_h as usize, out_w as usize);
@@ -1490,28 +1684,21 @@ pub fn run_core(
         )
         .unwrap();
         clock.finish("转换 RGBA");
-        save_image_16(
-            &final16,
-            &tmp,
-            &cfg.output_format,
-            cfg.output_dpi.unwrap_or(72),
-            input_icc.as_deref(),
-        )?;
+        save_output(image::DynamicImage::ImageRgba16(final16), &tmp)?;
     } else {
-        let final_image = ImageBuffer::<Rgba<u8>, _>::from_raw(
+        let mut final_image = ImageBuffer::<Rgba<u8>, _>::from_raw(
             fw,
             fh,
             output_rgba(&final_rgb, final_alpha.as_ref(), 255.0, |v| v as u8),
         )
         .unwrap();
         clock.finish("转换 RGBA");
-        save_image(
-            &final_image,
-            &tmp,
-            &cfg.output_format,
-            cfg.output_dpi.unwrap_or(72),
-            input_icc.as_deref(),
-        )?;
+        if ffdnet_applied {
+            deband::apply(&mut final_image, true);
+            clock.finish("平坦区防色带");
+            steps.push("平坦区防色带".into());
+        }
+        save_output(image::DynamicImage::ImageRgba8(final_image), &tmp)?;
     }
     std::fs::rename(&tmp, out_path).map_err(|e| format!("移动输出文件失败：{}", e))?;
     clock.finish("编码输出");
@@ -1525,8 +1712,13 @@ pub fn run_core(
         pct: 1.0,
     });
     let mut final_pipeline = pipeline_desc.to_string();
-    final_pipeline.push_str(&format!("；模型输入为原图 {}×{}；整数 {}× 完成硬边/人脸防振铃钳制、平坦区去纹理、平滑残差一致性校正",
-        iw,ih,scale));
+    let flat_stage_desc = if ffdnet_applied {
+        "结构保护去噪、硬边/人脸防振铃钳制、平滑残差一致性校正、平坦区防色带"
+    } else {
+        "硬边/人脸防振铃钳制、平坦区去纹理、平滑残差一致性校正"
+    };
+    final_pipeline.push_str(&format!("；模型输入为原图 {}×{}；整数 {}× 完成{}",
+        iw, ih, scale, flat_stage_desc));
     final_pipeline.push_str(&format!(
         "；最终 {}×{}→{}×{}（{}）",
         out_w,
@@ -1543,9 +1735,14 @@ pub fn run_core(
     ));
     if use16 {
         final_pipeline.push_str("；16位输出容器（模型管线为8位源采样）");
+        if retained_input_precision {
+            final_pipeline.push_str("；已保留原稿的细微色阶或透明度");
+        }
     }
-    if input_icc.is_some() {
+    if encoding.icc.is_some() {
         final_pipeline.push_str("；已保留输入 ICC 色彩配置");
+    } else if managed_png {
+        final_pipeline.push_str("；已保留 PNG 原色彩标记");
     }
     final_pipeline.push_str(&format!(
         "；保真守卫 {:.0}分(缩回误差 {:.2}%→{:.2}%，修正像素 {:.0}%，候选拒绝 {:.0}%)",
@@ -1568,7 +1765,7 @@ pub fn run_core(
         tiles: tiles_count(miw, mih, try_tile, overlap.min(try_tile.saturating_sub(1))),
         tile_size_used: try_tile,
         estimated_vram_mb,
-        backend: "directml".into(),
+        backend: "ONNX Runtime".into(),
         pipeline: final_pipeline,
         quality: Some(qa),
         fidelity: Some(fidelity),
@@ -2194,6 +2391,44 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
+    fn png_color_roundtrip_keeps_source_gamma_samples_and_alpha() {
+        let mut bytes = Vec::new();
+        let samples = [67u16, 950, 16021, 0, 12101, 5280, 38751, 31220];
+        {
+            let mut encoder = png::Encoder::new(&mut bytes, 2, 1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Sixteen);
+            encoder.set_source_gamma(png::ScaledFloat::from_scaled(100000));
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&samples.iter().flat_map(|s| s.to_be_bytes()).collect::<Vec<_>>()).unwrap();
+            writer.finish().unwrap();
+        }
+        let (src, color) = decode_sr_input(&bytes).unwrap();
+        assert!(color.needs_png_color_encoding());
+        let mut out = Vec::new();
+        color.encode16(&mut out, &src.into_rgba16()).unwrap();
+        let (decoded, roundtrip) = decode_sr_input(&out).unwrap();
+        assert_eq!(roundtrip, color);
+        assert_eq!(decoded.into_rgba16().as_raw(), &samples);
+    }
+
+    #[test]
+    fn bigtiff_preserves_sixteen_bit_channels_and_icc() {
+        use tiff::encoder::{colortype::RGB16, TiffEncoder};
+        let mut file = Cursor::new(Vec::new());
+        let samples = [12001, 32002, 45403, 30004, 27005, 53006];
+        let profile = b"momo-test-profile";
+        let mut encoder = TiffEncoder::new_big(&mut file).unwrap();
+        let mut page = encoder.new_image::<RGB16>(2, 1).unwrap();
+        page.encoder().write_tag(tiff::tags::Tag::IccProfile, &profile[..]).unwrap();
+        page.write_data(&samples).unwrap();
+        let (decoded, icc) = decode_sr_input(file.get_ref()).unwrap();
+        assert_eq!(decoded.into_rgb16().as_raw(), &samples);
+        assert_eq!(icc.icc.as_deref(), Some(&profile[..]));
+        assert!(decode_sr_input(b"II+\0\x08\0\0\0").is_err());
+    }
+
+    #[test]
     fn p14_source_edges_clamp_model_overshoot() {
         let src = ImageBuffer::from_fn(12, 8, |x, _| Rgba([if x < 6 { 40 } else { 190 }; 4]));
         let mut out = Array3::from_elem((32, 48, 3), 1.2);
@@ -2298,13 +2533,13 @@ mod tests {
         format!("{}/../models/sr/{}", env!("CARGO_MANIFEST_DIR"), p)
     }
     fn main_model() -> String {
-        model("4xNomosWebPhoto_esrgan_fp32_opset17.onnx")
+        model("4xLocalSRPhoto_PULSE-64x8.onnx")
     }
     fn detail_model() -> String {
-        model("4x-UltraSharpV2_Lite_fp32_op17.onnx")
+        model("4xLocalSRPhoto_PULSE-64x8.onnx")
     }
     fn production_detail_model() -> String {
-        model("4xNomosUni_span_multijpg_fp32_opset17.onnx")
+        model("4xLocalSRPhoto_PULSE-64x8.onnx")
     }
 
     fn synthetic_png(w: u32, h: u32) -> Vec<u8> {
@@ -2792,6 +3027,94 @@ mod tests {
         save_image(&image, &path, "png", 72, Some(&profile)).expect("应写入 ICC");
         let bytes = std::fs::read(path).unwrap();
         assert_eq!(extract_icc(&bytes).as_deref(), Some(profile.as_slice()));
+    }
+
+    #[test]
+    fn resampling_16bit_keeps_sub_byte_gradients_and_alpha() {
+        let values = [21u16, 44, 130, 81, 215];
+        let fractional = ImageBuffer::from_fn(5, 1, |x, _| Rgba([values[x as usize]; 4]));
+        let fractional = resize_rgba16(fractional, 3, 1);
+        for (pixel, expected) in fractional.pixels().zip([30, 103, 161]) {
+            assert_eq!(pixel.0, [expected; 4]);
+        }
+        let source = ImageBuffer::from_fn(8, 4, |x, y| {
+            let d = (x * 2 + y * 6) as u16;
+            Rgba([10011u16 + d, 20022 + d, 30033 + d, 40044 + d])
+        });
+        let mut encoded = Cursor::new(Vec::new());
+        source.write_to(&mut encoded, image::ImageFormat::Png).unwrap();
+        for edge in [8, 4] {
+            let cfg = serde_json::from_value(serde_json::json!({
+                "scale": 4, "tileSize": 64, "tileOverlap": 16, "targetLongEdge": edge,
+                "detailWeight": 0.0, "bitDepth": 16, "outputFormat": "png", "emitAssets": false
+            })).unwrap();
+            let path = format!("{}/sub-byte-gradient-{edge}.png", env!("OUT_DIR"));
+            let result = run_core("sub-byte-gradient", encoded.get_ref(), &path, "", &cfg, &|_| {}).unwrap();
+            assert_eq!(result.tiles, 0);
+            let output = image::open(path).unwrap().into_rgba16();
+            if edge == 8 {
+                assert_eq!(output, source);
+            } else {
+                for (x, y, p) in output.enumerate_pixels() {
+                    let start = source.get_pixel(2 * x, 2 * y);
+                    for c in 0..4 {
+                        assert_eq!(p[c], start[c] + 4);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tiff_marks_straight_alpha_in_both_depths() {
+        use tiff::{decoder::Decoder, tags::Tag};
+        for depth in [8, 16] {
+            let path = std::path::Path::new(env!("OUT_DIR")).join(format!("straight-alpha-{depth}.tif"));
+            let filename = path.to_str().unwrap();
+            if depth == 8 {
+                let pixel = RgbaImage::from_pixel(3, 2, Rgba([80, 100, 120, 64]));
+                save_image(&pixel, filename, "tiff", 300, None).unwrap();
+                assert_eq!(image::open(&path).unwrap().into_rgba8(), pixel);
+            } else {
+                let pixel = ImageBuffer::from_pixel(3, 2, Rgba([20000u16, 30000, 40000, 16000]));
+                save_image_16(&pixel, filename, "tiff", 300, None).unwrap();
+                assert_eq!(image::open(&path).unwrap().into_rgba16(), pixel);
+            }
+            let mut decoder = Decoder::new(std::io::BufReader::new(std::fs::File::open(path).unwrap())).unwrap();
+            assert_eq!(decoder.get_tag_u16_vec(Tag::ExtraSamples).unwrap(), [2]);
+            assert_eq!(decoder.get_tag_unsigned::<u16>(Tag::SamplesPerPixel).unwrap(), 4);
+        }
+    }
+
+    #[test]
+    fn jpeg_export_composites_transparent_and_translucent_pixels_before_resampling() {
+        let art = RgbaImage::from_fn(32, 16, |x, y| {
+            let a = [0, 80, 191, 255][(x as usize + y as usize) % 4];
+            Rgba([26, (9 * x % 255) as u8, 129, a])
+        });
+        let white = RgbaImage::from_fn(32, 16, |x, y| {
+            let p = art.get_pixel(x, y);
+            let a = f64::from(p[3]) / 255.0;
+            let rgb = [p[0], p[1], p[2]].map(|v| (f64::from(v) * a + 255.0 * (1.0 - a)).round() as u8);
+            Rgba([rgb[0], rgb[1], rgb[2], 255])
+        });
+        let cfg: EnhanceConfig = serde_json::from_value(serde_json::json!({
+            "scale": 4, "tileSize": 64, "tileOverlap": 8, "targetLongEdge": 19,
+            "detailWeight": 0.0, "outputFormat": "JpEg", "emitAssets": true
+        })).unwrap();
+        let mut runs = Vec::new();
+        for (name, source) in [("cutout", &art), ("white", &white)] {
+            let path = format!("{}/matte-{name}.jpg", env!("OUT_DIR"));
+            let direct = format!("{}/direct-matte-{name}.jpg", env!("OUT_DIR"));
+            save_image(source, &direct, "jpg", 72, None).unwrap();
+            let mut buf = Cursor::new(Vec::new());
+            source.write_to(&mut buf, image::ImageFormat::Png).unwrap();
+            let result = run_core(name, buf.get_ref(), &path, "", &cfg, &|_| {}).unwrap();
+            let guide = image::open(result.vector_guide_path.unwrap()).unwrap().into_rgba8();
+            assert_eq!(guide.pixels().any(|p| p[3] < 255), name == "cutout");
+            runs.push((std::fs::read(path).unwrap(), std::fs::read(direct).unwrap()));
+        }
+        assert_eq!(runs[0], runs[1]);
     }
 
     #[test]

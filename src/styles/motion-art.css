@@ -1,0 +1,435 @@
+/* ============================================================
+   MOMO 智能画布 — 艺术动效与微物理交互层 (120fps 纯合成器性能精炼版)
+   设计准则：
+   1. 严格遵循 GPU Compositor-Only 原则：核心高频交互仅驱动 transform / opacity，
+      杜绝 @property 每帧主线程重绘、杜绝 mix-blend-mode 全屏回读、杜绝大画布节点缩放建层风暴；
+   2. 主题切换期间冻结子元素 CSS transition，确保 ViewTransition 0ms 静态快照丝滑扩散；
+   3. 零测量干扰：对 Titlebar / Workspace / Dock 布局盒保持外框几何尺寸恒定。
+   ============================================================ */
+
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring-soft: cubic-bezier(0.28, 1.24, 0.54, 1);
+  --ease-press: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ============ 1. 主题切换「光之涟漪」View Transition（零重绘锁） ============ */
+:root[data-theme-rippling="1"] *,
+:root[data-theme-rippling="1"] *::before,
+:root[data-theme-rippling="1"] *::after {
+  transition: none !important;
+}
+:root[data-theme-rippling="1"]::view-transition-old(root),
+:root[data-theme-rippling="1"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-rippling="1"]::view-transition-old(root) {
+  z-index: 1;
+}
+:root[data-theme-rippling="1"]::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* 固定 440×440 独立合成层纹理，纯 GPU scale 扩散，无 mix-blend-mode 回读开销 */
+.momo-theme-luminous-ripple {
+  position: fixed;
+  z-index: 2147483646;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 56%,
+    rgba(148, 114, 246, 0.08) 63.5%,
+    rgba(96, 214, 248, 0.13) 68.0%,
+    rgba(255, 242, 222, 0.22) 69.8%,
+    rgba(88, 218, 250, 0.12) 71.2%,
+    transparent 73.5%
+  );
+  will-change: transform, opacity;
+  contain: layout style paint;
+}
+
+/* ============ 2. 按钮、主行动键与图标微物理手感 ============ */
+.btn {
+  position: relative;
+  transition:
+    background-color 160ms var(--ease-out-expo),
+    border-color 160ms var(--ease-out-expo),
+    color 150ms var(--ease-out-expo),
+    transform 200ms var(--ease-spring-soft);
+}
+.btn:not(:disabled):hover {
+  transform: translate3d(0, -1px, 0);
+}
+.btn:not(:disabled):active {
+  transform: translate3d(0, 0.5px, 0) scale(0.968);
+  transition-duration: 70ms;
+  transition-timing-function: var(--ease-press);
+}
+
+/* 主行动按钮镜面流光掠影 (纯 transform 位移合成) */
+:is(.btn.primary, .view-ctrl .run-all-btn, .cloud-submit) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+:is(.btn.primary, .view-ctrl .run-all-btn, .cloud-submit)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 26%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 248, 236, 0.32) 51%,
+    transparent 72%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 520ms var(--ease-out-expo);
+}
+:is(.btn.primary, .view-ctrl .run-all-btn, .cloud-submit):not(:disabled):hover::after {
+  transform: translate3d(135%, 0, 0);
+}
+
+/* 图标按钮：保持外框盒尺寸绝对恒定，仅驱动内部 SVG 做纯 GPU 旋转缩放 */
+.icon-btn > svg {
+  transition: transform 220ms var(--ease-spring-soft);
+}
+.icon-btn:not(:disabled):hover > svg {
+  transform: scale(1.09);
+}
+.icon-btn:not(:disabled):active > svg {
+  transform: scale(0.90);
+  transition-duration: 70ms;
+}
+.titlebar .icon-btn[title^="设置"]:hover > svg {
+  transform: rotate(32deg) scale(1.08);
+}
+.titlebar .icon-btn[title^="当前："]:hover > svg {
+  transform: rotate(-18deg) scale(1.10);
+}
+.bt-add > svg {
+  transition: transform 220ms var(--ease-spring-soft);
+}
+.bt-add:hover > svg {
+  transform: rotate(90deg) scale(1.08);
+}
+
+/* 拨动开关弹性滑移 */
+.switch::after {
+  transition: transform 220ms var(--ease-spring-soft);
+}
+
+/* 方格选项卡片弹性点亮 */
+.opt-cell {
+  transition:
+    background-color 160ms var(--ease-out-expo),
+    border-color 160ms var(--ease-out-expo),
+    transform 190ms var(--ease-spring-soft);
+}
+.opt-cell:hover {
+  transform: translate3d(0, -1.5px, 0);
+}
+.opt-cell:active {
+  transform: scale(0.965);
+  transition-duration: 70ms;
+}
+.opt-cell .oc-ic {
+  transition: transform 220ms var(--ease-spring-soft);
+}
+.opt-cell.on .oc-ic {
+  transform: scale(1.10);
+}
+
+/* ============ 3. 标题栏画布标签流光指示线 ============ */
+.btab {
+  position: relative;
+}
+.btab.on::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--grad-brand);
+  opacity: 0.88;
+  animation: momoTabBarIn 220ms var(--ease-out-expo) both;
+  pointer-events: none;
+}
+@keyframes momoTabBarIn {
+  from { transform: scaleX(0.25); opacity: 0; }
+  to { transform: scaleX(1); opacity: 0.88; }
+}
+
+/* ============ 4. 底部添加坞二级重叠跟随 (Overlapping Action) ============ */
+.dock-item {
+  transition:
+    background-color 160ms var(--ease-out-expo),
+    color 160ms var(--ease-out-expo),
+    transform 220ms var(--ease-spring-soft);
+}
+.dock-item .di-ic {
+  transition:
+    transform 240ms var(--ease-spring-soft) 16ms,
+    background-color 180ms var(--ease-out-expo);
+}
+.dock-item:hover {
+  transform: translate3d(0, -4px, 0);
+}
+.dock-item:hover .di-ic {
+  transform: translate3d(0, -1px, 0) scale(1.10);
+}
+.dock-item:active {
+  transform: translate3d(0, -1px, 0) scale(0.95);
+  transition-duration: 70ms;
+}
+.dock-item:active .di-ic {
+  transform: scale(0.94);
+  transition-duration: 70ms;
+  transition-delay: 0ms;
+}
+
+/* ============ 5. 画布运行中节点：纯合成器极光呼吸流光边（0 主线程重绘） ============ */
+/* 注意：不对全体静止 .mnode 挂入场缩放或 box-shadow 过渡，确保百节点大画布平移缩放 120fps 零掉帧 */
+.mnode.running::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: calc(var(--r-lg) + 1.5px);
+  padding: 1.8px;
+  pointer-events: none;
+  z-index: 7;
+  background: linear-gradient(
+    130deg,
+    #6be6ff 0%,
+    color-mix(in srgb, var(--accent) 92%, #ffffff) 32%,
+    #ffe7c4 52%,
+    color-mix(in srgb, var(--accent-2) 92%, #b983ff) 78%,
+    #6be6ff 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  will-change: opacity;
+  animation: momoAuraPulse 1.8s ease-in-out infinite;
+}
+@keyframes momoAuraPulse {
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 1; }
+}
+
+/* ============ 6. 浮层菜单、模态对话框、灯箱与通知丝滑展开 ============ */
+.pop-layer.down {
+  animation: momoPopDown 190ms var(--ease-out-expo);
+}
+.pop-layer.up {
+  animation: momoPopUp 190ms var(--ease-out-expo);
+}
+@keyframes momoPopDown {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes momoPopUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+:is(.pop-layer .pop-item, .add-menu .am-item) {
+  transition:
+    background-color 140ms var(--ease-out-expo),
+    color 140ms var(--ease-out-expo),
+    transform 160ms var(--ease-out-expo);
+}
+:is(.pop-layer .pop-item, .add-menu .am-item):not(:disabled):hover {
+  transform: translate3d(2px, 0, 0);
+}
+
+.modal-mask,
+.lightbox {
+  animation: momoMaskFade 180ms var(--ease-out-expo);
+}
+.modal {
+  animation: momoModalRise 230ms var(--ease-out-expo);
+}
+@keyframes momoMaskFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes momoModalRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.978);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.toast {
+  animation: momoToastDrop 240ms var(--ease-spring-soft);
+}
+@keyframes momoToastDrop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ============ 7. 侧栏抽屉（零缩放，严格保护 Workspace 宽度测量） ============ */
+.agent-panel,
+.gallery-dock {
+  animation: momoRightDockIn 200ms var(--ease-out-expo);
+}
+@keyframes momoRightDockIn {
+  from {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.agent-panel :is(.ag-bubble, .ag-res-card) {
+  animation: momoSubtleRise 180ms var(--ease-out-expo);
+}
+@keyframes momoSubtleRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ============ 8. 工作台首页样板与项目/素材卡片错峰级联编排 ============ */
+.wb-sample {
+  position: relative;
+  transition: border-color 200ms var(--ease-out-expo);
+}
+.wb-sample-art img {
+  transition: transform 480ms var(--ease-out-expo);
+}
+.wb-sample:hover .wb-sample-art img {
+  transform: scale(1.026);
+}
+
+.wb-project-card,
+.wb-story-shots > li {
+  animation: momoCardCascade 240ms var(--ease-out-expo) both;
+}
+.wb-project-card {
+  transition:
+    border-color 180ms var(--ease-out-expo),
+    background-color 180ms var(--ease-out-expo),
+    transform 200ms var(--ease-spring-soft);
+}
+.wb-project-card:not(:disabled):hover {
+  transform: translate3d(0, -2px, 0);
+}
+.wb-project-card > svg {
+  transition: transform 200ms var(--ease-spring-soft), color 160ms var(--ease-out-expo);
+}
+.wb-project-card:not(:disabled):hover > svg {
+  transform: translate3d(3.5px, 0, 0);
+  color: var(--accent);
+}
+.wb-project-card .wb-project-cover img,
+.wb-asset > span img {
+  transition: transform 280ms var(--ease-out-expo);
+}
+.wb-project-card:not(:disabled):hover .wb-project-cover img,
+.wb-asset:hover > span img {
+  transform: scale(1.045);
+}
+
+/* 前 8 张项目/分镜卡片轻量错峰阶梯延迟 */
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(1) { animation-delay: 0ms; }
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(2) { animation-delay: 20ms; }
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(3) { animation-delay: 40ms; }
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(4) { animation-delay: 60ms; }
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(5) { animation-delay: 80ms; }
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(6) { animation-delay: 100ms; }
+:is(.wb-project-list > div, .wb-story-shots) > :nth-child(n + 7) { animation-delay: 118ms; }
+
+@keyframes momoCardCascade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ============ 9. 无障碍与自动化测试保护：减弱动态效果一键静默 ============ */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn::after,
+  .icon-btn > svg,
+  .bt-add > svg,
+  .switch::after,
+  .opt-cell,
+  .opt-cell .oc-ic,
+  .dock-item,
+  .dock-item .di-ic,
+  .pop-layer .pop-item,
+  .add-menu .am-item,
+  .wb-sample,
+  .wb-sample-art img,
+  .wb-project-card,
+  .wb-project-card > svg,
+  .wb-project-card .wb-project-cover img,
+  .wb-asset > span img {
+    transition: none !important;
+  }
+  .btab.on::after,
+  .mnode.running::before,
+  .pop-layer.down,
+  .pop-layer.up,
+  .modal-mask,
+  .lightbox,
+  .modal,
+  .toast,
+  .agent-panel,
+  .gallery-dock,
+  .agent-panel .ag-bubble,
+  .agent-panel .ag-res-card,
+  .wb-project-card,
+  .wb-story-shots > li {
+    animation: none !important;
+  }
+  .momo-theme-luminous-ripple {
+    display: none !important;
+  }
+}

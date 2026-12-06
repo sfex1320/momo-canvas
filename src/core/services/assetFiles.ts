@@ -5,8 +5,10 @@
  */
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { AssetKind } from "../types";
-import { dataUrlToBytes, isTauri, uid } from "../utils";
+import { dataUrlToBytes, isTauri, toDataUrl, uid } from "../utils";
 import { xfetch } from "./http";
+import { isWebCloudApp, nativeWorkbenchQaProfile } from "../../platform/env";
+import { readCloudAsset, resolveCloudAssetUrl, uploadCloudAsset } from "../../platform/files";
 
 export const EXT_KIND: Record<string, AssetKind> = {
   png: "image", jpg: "image", jpeg: "image", webp: "image", gif: "image",
@@ -69,7 +71,7 @@ export async function assetsDir(): Promise<string> {
   if (assetsDirCache) return assetsDirCache;
   const { appDataDir, join } = await import("@tauri-apps/api/path");
   const { mkdir, exists } = await import("@tauri-apps/plugin-fs");
-  const root = await appDataDir();
+  const root = nativeWorkbenchQaProfile ?? await appDataDir();
   const dir = await join(root, "assets");
   const thumbs = await join(dir, "thumbs");
   if (!(await exists(thumbs))) await mkdir(thumbs, { recursive: true });
@@ -80,6 +82,14 @@ export async function assetsDir(): Promise<string> {
 /** 任意来源 → 字节 + mime（dataURL / blob: / http(s) / 已是字节） */
 export async function fetchBytes(src: string,guard?:{maxBytes:number;assertCurrent:()=>void}): Promise<{ bytes: Uint8Array; mime: string }> {
   guard?.assertCurrent();
+  if (isWebCloudApp && resolveCloudAssetUrl(src)) {
+    const blob = await readCloudAsset(src);
+    guard?.assertCurrent();
+    if (guard && blob.size > guard.maxBytes) throw Error("云端图片超出读取上限。");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    guard?.assertCurrent();
+    return { bytes, mime: blob.type };
+  }
   if (src.startsWith("data:")) {
     const mime = src.match(/^data:([^;]+)/)?.[1] ?? "application/octet-stream";
     return { bytes: dataUrlToBytes(src), mime };
@@ -199,7 +209,8 @@ export async function storeAssetFile(bytes: Uint8Array, ext: string, kind: Asset
   if(controlled){
     const assertCurrent=controlled.assertCurrent,identity='assetId' in controlled?{assetId:controlled.assetId}:{boardId:controlled.boardId,sha256:controlled.sha256},snapshot=new Uint8Array(bytes),check=()=>assertCurrent();check();
     const registration='assetId' in identity;
-    if(!isTauri||kind!=='image'||!snapshot.length||snapshot.length>128*1024*1024)throw Error('受控图片的环境、类型或字节上限无效');
+    const supportedKind = kind === 'image' || (registration && kind === 'vector' && ext === 'svg');
+    if(!isTauri||!supportedKind||!snapshot.length||snapshot.length>128*1024*1024)throw Error('受控图片的环境、类型或字节上限无效');
     if(registration?(!/^canvasreg_[a-f0-9]{32}_[a-f0-9]{32}$/u.test(identity.assetId!)||!['png','jpg','jpeg','webp','gif','avif','bmp','svg','ico','tif','tiff'].includes(ext)):(!['png','jpg','webp'].includes(ext)||sniffExt(snapshot)!==ext))throw Error('受控图片的稳定身份或格式无效');
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',snapshot.buffer)),v=>v.toString(16).padStart(2,'0')).join('');check();if(!registration&&digest!==identity.sha256)throw Error('本轮图片真实字节已变化，未保存');
     const key=registration?identity.assetId!:await controlledImageAssetId(identity.boardId!,identity.sha256!);check();const fs=await import('@tauri-apps/plugin-fs');check();const{join}=await import('@tauri-apps/api/path');check();const dir=await assetsDir();check();const target=await join(dir,`${key}.${ext}`);check();
@@ -218,13 +229,28 @@ export async function storeAssetFile(bytes: Uint8Array, ext: string, kind: Asset
   const blob = new Blob([new Uint8Array(bytes)], { type: mime });
   const blobUrl = URL.createObjectURL(blob);
 
+  if (isWebCloudApp) {
+    try {
+      const path = await uploadCloudAsset(blob, `asset.${ext}`);
+      const meta = kind === "video" ? await makeVideoThumb(blobUrl)
+        : kind === "image" || kind === "vector" ? await makeImageThumb(blobUrl) : null;
+      return { path, thumb: meta?.thumb, size: bytes.length, width: meta?.width, height: meta?.height };
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+  }
+
   if (!isTauri) {
-    // 浏览器预览：内存态
-    let meta: { thumb: string; width: number; height: number } | null = null;
-    // SVG（vector）同样走 <img>+canvas 栅格化缩略图（VTracer 产物自带宽高属性）
-    if (kind === "image" || kind === "vector") meta = await makeImageThumb(blobUrl);
-    if (kind === "video") meta = await makeVideoThumb(blobUrl);
-    return { path: blobUrl, thumb: meta?.thumb, size: bytes.length, width: meta?.width, height: meta?.height };
+    const persistPreview = import.meta.env?.VITE_MOMO_WORKBENCH === "1" && import.meta.env.DEV;
+    try {
+      // SVG（vector）同样走 <img>+canvas 栅格化缩略图。
+      const meta = kind === "image" || kind === "vector" ? await makeImageThumb(blobUrl)
+        : kind === "video" ? await makeVideoThumb(blobUrl) : null;
+      const path = persistPreview ? await toDataUrl(blobUrl) : blobUrl;
+      return { path, thumb: meta?.thumb, size: bytes.length, width: meta?.width, height: meta?.height };
+    } finally {
+      if (persistPreview) URL.revokeObjectURL(blobUrl);
+    }
   }
 
   const { writeFile } = await import("@tauri-apps/plugin-fs");
@@ -271,6 +297,7 @@ export async function deleteAssetFile(path: string, thumb?: string) {
 
 /** 本地路径 → 可在 webview 中加载的 URL（asset: 协议） */
 export function assetUrl(path: string): string {
+  if (isWebCloudApp) return resolveCloudAssetUrl(path) ?? path;
   if (!isTauri || path.startsWith("blob:") || path.startsWith("data:") || path.startsWith("http")) return path;
   return convertFileSrc(path);
 }
@@ -289,6 +316,7 @@ export async function assetToDataUrl(path: string, mime?: string): Promise<strin
 
 /** 资产文件 → Blob（asset:// 协议在 WebView2 里不支持视频流式播放的 Range 请求，播放一律转 blob URL） */
 export async function assetToBlob(path: string, mime?: string): Promise<Blob> {
+  if (isWebCloudApp && resolveCloudAssetUrl(path)) return readCloudAsset(path);
   if (isTauri && !path.startsWith("blob:") && !path.startsWith("http") && !path.startsWith("data:")) {
     const { readFile } = await import("@tauri-apps/plugin-fs");
     const bytes = await readFile(path);
@@ -300,6 +328,10 @@ export async function assetToBlob(path: string, mime?: string): Promise<Blob> {
 /** 资产文件 → blob URL（视频/音频预览与播放专用；组件卸载时自行 revokeObjectURL） */
 const blobUrlCache = new Map<string, string>();
 export async function assetToBlobUrl(path: string, mime?: string): Promise<string> {
+  if (isWebCloudApp) {
+    const url = resolveCloudAssetUrl(path);
+    if (url) return url;
+  }
   if (path.startsWith("blob:")) return path;
   const hit = blobUrlCache.get(path);
   if (hit) return hit;

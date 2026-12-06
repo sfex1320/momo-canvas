@@ -12,7 +12,7 @@ import {compactError} from './errorText';
 import { bindAgentMediaPromptSignal } from './agentRuntime/mediaPromptExecution';
 
 export type RunEditor = "vector" | "quick" | "poster" | "planar" | "scene" | "director" | "media" | "edit";
-export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[]; batchProgress?: { completed: number; total: number } };
+export type RunTask = { kind: string; startedAt: number; nodeId?: string; boardId?: string; projectId?:string; segmentId?:string; title?: string; cancellable?: boolean; editView?: string; reopen?:()=>void; sessionId?:number; boardName?: string; progress?: string; percent?: number; editor?: RunEditor; mediaMode?: "crop" | "inpaint" | "mark" | "gridsplit" | "outpaint" | "caption" | "blurSharpen"; scope?: "global"; error?: string; runId?: string; batchId?: string; batchNodes?: string[]; batchProgress?: { completed: number; total: number } };
 export type RunTaskDetails = Partial<Omit<RunTask, "startedAt" | "kind">>;
 export type RunOutcome = { error?: string; cancelled?: boolean };
 export type RunCompletion = RunTask & { id: string; finishedAt: number; status: "succeeded" | "failed"; viewed: boolean };

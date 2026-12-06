@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 
 const require = createRequire(import.meta.url), ts = require('typescript');
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
-const bundled = await build({ stdin: { contents: "export * from './src/core/agentRuntime/plan';export * from './src/core/agentRuntime/capabilityDemand';export * from './src/core/agentRuntime/goalContext';export * from './src/core/agentRuntime/localExecutionScope';export {AGENT_DERIVED_TASK_CONTEXT} from './src/core/agentRuntime/derivedTask';export {MEDIA_PROMPT_RULES} from './src/core/mediaPromptRules';export {AGENT_IMAGE_GENERATION_RULES} from './src/core/agentRuntime/imageGenerationRules';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false, loader: { '.md': 'text' }, logLevel: 'silent' });
+const bundled = await build({ stdin: { contents: "export * from './src/core/agentRuntime/plan';export * from './src/core/agentRuntime/capabilityDemand';export * from './src/core/agentRuntime/goalContext';export * from './src/core/agentRuntime/localExecutionScope';export * from './src/core/agentRuntime/goalTaskScope';export {agentGoalModelRoleAllowed} from './src/core/agentRuntime/goalModelContext';export {AGENT_DERIVED_TASK_CONTEXT} from './src/core/agentRuntime/derivedTask';export {MEDIA_PROMPT_RULES} from './src/core/mediaPromptRules';export {AGENT_IMAGE_GENERATION_RULES} from './src/core/agentRuntime/imageGenerationRules';", resolveDir: resolve('.') }, bundle: true, platform: 'node', format: 'cjs', write: false, loader: { '.md': 'text' }, logLevel: 'silent' });
 const mod = { exports: {} }; new Function('module', 'exports', 'require', bundled.outputFiles[0].text)(mod, mod.exports, require);
 const api = mod.exports, results = [];
 const check = (name, fn) => { try { fn(); results.push({ name, passed: true }); } catch (error) { results.push({ name, passed: false, error: String(error.stack ?? error) }); } };
@@ -86,21 +86,29 @@ for (const text of ['画2张插图', '制作两张海报', '生成2张图片', '
 
 // 统计实际runtime构造块的离线请求；未把fixture目录中的旧任务当作527秒冒险任务。
 const runtimeText = readFileSync('src/core/agentRuntime/runtime.ts', 'utf8'), ast = ts.createSourceFile('runtime.ts', runtimeText, ts.ScriptTarget.Latest, true);
+const names = ['SYSTEM', 'scope', 'planningDemand', 'taskSchema', 'planningCapabilities', 'messages', 'request'];
 const declarations = new Map();
-function visit(node) { if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && ['SYSTEM', 'planningDemand', 'planningCapabilities', 'messages', 'request'].includes(node.name.text) && !declarations.has(node.name.text)) declarations.set(node.name.text, node.getText(ast)); ts.forEachChild(node, visit); }
-visit(ast);
+function visit(node) {
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && names.includes(node.name.text) && !declarations.has(node.name.text)) declarations.set(node.name.text, node.getText(ast));
+  ts.forEachChild(node, visit);
+}
+const system = ast.statements.filter(ts.isVariableStatement).flatMap(s => [...s.declarationList.declarations]).find(d => d.name.getText(ast) === 'SYSTEM');
+const propose = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'proposeAgentGoal');
+assert(system && propose);
+visit(system);
+visit(propose);
 let promptMetrics;
 check('离线执行实际规划SYSTEM、能力投影、消息和request构造并记录分段字数', () => {
-  for (const name of ['SYSTEM', 'planningDemand', 'planningCapabilities', 'messages', 'request']) assert(declarations.has(name), `真实规划块缺${name}`);
+  for (const name of names) assert(declarations.has(name), `真实规划块缺${name}`);
   const inputs = {
-    ...api, goal: originalGoal, run: { contentPolicy: { version: 1, source: originalGoal, referenceAssetIds: [] } }, previous: undefined,
+    ...api, goal: originalGoal, run: { goal: originalGoal, questions: [], contentPolicy: { version: 1, source: originalGoal, referenceAssetIds: [] } }, previous: undefined,
     answeredQuestions: [], mode: 'autonomous', limits: { ...api.DEFAULT_AGENT_LIMITS }, context: { nodes: [], edges: [], snapshot: { signatures: {} } },
     prefs: { modelId: 'fixture::chat', imageModelId: 'fixture::image' }, textRouting: undefined,
     planningModels: { models: [{ key: 'fixture::chat', role: 'chat', protocol: 'codex' }, { key: 'fixture::image', role: 'image', protocol: 'openai', imageCount: { max: 1 } }] },
     skillCatalog: [], sourceImageSizes: {}, useComfy: { getState: () => ({ templates: [] }) }, planningSkill: undefined, confirmedInstructions: '', planningTimeoutMs: 360000,
     card: { protocol: 'codex' },
   };
-  const code = ['SYSTEM', 'planningDemand', 'planningCapabilities', 'messages', 'request'].map(name => `const ${declarations.get(name)};`).join('\n');
+  const code = names.map(name => `const ${declarations.get(name)};`).join('\n');
   const js = ts.transpileModule(code + '\nreturn request;', { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   const request = new Function(...Object.keys(inputs), js)(...Object.values(inputs));
   const first = JSON.parse(request.messages[0].text);

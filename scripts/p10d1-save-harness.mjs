@@ -18,6 +18,7 @@ export async function sources(phase='after') {
 export async function blobCode(phase='after',tauri=true,budget) {
  let {blob}=await sources(phase);
  blob=blob.replace('import { isTauri } from "./utils";',`const isTauri=${tauri};`)
+  .replace('import { nativeWorkbenchQaProfile } from "../platform/env";', 'const nativeWorkbenchQaProfile = undefined;')
   .replaceAll('await import("@tauri-apps/plugin-fs")','ports.fs').replaceAll('await import("@tauri-apps/api/path")','ports.path');
  if(budget)blob=blob.replace(/const BLOB_CACHE_CHAR_BUDGET = [^;]+;/,`const BLOB_CACHE_CHAR_BUDGET = ${budget};`);
  return (await transform(blob,{loader:'ts',format:'cjs',target:'es2022'})).code;

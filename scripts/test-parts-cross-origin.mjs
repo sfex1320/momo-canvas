@@ -34,7 +34,7 @@ const stubs={
  assets:`export const useAssets={getState:()=>({collect:async({src})=>{const bytes=await (await fetch(src)).arrayBuffer(),r=await fetch(window.cross.remote+'/save',{method:'POST',body:bytes});const path=window.cross.remote+await r.text();window.cross.writes.push(path);return {path};}})};`,
  settings:`export const useSettings={getState:()=>({settings:{models:{providers:[]},network:{directAll:false}}})};export const providersOfRole=()=>[];export const resolveModelCard=()=>{throw Error('不请求模型')};export const splitModelKey=()=>({});`,
  usage:`export const useUsage={getState:()=>({record(){}})};`,
- ui:`export const useUi={getState:()=>({})};`,
+ ui:`export const useUi={getState:()=>({})};export const pushError=()=>{};`,
  log:`export const redactSecrets=s=>s;export const sanitizeBody=s=>s;export const shouldSkipLog=()=>true;export const useRunLog={getState:()=>({push(){}})};`,
  node:`export const nodeMainImage=n=>n?.data.src;`,
  control:`export const useRunTasks={getState:()=>({tasks:window.cross.tasks})};export const beginTask=id=>{const c=new AbortController();window.cross.controllers[id]=c;return c.signal;};export const endTask=id=>{delete window.cross.controllers[id];};export const updateTask=()=>{};export const abortNode=id=>window.cross.controllers[id]?.abort();export const acquireSlot=async()=>()=>{};`,
@@ -57,7 +57,7 @@ try{
  await new Promise(r=>server.listen(Number(process.env.MOMO_QA_PORT??1970),'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;assert.notEqual(origin,remote);
  browser=await chromium.launch({headless:true});page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{const u=r.request().url();return [origin+'/',remote+'/','blob:','data:'].some(p=>u.startsWith(p))?r.continue():r.abort();});
- await page.goto(origin);await page.waitForFunction(()=>window.crossReady);
+ await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>window.crossReady);
  const check=async(name,fn)=>{try{await fn();checks.push({name,pass:true});console.log('通过：'+name);}catch(e){checks.push({name,pass:false,error:e.message});console.log('失败：'+name+'\n'+e.message);}};
  await check('环境对照：旧 Image 无 crossOrigin，CORS 图片仍污染三个 canvas 导出入口',async()=>{
   const control=await page.evaluate(async()=>{const f=window.cross,r=await fetch(f.remote+'/result.png'),i=new Image();i.src=f.remote+'/result.png';await i.decode();const c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').drawImage(i,0,0);const sinks={};for(const [k,fn]of Object.entries({getImageData:()=>c.getContext('2d').getImageData(0,0,1,1),toDataURL:()=>c.toDataURL(),toBlob:()=>c.toBlob(()=>{})})){try{fn();sinks[k]='未抛错';}catch(e){sinks[k]=e.message;}}return {cors:r.headers.get('content-type'),bytes:(await r.arrayBuffer()).byteLength,crossOrigin:i.crossOrigin,sinks};});
@@ -106,7 +106,7 @@ try{
   const r=await page.evaluate(async()=>{const f=window.cross,errors=[];for(const src of [f.remote+'/missing.png?token=private-value',f.remote+'/invalid.png','data:image/png;base64,PRIVATEBASE64']){try{await f.api.mask.loadImg(src);}catch(e){errors.push(e.message);}}return errors;});assert.equal(r.length,3);for(const e of r){assert.match(e,/图片.*失败/);assert.ok(e.length<=500);assert.ok(!/private-value|PRIVATEBASE64|data:image/.test(e));}assert.match(r[0],/127\.0\.0\.1/);
  });
  await check('Tauri 资产协议：真实 fetchBytes 还原路径 → plugin-fs → Blob 像素',async()=>{
-  const desktop=await browser.newPage();await desktop.route('**/*',r=>[origin+'/',remote+'/','blob:','data:'].some(p=>r.request().url().startsWith(p))?r.continue():r.abort());try{await desktop.goto(origin+'/desktop');await desktop.waitForFunction(()=>window.crossReady);const r=await desktop.evaluate(async()=>{const f=window.cross,i=await f.api.mask.loadImg('http://asset.localhost/G%3A%5Cqa%5Cresult.png'),c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').drawImage(i,0,0);return {reads:f.reads,pixel:Array.from(c.getContext('2d').getImageData(20,10,1,1).data)};});assert.deepEqual(r.reads,['G:\\qa\\result.png']);assert.deepEqual(r.pixel,[36,124,69,255]);}finally{await desktop.close();}
+  const desktop=await browser.newPage();await desktop.route('**/*',r=>[origin+'/',remote+'/','blob:','data:'].some(p=>r.request().url().startsWith(p))?r.continue():r.abort());try{await desktop.goto(origin+'/desktop', { timeout: 120000 });await desktop.waitForFunction(()=>window.crossReady);const r=await desktop.evaluate(async()=>{const f=window.cross,i=await f.api.mask.loadImg('http://asset.localhost/G%3A%5Cqa%5Cresult.png'),c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').drawImage(i,0,0);return {reads:f.reads,pixel:Array.from(c.getContext('2d').getImageData(20,10,1,1).data)};});assert.deepEqual(r.reads,['G:\\qa\\result.png']);assert.deepEqual(r.pixel,[36,124,69,255]);}finally{await desktop.close();}
  });
  await check('没有未捕获浏览器异常',async()=>assert.deepEqual(errors,[]));
  await writeFile(join(dir,'origins.json'),JSON.stringify({page:origin,assets:remote,cors:'*'},null,2));

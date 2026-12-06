@@ -9,7 +9,7 @@ const page=await browser.newPage({viewport:{width:1800,height:1100}}),network=[]
 const began=Date.now();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().includes('11434/api/chat'))network.push({endpoint:r.url(),status:r.status(),at:Date.now()})});
 const out='work/agent-runs/20261016-agent-upgrade';
 try{
-  await page.goto('http://127.0.0.1:14305/scripts/qa/agent-runtime.html?backend=real');await page.waitForFunction(()=>window.agentRuntimeQA);
+  await page.goto('http://127.0.0.1:14305/scripts/qa/agent-runtime.html?backend=real', { timeout: 120000 });await page.waitForFunction(()=>window.agentRuntimeQA);
   await page.getByRole('button',{name:'Agent 自主创作',exact:true}).click();
   await page.getByLabel('自主创作目标').fill('为一部两分钟科幻短片先做文字小样，无须追问，普通创意自主决定。本轮严格只建3个节点：1个目标prompt、1个llmText剧本、1个依赖剧本的llmText分镜。仅使用已配置的本地Ollama，不创建图片或视频节点。剧本正文300字以内；分镜列6镜，每镜20秒，每镜写机位、前中后景、人物接触因果。只交付文字阶段，明确成片尚未生产。');
   await page.getByRole('button',{name:'生成计划并落图',exact:true}).click();

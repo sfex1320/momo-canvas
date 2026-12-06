@@ -42,30 +42,46 @@ export async function runScopeQA(check, catalog) {
   const log = [], record = name => (...args) => { log.push({ name, args }); return Promise.resolve(); };
   const ui = new Proxy({ directorOpen: false, groupDraw: false, galleryOpen: false, agentOpen: false, errlogOpen: false, runLogOpen: false }, { get: (t, k) => k in t ? t[k] : record(`ui.${k}`) });
   const node = { id: 'qa', type: 'image', selected: true, data: { src: 'qa-png' } };
-  const board = { nodes: [node], edges: [], removeElements: record('board.removeElements'), alignSelected: record('board.alignSelected'), newBoard: record('board.newBoard') };
+  const board = { nodes: [node], edges: [], removeElements: record('board.removeElements'), duplicateSelected: record('board.duplicateSelected'), alignSelected: record('board.alignSelected'), newBoard: record('board.newBoard') };
   const settings = { settings: { hotkeys: DEFAULT_HOTKEYS, theme: 'dark' }, update: record('settings.update') };
   const context = { document: { activeElement: null }, useUi: { getState: () => ui }, useSettings: { getState: () => settings }, useBoard: { getState: () => board }, hasBlockingPanel: () => false, hasCanvasHotkeyOverlay: () => false, isTextEditingElement: () => false,
     shouldIgnoreCanvasHotkey: e => e.defaultPrevented || e.repeat || e.isComposing, matchHotkey,
     useAssets: { getState: () => ({ open: false, setOpen: record('assets.setOpen') }) }, useComfyRuntime: { getState: () => ({ launching: false, selecting: false }) }, useComfy: { getState: () => ({ online: 'off' }) },
-    NODE_CATALOG: catalog, canvasReferenceImages: () => ['qa-png'], isVoiceCallActive: () => false, setDrawRect() {}, toast() {}, errMsg: String };
-  for (const name of ['toggleZen', 'undo', 'redo', 'duplicateNode', 'runAllFlows', 'runFlow', 'markViewChange', 'fitView', 'zoomIn', 'zoomOut', 'toggleTool', 'groupAction', 'toggleIgnoreSelected', 'launchComfy', 'sendImagesToAgent', 'startVoiceCall', 'stopVoiceCall', 'addAtCenter']) context[name] = record(name);
+    NODE_CATALOG: catalog, canvasReferenceImages: () => ['qa-png'], isVoiceCallActive: () => false, setDrawRect() {}, toast() {}, pushError: record('pushError'), errMsg: String };
+  for (const name of ['toggleZen', 'undo', 'redo', 'duplicateNode', 'runAllFlows', 'runFlow', 'runSelectedNodes', 'arrangeSelection', 'markViewChange', 'fitView', 'zoomIn', 'zoomOut', 'toggleTool', 'groupAction', 'toggleIgnoreSelected', 'launchComfy', 'sendImagesToAgent', 'startVoiceCall', 'stopVoiceCall', 'addAtCenter']) context[name] = record(name);
   context.qaImport = async specifier => {
-    assert.equal(specifier, '../../core/voiceChat', '不得加载未声明的动态依赖或真实麦克风服务');
-    return { isVoiceCallActive: context.isVoiceCallActive, startVoiceCall: context.startVoiceCall, stopVoiceCall: context.stopVoiceCall };
+    if (specifier === '../../core/voiceChat') return { isVoiceCallActive: context.isVoiceCallActive, startVoiceCall: context.startVoiceCall, stopVoiceCall: context.stopVoiceCall };
+    if (specifier === '../../core/multiSelectRuntime') return { runSelectedNodes: context.runSelectedNodes };
+    assert.fail('不得加载未声明的动态依赖或真实执行服务：' + specifier);
   };
+  // 动态入口带 then/catch；等待本次微任务链结束，再核对次数及长按保护。
+  const settle = () => new Promise(resolve => setImmediate(resolve));
   const onKey = runInNewContext(compile(handler), context);
   await check('退役 Alt+9 不新建节点', async () => {
     log.length = 0; onKey(event('alt+9')); assert.equal(log.length, 0);
     for (const action of RETIRED_HOTKEY_ACTIONS) assert.equal(DEFAULT_HOTKEYS[action], '', action);
   });
-  const expected = { zen: 'toggleZen', undo: 'undo', redo: 'redo', duplicate: 'duplicateNode', delete: 'board.removeElements', runAll: 'runAllFlows', runSelected: 'runFlow', fitView: 'fitView', zoomIn: 'zoomIn', zoomOut: 'zoomOut', assets: 'assets.setOpen', gallery: 'ui.setGalleryOpen', search: 'ui.setSearchOpen', spotlight: 'ui.setSpotlightOpen', moveTool: 'toggleTool', group: 'groupAction', ignore: 'toggleIgnoreSelected', popLock: 'ui.togglePopLock', align: 'board.alignSelected', agent: 'ui.setAgentOpen', settings: 'ui.openSettings', modelSettings: 'ui.openSettings', comfyLaunch: 'launchComfy', comfySync: 'ui.setComfySyncOpen', templateManager: 'ui.setTemplateMgr', skillManager: 'ui.setSkillMgrOpen', sendToAgent: 'sendImagesToAgent', errCenter: 'ui.setErrlogOpen', runLog: 'ui.setRunLogOpen', theme: 'settings.update', newBoard: 'board.newBoard', voiceCall: 'startVoiceCall', director: 'ui.setDirectorOpen' };
+  const expected = { zen: 'toggleZen', undo: 'undo', redo: 'redo', duplicate: 'board.duplicateSelected', delete: 'board.removeElements', runAll: 'runAllFlows', runSelected: 'runSelectedNodes', fitView: 'fitView', zoomIn: 'zoomIn', zoomOut: 'zoomOut', assets: 'assets.setOpen', gallery: 'ui.setGalleryOpen', search: 'ui.setSearchOpen', spotlight: 'ui.setSpotlightOpen', moveTool: 'toggleTool', group: 'groupAction', ignore: 'toggleIgnoreSelected', popLock: 'ui.togglePopLock', align: 'board.alignSelected', smartArrange: 'arrangeSelection', agent: 'ui.setAgentOpen', settings: 'ui.openSettings', modelSettings: 'ui.openSettings', comfyLaunch: 'launchComfy', comfySync: 'ui.setComfySyncOpen', templateManager: 'ui.setTemplateMgr', skillManager: 'ui.setSkillMgrOpen', sendToAgent: 'sendImagesToAgent', errCenter: 'ui.setErrlogOpen', runLog: 'ui.setRunLogOpen', theme: 'settings.update', newBoard: 'board.newBoard', voiceCall: 'startVoiceCall', director: 'ui.setDirectorOpen' };
   for (const { hotkey } of catalog) expected[hotkey] = 'addAtCenter';
   for (const [action, target] of Object.entries(expected)) await check(`全量接线 ${action}：生产处理器恰好调用一次`, async () => {
     log.length = 0;
     const combo = DEFAULT_HOTKEYS[action] || 'ctrl+alt+q'; settings.settings.hotkeys = { ...DEFAULT_HOTKEYS, [action]: combo };
-    onKey(event(combo)); await Promise.resolve(); assert.equal(log.filter(x => x.name === target).length, 1, JSON.stringify(log));
-    const count = log.length; onKey(event(combo, { repeat: true })); await Promise.resolve(); assert.equal(log.length, count);
+    onKey(event(combo)); await settle(); assert.equal(log.filter(x => x.name === target).length, 1, JSON.stringify(log));
+    const count = log.length; onKey(event(combo, { repeat: true })); await settle(); assert.equal(log.length, count);
     verified.set(action, ['comfyLaunch', 'voiceCall'].includes(action) ? '隔离接线；原生启动/麦克风未验证' : '浏览器行为＋生产处理器接线');
+  });
+  await check('运行所选：统一入口只收到选中集合，拒绝交报错中心', async () => {
+    const previousNodes = board.nodes, previousRun = context.runSelectedNodes;
+    try {
+      board.nodes = [node, { ...node, id: 'selected-second' }, { ...node, id: 'not-selected', selected: false }];
+      context.runSelectedNodes = async ids => { log.push({ name: 'runSelectedNodes', args: [ids] }); throw Error('替身运行失败'); };
+      settings.settings.hotkeys = { ...DEFAULT_HOTKEYS };
+      log.length = 0; const e = event(DEFAULT_HOTKEYS.runSelected); onKey(e); await settle();
+      assert.equal(e.defaultPrevented, true);
+      assert.deepEqual(log.filter(row => row.name === 'runSelectedNodes').map(row => row.args), [[['qa', 'selected-second']]]);
+      const errors = log.filter(row => row.name === 'pushError');
+      assert.equal(errors.length, 1); assert.equal(errors[0].args[0], '运行所选'); assert.match(errors[0].args[1], /替身运行失败/);
+    } finally { board.nodes = previousNodes; context.runSelectedNodes = previousRun; }
   });
   const down = await extract('src/modules/canvas/VectorRebuildPanel.tsx', (n, s) => ts.isArrowFunction(n) && n.getText(s).startsWith('(event: KeyboardEvent)') && n.getText(s).includes('hotkeys.vectorStageDirect'));
   const vectorCalls = [], vectorKey = runInNewContext(compile(down), { document: { activeElement: null, querySelector: () => null }, editable: () => false, matchHotkey, hotkeys: DEFAULT_HOTKEYS, DEFAULT_HOTKEYS, chooseStageTool: tool => vectorCalls.push(tool), discardDraw() {}, setSpaceHeld() {} });

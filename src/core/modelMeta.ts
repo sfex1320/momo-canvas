@@ -9,11 +9,13 @@
  *  - generic  其他 OpenAI 兼容生图：预设尺寸 + 自定义宽高
  */
 import type { CustomProtocol, ModelCard, RoleSlot } from "./types";
+import { isGrsaiHost } from './grsaiHosts';
+import { submitTemplateUses } from './protocolTemplate';
 
 export function imageQualityNotice(card: ModelCard, protocols: CustomProtocol[]): string | undefined {
+  if (card.protocol === "codex") return "Codex 会员通道不接收质量参数";
   if (!card.protocol.startsWith("custom:")) return;
-  const proto = protocols.find(p => `custom:${p.id}` === card.protocol);
-  if (!proto?.submit.body?.includes("{{quality}}")) return "此通道未接收质量参数，按所选型号生成";
+  if (generationTemplateUses(card, protocols, ["quality"]) === false) return "此通道未接收质量参数，按所选型号生成";
 }
 
 /** Grsai 现有 Banana 卡可共存 GPT；后者使用站点已公开的 OpenAI 图片接口。 */
@@ -21,7 +23,7 @@ export function grsaiGptRoute(card: ModelCard): ModelCard {
   if (!/^gpt-image-2(?:\.[56])?(?:$|-)/i.test(card.model)) return card;
   try {
     const url = new URL(card.baseUrl);
-    if (!["grsai.dakka.com.cn", "grsaiapi.com", "api.grsai.com", "api.grsai.ai"].includes(url.hostname)) return card;
+    if (!isGrsaiHost(card.baseUrl)) return card;
     if (!/^\/(?:v1\/?)?$/.test(url.pathname)) return card;
     return { ...card, protocol: "openai", baseUrl: `${url.origin}/v1` };
   } catch { return card; }
@@ -48,6 +50,22 @@ export function imageSeedSupport(card: Pick<ModelCard, "protocol" | "model">): {
     return { supported: false, reason: "该模型不支持种子，已有值保留但不会发送" };
   }
   return { supported: true };
+}
+
+/** 参数面板复用发送能力；原生 Gemini 未暴露独立字段，已解析模板只展示实际消费的参数。未知模板保留入口。 */
+export function imageGenerationSupport(card: Pick<ModelCard, "protocol" | "model">, protocols?: CustomProtocol[]) {
+  const negativeInPrompt = !imageNegativeSupport(card).supported;
+  const consumes = (name: string) => !card.protocol.startsWith("custom:") || generationTemplateUses(card, protocols, [name]) !== false;
+  const proto = protocols?.find(p => `custom:${p.id}` === card.protocol);
+  const spec = (...names: string[]) => !proto || submitTemplateUses(proto, names) !== false;
+  return {
+    seed: card.protocol !== "gemini" && imageSeedSupport(card).supported && consumes("seed"),
+    negative: card.protocol !== "gemini" && imageNegativeSupport(card).supported && consumes("negative"),
+    negativeInPrompt,
+    aspect: spec('aspect', 'size'),
+    resolution: spec('resolution', 'size'),
+    size: spec('size'),
+  };
 }
 
 export function transparentBackgroundSupport(card: Pick<ModelCard, "protocol" | "model">): { supported: boolean; reason?: string } {
@@ -404,4 +422,34 @@ export function anthropicWebSearchTools(model: string): unknown[] | undefined {
     return [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }];
   }
   return undefined;
+}
+
+/** 仅判断当前适配器是否消费参数；未知模板保持可见，不声称后端已验收。 */
+function generationTemplateUses(card: Pick<ModelCard, "protocol" | "model">, protocols: CustomProtocol[] | undefined, names: string[]): boolean | undefined {
+  const proto = protocols?.find(p => `custom:${p.id}` === card.protocol);
+  if (!proto) return undefined;
+  const text = [proto.submit.url, proto.submit.body, ...Object.values(proto.submit.headers ?? {}), proto.poll?.url, proto.poll?.body, ...Object.values(proto.poll?.headers ?? {})].filter(Boolean).join("\n");
+  return names.some(name => text.includes(`{{${name}}}`));
+}
+
+/** 与各协议原请求体消费范围一致；家族限制仍由 videoMeta 与实际输入构造能力共同决定。 */
+export function videoGenerationSupport(card: Pick<ModelCard, "protocol" | "model">, protocols?: CustomProtocol[]) {
+  // APIMart 原模板会在提交前按首尾帧动态替换字段，原始模板字面量不能证明不支持。
+  if (card.protocol === "custom:preset-apimart-video") return { duration: true, resolution: true, aspect: true, audio: true, lastFrame: true, referenceImages: false };
+  if (card.protocol.startsWith("custom:")) {
+    const used = (...names: string[]) => generationTemplateUses(card, protocols, names) !== false;
+    return { duration: used("duration"), resolution: used("resolution", "size"), aspect: used("aspect", "size"), audio: used("audio"), lastFrame: used("image2"), referenceImages: used("images") };
+  }
+  // 原 Google/智谱/硅基适配器只保留参考图首张；Google/硅基不发送音频开关。
+  const firstOnly = ["google", "zhipu", "siliconflow"].includes(card.protocol);
+  return {
+    duration: card.protocol !== "siliconflow", resolution: true, aspect: true,
+    audio: !["google", "siliconflow"].includes(card.protocol),
+    lastFrame: !firstOnly, referenceImages: !firstOnly && card.protocol !== "dashscope",
+  };
+}
+
+/** 非自定义音频始终走 /audio/speech；已知自定义模板仅在引用音色变量时显示。 */
+export function audioVoiceSupport(card: Pick<ModelCard, "protocol" | "model">, protocols?: CustomProtocol[]): boolean {
+  return !card.protocol.startsWith("custom:") || generationTemplateUses(card, protocols, ["voice"]) !== false;
 }

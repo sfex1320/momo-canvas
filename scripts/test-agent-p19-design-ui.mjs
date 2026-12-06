@@ -100,11 +100,13 @@ try{
   await page.evaluate(()=>window.p19QA.select([]));await settled();assert.equal(await page.getByRole('button',{name:/^引用所选 \d+ 张$/}).count(),0);
  });
  if(phase!=='red')await check('四种状态三主题与360px截图、可见区域无工程术语或横向溢出',async()=>{
+  // 前一个用例主动打开了技术记录；截图检查新用户默认视图，先重置本夹具的展开偏好。
+  await page.evaluate(()=>{for(const name of ['main','steps','checks','usage','technical'])localStorage.removeItem('momo.agent.details.'+name);});
   await page.setViewportSize({width:840,height:1000});
   for(const state of ['running','completed','paused','failed'])for(const theme of ['light','dark','black']){
    await scene(state);await page.evaluate(theme=>window.p19QA.setTheme(theme),theme);await settled();const card=page.locator('[data-agent-run-id="p19-current"]');await card.scrollIntoViewIfNeeded();
    const status=await card.locator('.ag-run-status').innerText();assert.match(status,state==='running'?/进行中/:state==='completed'?/已完成/:state==='paused'?/已暂停|需要你处理/:/未完成|需要你处理/);
-   const visible=await card.innerText();assert(!/总控|账本|回执|候选|封存|指纹|revision|required-images/.test(visible),'内部术语只保留在详细记录');
+   assert.equal(await card.locator('.ag-run-details').getAttribute('open'),null,'默认详细记录应收起');const visible=await card.innerText();assert.doesNotMatch(visible,/总控|账本|回执|候选|封存|指纹|revision|required-images/,theme+' '+state+'：内部术语只保留在详细记录。实际显示：'+visible);
    const file=`${theme}-${state}.png`;await page.screenshot({path:path.join(out,file),animations:'disabled'});screenshots.push(file);themeColors[theme]=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,text:getComputedStyle(document.body).color}));
   }
   assert.equal(new Set(Object.values(themeColors).map(v=>JSON.stringify(v))).size,3,'三主题必须使用不同真实令牌');

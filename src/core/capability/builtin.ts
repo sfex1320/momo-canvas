@@ -9,6 +9,7 @@
 import { registerCapability } from "./index";
 import { canvasPsdExportTool } from '../canvasPsdTool';
 import { assistantPresetCapability } from "../assistantPreset";
+import { assistantReplicaLayoutCapability, assistantFreePosterCapability } from "../assistantReplica";
 import { assistantSvgDrawCapability } from "../assistantSvgDraw";
 import "../canvasTask/capabilities";
 import "../agentRuntime/conversationMediaTools";
@@ -33,6 +34,8 @@ for (const definition of agentConversationParameterTools) registerCapability(def
 registerCapability(agentConversationDesignContextTool);
 registerCapability(assistantPresetCapability);
 registerCapability(assistantSvgDrawCapability);
+registerCapability(assistantReplicaLayoutCapability);
+registerCapability(assistantFreePosterCapability);
 registerCapability(canvasPsdExportTool);
 
 /* ---------- 公共小件 ---------- */

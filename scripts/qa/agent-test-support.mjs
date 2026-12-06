@@ -181,12 +181,23 @@ export function actualAgentPlanningContextSource() {
   return ts.transpileModule(node.getText(tree),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 }
 
+/** 普通目标的总控测试只隔离本地模板宿主，种类和媒体规则仍执行生产代码。 */
+export function isolateLocalGoalTemplates(build) {
+  build.onResolve({filter: /^\.\/localExecutionScope$/}, args => {
+    if (args.importer === resolve('src/core/agentRuntime/goalTaskScope.ts')) return {path: args.path, namespace: 'no-local-goal'};
+  });
+  build.onLoad({filter: /.*/, namespace: 'no-local-goal'}, () => ({contents: `
+    export const agentLocalExecutionKindAllowed = run => { if (run.localExecutionScope) throw Error('本专项只提供普通目标'); return true; };
+    export const agentLocalExecutionHasImageProof = () => { throw Error('本专项没有本地模板证明'); };
+  ` }));
+}
+
 /** 私有 Runtime 片段没有模块 import；补入实际纯守卫，保留封存/未知审核的原行为。 */
 export async function agentRuntimeFunction() {
   const require = createRequire(resolve('package.json'));
   const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
   const result = await build({
-    stdin: { resolveDir: process.cwd(), contents: "export * from './src/core/agentRuntime/derivedCapabilities/index';export * from './src/core/agentRuntime/multiStepPolicy';export * from './src/core/agentRuntime/derivedTask';export {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys} from './src/core/agentRuntime/derivedTask';export {assertAgentGoalTaskScope,recoverAgentGoalRuns} from './src/core/agentRuntime/goalPlan';export {agentAudioTrackContract} from './src/core/agentRuntime/audioContract';export {buildAgentOutputRecoveryReceipt} from './src/core/agentRuntime/outputRecoveryReceipts';export {assertAgentPlanningTerminal,assertAgentPlanningFinalOutput} from './src/core/agentRuntime/planningOutput';export {parseAgentLocalExecutionPolicy,createAgentLocalExecutionScope,readAgentLocalExecutionSources,agentLocalExecutionKindAllowed,agentLocalExecutionScopeSummary} from './src/core/agentRuntime/localExecutionScope';export {agentTaskExecutionScope,agentAutomaticBatchScope} from './src/core/agentRuntime/executionScope';export {isAgentTaskDisposed,isAgentTaskDispositionProtected} from './src/core/agentRuntime/taskDisposition';export {agentContentReviewHasPendingResult,isSelectedKnownInvalidReview} from './src/core/agentRuntime/knownInvalidContentReview';export {assertAgentLocalExecutionTasks,assertAgentLocalExecutionScopeLive,projectAgentLocalExecutionTaskSchema,freezeAgentLocalExecutionTask,assertAgentLocalComfyPlanInputs,assertAgentLocalComfyUpstream,assertAgentLocalComfyBudget} from './src/core/agentRuntime/localExecutionScope';export {hasPendingAgentComfyParameterUpdate} from './src/core/agentRuntime/comfyParameter';export {readCanvasNodeOutput} from './src/core/runner';export {validateWirePlan} from './src/core/aiWire';export {assertAgentContentTaskScope,agentTextExplanationContract} from './src/core/agentRuntime/content';export * as __agentTextRepairSources from './src/core/agentRuntime/textRepairSources';export * from './src/core/agentRuntime/capabilityDemand';export {compactAgentGoalContext} from './src/core/agentRuntime/goalContext';export * from './src/core/agentRuntime/callLimits';export {estimateAgentCallLimit,estimateAgentCostLimit,agentGenerationRequestCount} from './src/core/agentRuntime/callLimitEstimate';" },
+    stdin: { resolveDir: process.cwd(), contents: "export * from './src/core/agentRuntime/derivedCapabilities/index';export * from './src/core/agentRuntime/multiStepPolicy';export * from './src/core/agentRuntime/derivedTask';export {AGENT_DERIVED_OUTPUT_KEYS as derivedOutputKeys} from './src/core/agentRuntime/derivedTask';export {assertAgentGoalTaskScope,recoverAgentGoalRuns} from './src/core/agentRuntime/goalPlan';export {agentGoalTaskScope,agentGoalDerivedTaskCatalog} from './src/core/agentRuntime/goalTaskScope';export {agentGoalModelRoleAllowed} from './src/core/agentRuntime/goalModelContext';export {agentGoalFutureTaskSchema} from './src/core/agentRuntime/plan';export {agentAudioTrackContract} from './src/core/agentRuntime/audioContract';export {buildAgentOutputRecoveryReceipt} from './src/core/agentRuntime/outputRecoveryReceipts';export {assertAgentPlanningTerminal,assertAgentPlanningFinalOutput} from './src/core/agentRuntime/planningOutput';export {parseAgentLocalExecutionPolicy,createAgentLocalExecutionScope,readAgentLocalExecutionSources,agentLocalExecutionKindAllowed,agentLocalExecutionScopeSummary} from './src/core/agentRuntime/localExecutionScope';export {agentTaskExecutionScope,agentAutomaticBatchScope} from './src/core/agentRuntime/executionScope';export {isAgentTaskDisposed,isAgentTaskDispositionProtected} from './src/core/agentRuntime/taskDisposition';export {agentContentReviewHasPendingResult,isSelectedKnownInvalidReview} from './src/core/agentRuntime/knownInvalidContentReview';export {assertAgentLocalExecutionTasks,assertAgentLocalExecutionScopeLive,projectAgentLocalExecutionTaskSchema,freezeAgentLocalExecutionTask,assertAgentLocalComfyPlanInputs,assertAgentLocalComfyUpstream,assertAgentLocalComfyBudget} from './src/core/agentRuntime/localExecutionScope';export {hasPendingAgentComfyParameterUpdate} from './src/core/agentRuntime/comfyParameter';export {readCanvasNodeOutput} from './src/core/runner';export {validateWirePlan} from './src/core/aiWire';export {assertAgentContentTaskScope,agentTextExplanationContract} from './src/core/agentRuntime/content';export * as __agentTextRepairSources from './src/core/agentRuntime/textRepairSources';export * from './src/core/agentRuntime/capabilityDemand';export {compactAgentGoalContext} from './src/core/agentRuntime/goalContext';export * from './src/core/agentRuntime/callLimits';export {estimateAgentCallLimit,estimateAgentCostLimit,agentGenerationRequestCount} from './src/core/agentRuntime/callLimitEstimate';" },
     bundle: true, platform: 'node', format: 'cjs', write: false, loader: { '.md': 'text' }, logLevel: 'silent',
   });
   const module = { exports: {} };
@@ -200,4 +211,17 @@ export async function agentRuntimeFunction() {
     return new Function(...names, ...args, body).bind(undefined, ...names.map(name => module.exports[name]));
   };
   return Object.assign(factory,{dependencies:module.exports});
+}
+
+/** 画布变更由真实 React Flow 纯函数处理；组件视口宿主仍由各测试控制。 */
+export function withAgentFlowMock(source) {
+  const flow = createRequire(resolve('package.json'))('@xyflow/react');
+  globalThis.__agentTestFlowChanges = {
+    applyNodeChanges: flow.applyNodeChanges,
+    applyEdgeChanges: flow.applyEdgeChanges,
+    addEdge: flow.addEdge,
+  };
+  return completeAgentMockExports(source, ['applyNodeChanges', 'applyEdgeChanges', 'addEdge'].map(name => ({
+    name, source: 'export const ' + name + '=(...args)=>globalThis.__agentTestFlowChanges.' + name + '(...args);',
+  })));
 }

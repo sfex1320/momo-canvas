@@ -1,3 +1,4 @@
+import {guardPageRoutes,installBrowserCleanup} from './qa/test-lifecycle.mjs';
 /** 真实节点与执行器，隔离 HTTP/WS ComfyUI；不接真实服务、不发模型请求。 */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -16,6 +17,7 @@ const require=createRequire(import.meta.url),{chromium}=require(join(process.env
 const schema=JSON.parse(await fs.readFile('scripts/fixtures/seedvr-video-object-info.json','utf8'));
 const video=await fs.readFile('scripts/fixtures/agent-retained-video.mp4'),input='data:video/mp4;base64,'+video.toString('base64');
 const checks=[],errors=[],remote=[],cases=new Map(),sockets=new Map(),timers=new Set();let serial=0,server,browser,page,fatal;const pendingRequests=new Set(),consoleErrors=[];
+installBrowserCleanup({browser:()=>browser,server:()=>server});
 const source=`import React from 'react';import {createRoot} from 'react-dom/client';
 import {ReactFlow,ReactFlowProvider} from '@xyflow/react';
 import {VideoNode} from '/src/modules/canvas/nodes/VideoNode';import {VideoEnhanceNode} from '/src/modules/canvas/nodes/VideoEnhanceNode';
@@ -44,8 +46,8 @@ try {
  server=await createServer({configFile:false,root,cacheDir:join(cache,'vite'),esbuild:{jsx:'automatic'},logLevel:'error',optimizeDeps:{entries:[],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/shallow','zustand/react/shallow','nanoid','@xyflow/react','ag-psd','jszip','pdf-lib','pdfjs-dist','opencc-js','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http']},server:{host:'127.0.0.1',port,strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});await server.listen();
  browser=await chromium.launchPersistentContext(join(cache,'profile'),{headless:true,args:['--disable-gpu']});page=await browser.newPage();await page.setViewportSize({width:1440,height:960});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});page.on('request',r=>{if(r.url().startsWith('http'))pendingRequests.add(r.url());});for(const event of ['requestfinished','requestfailed'])page.on(event,r=>pendingRequests.delete(r.url()));
- await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname==='127.0.0.1'||['data:','blob:'].includes(u.protocol))return route.continue();remote.push(u.href);return route.abort();});
- await page.route(`http://127.0.0.1:${port}/fake/**`,async route=>{
+ await guardPageRoutes(page).route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname==='127.0.0.1'||['data:','blob:'].includes(u.protocol))return route.continue();remote.push(u.href);return route.abort();});
+ await guardPageRoutes(page).route(`http://127.0.0.1:${port}/fake/**`,async route=>{
   const req=route.request(),u=new URL(req.url()),[,,id,...tail]=u.pathname.split('/'),f=cases.get(id),endpoint='/'+tail.join('/');
   const json=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   if(!f)return json({error:'不存在的夹具'},404);

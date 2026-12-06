@@ -1,8 +1,11 @@
+import { svgSourceUrl } from "../../core/vectorRebuild/svgSource";
 import {beginTask,endTask} from '../../core/runControl';
 import { exportSmartVector, type SmartVectorExportFormat } from '../../core/vectorRebuild/smartExport';
 import { VectorSmartControls } from './VectorSmartControls';
+import { VectorBackgroundLegacy } from './VectorBackgroundLegacy';
 import { migrateLegacyVectorize } from '../../core/vectorRebuild/legacy';
 import { NumberInput } from "../../ui/NumberInput";
+import { SkinTextureMaskControl, SkinTextureStrength } from './SkinTextureControls';
 /**
  * 编辑类节点底部面板 — 与生成节点同款：单选「超清放大 / 智能矢量」节点时出现在画布下方。
  * 参数全部收进面板（节点本体只留预览/进度/空态）；选项图标用文字徽章 / 手绘图标，不再用彩色圆点。
@@ -13,23 +16,22 @@ import { invoke } from "@tauri-apps/api/core";
 import { useBoard } from "../../core/stores/boardStore";
 import { useAssets } from "../../core/stores/assetStore";
 import { toast, pushError } from "../../core/stores/uiStore";
-import { runFlow } from "../../core/runner";
+import { ExternalDepBadge } from "../../ui/ExternalDepBadge";
+import { collectUpstream, runFlow } from "../../core/runner";
 import { enhanceTargetLong, estimateEnhanceResources } from "../../core/enhanceEstimate";
 import { checkSeedvrAvailability, type SeedvrAvailability } from '../../core/enhanceSeedvr';
+import { checkVosrAvailability, type VosrAvailability } from '../../core/enhanceVosr';
 import { launchComfy, useComfyRuntime } from '../../core/comfyRuntime';
-import { buildEnhanceModelRequest, nodeMainImage } from "../../core/nodeEdit";
+import { buildEnhanceModelRequest } from "../../core/nodeEdit";
 import { useImageDims } from "../../core/imageInfo";
 import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
 import { ModelPicker } from "../../ui/ModelPicker";
 import { PopSelect } from "../../ui/PopSelect";
-import { InfoTip } from "../../ui/InfoTip";
 import { NodeParamsPop } from "../../ui/NodeParamsPop";
 import { NumInput, Switch, TxBadge } from "../../ui/kit";
 import {
   IcBrush,
-  IcCheck,
   IcClose,
-  IcDiamond,
   IcDownload,
   IcFilter,
   IcGear,
@@ -40,12 +42,15 @@ import {
   IcLoading,
   IcSparkles,
   IcUpscale,
+  IcSuperResolution,
   IcVector,
   IcZap,
 } from "../../ui/icons";
 import { errMsg, isTauri } from "../../core/utils";
-import { ENHANCE_ENGINES } from "../../core/types";
+import { ENHANCE_ENGINES, isEnhanceEngineRetired } from "../../core/types";
 import type { EnhanceLocalData, VectorizeData } from "../../core/types";
+import { buildEnhanceNodeUpscalePatch, readEnhanceNodeUpscaleState, type EnhanceUpscaleNodeFields } from "./nodes/EnhanceLocalNode";
+import { formatDetailWeightPercent } from "../../core/upscaleModes";
 
 /** 单选某类型节点时返回其 id（否则 null），与 GenConfigPanel 同款选择器 */
 function useSelId(kind: "enhanceLocal" | "vectorize"): string | null {
@@ -66,16 +71,21 @@ function ParamsPop({ icon, label, title, children }: { icon?: ReactNode; label: 
 
 /* ================= 超清放大 ================= */
 
-const ENH_ENGINE_ICONS = { upscale: IcUpscale, sparkles: IcSparkles, vector: IcVector, layers: IcLayers, brush: IcBrush };
-export const ENH_ENGINE_OPTS = ENHANCE_ENGINES.map(engine => {
+const ENH_ENGINE_ICONS = { upscale: IcUpscale, superResolution: IcSuperResolution, sparkles: IcSparkles, vector: IcVector, layers: IcLayers, brush: IcBrush };
+export const ENH_ENGINE_OPTS = ENHANCE_ENGINES.filter(engine => !isEnhanceEngineRetired(engine.value)).map(engine => {
   const Icon = ENH_ENGINE_ICONS[engine.icon];
-  return { ...engine, icon: <Icon size={15} />, disabled: engine.value === 'hybrid' && !isTauri,
-    desc: engine.value === 'hybrid' && !isTauri ? '需要桌面版：照片与渐变用本地像素放大' : engine.desc };
+  return { ...engine, icon: <Icon size={15} />, disabled: (engine.value === 'hybrid' || engine.value === 'vosr') && !isTauri,
+    desc: engine.value === 'hybrid' && !isTauri ? '需要桌面版：照片与渐变用本地像素放大' : engine.value === 'vosr' && !isTauri ? '需要桌面版与本机 ComfyUI、VOSR 插件及权重' : engine.desc };
 });
 const ENH_FOCUS_OPTS = [
   { value: 'detail', label: '细节纹理', icon: <IcSparkles size={15} /> },
   { value: 'face', label: '人物面部', icon: <IcIdCard size={15} /> },
   { value: 'none', label: '纯放大', desc: '提示模型保留原貌，仍会重绘细节', icon: <IcUpscale size={15} /> },
+];
+const ENH_SKIN_OPTS = [
+  { value: 'off', label: '皮肤质感 · 关', icon: <IcClose size={15} /> },
+  { value: 'light', label: '皮肤质感 · 轻', icon: <IcIdCard size={15} /> },
+  { value: 'medium', label: '皮肤质感 · 中', icon: <IcSparkles size={15} /> },
 ];
 const ENH_COLOR_OPTS = [
   { value: 'auto', label: '自动', icon: <IcSparkles size={15} /> },
@@ -112,61 +122,45 @@ export const ENH_TARGET_OPTS = [
   { value: "print", label: "印刷尺寸", desc: "mm × DPI 算像素（文化墙/展陈）", icon: <TxBadge t="mm" /> },
   { value: "custom", label: "自定义像素", desc: "按原图比例设置精确长边", icon: <TxBadge t="px" /> },
 ];
-const ENH_PRESET_OPTS = [
-  { value: "fast", label: "极速", desc: "SPAN 单模型 · 秒级出图", icon: <IcZap size={15} /> },
-  { value: "balanced", label: "海报·文化墙", desc: "Nomos 保结构 · 手动开启细节融合", icon: <IcLayers size={15} /> },
-  { value: "portrait", label: "人像", desc: "单主模型 + 人脸原貌保护", icon: <IcIdCard size={15} /> },
-  { value: "professional", label: "印刷精修", desc: "保真融合 · 大重叠 · 无损后期", icon: <IcDiamond size={15} /> },
-];
 const ENH_FORMAT_OPTS = [
   { value: "png", label: "PNG", desc: "无损 · 默认", icon: <TxBadge t="PNG" /> },
   { value: "tiff", label: "TIFF", desc: "印刷工作流", icon: <TxBadge t="TIFF" wide /> },
   { value: "jpeg", label: "JPEG", desc: "有损 · 体积小", icon: <TxBadge t="JPEG" wide /> },
 ];
-const ENH_CM_OPTS = [
-  { value: "auto", label: "自动", desc: "识别图片类型，运行后显示判断", icon: <IcSparkles size={15} /> },
-  { value: "photo", label: "照片", desc: "自然照片，优先保留原有质感", icon: <IcImage size={15} /> },
-  { value: "illustration", label: "插画", desc: "插画线稿，可配合细节增强", icon: <IcBrush size={15} /> },
-  { value: "poster", label: "海报", desc: "文字与大色块，建议保真强度", icon: <IcLayers size={15} /> },
-  { value: "portrait", label: "人像", desc: "人物肤质，建议搭配人像档", icon: <IcIdCard size={15} /> },
-];
-const ENH_DEJPG_OPTS = [
-  { value: "auto", label: "自动", desc: "压缩痕迹明显时才跑（默认）", icon: <IcSparkles size={15} /> },
-  { value: "on", label: "强制开", desc: "每次都先跑 1x-DeJPG 去块", icon: <IcCheck size={15} /> },
-  { value: "off", label: "关", desc: "不做去压缩预处理", icon: <IcClose size={15} /> },
-];
-const ENH_FACE_OPTS = [
-  { value: "identity", label: "原貌保护", desc: "回注原图五官结构，不生成新细节（默认）", icon: <IcCheck size={15} /> },
-  { value: "faceup", label: "FaceUpDAT", desc: "128–256px 人脸 ROI 增强 · 可能改变细节", icon: <IcIdCard size={15} /> },
-  { value: "gfpgan", label: "GFPGAN", desc: "生成式小脸修复 · 340MB 按需下载", icon: <IcSparkles size={15} /> },
-  { value: "codeformer", label: "CodeFormer", desc: "生成式小脸修复 · 377MB 按需下载", icon: <IcIdCard size={15} /> },
-];
-
 export function EnhanceConfigPanel() {
   const selId = useSelId("enhanceLocal");
   const node = useBoard((s) => (selId ? s.nodes.find((n) => n.id === selId) : undefined));
-  const input = useBoard((s) => {
-    if (!selId) return undefined;
-    const edge = s.edges.find((e) => e.target === selId);
-    return edge ? nodeMainImage(s.nodes.find((n) => n.id === edge.source)) : undefined;
-  });
+  // 与运行器同序，包含组内图片、跳过文字与按画布位置排序的多图输入；只返回稳定字符串。
+  const input = useBoard(() => selId ? collectUpstream(selId).images[0] : undefined);
   const inputDims = useImageDims(input);
   const overlap = useSettings((s) => s.settings.enhance.tileOverlap);
   useSettings(s => s.settings.models);
   const comfyHost = useSettings(s => s.settings.comfy.host);
   const launching = useComfyRuntime(s => s.launching || s.selecting);
+  const comfyLauncher = useComfyRuntime(s => !!s.launcher);
   const [seedvrStatus, setSeedvrStatus] = useState<SeedvrAvailability>();
+  const [vosrStatus, setVosrStatus] = useState<VosrAvailability>();
   const engine = (node?.data as EnhanceLocalData | undefined)?.engine ?? 'local';
+  const retired = isEnhanceEngineRetired(engine);
   useEffect(() => {
     setSeedvrStatus(undefined);
-    if (!selId || engine !== 'seedvr') return;
+    if (!selId || engine !== 'seedvr' || retired) return;
     const ctrl = new AbortController();
     void checkSeedvrAvailability({ host: comfyHost, signal: ctrl.signal }).then(s => { if (!ctrl.signal.aborted) setSeedvrStatus(s); }).catch(() => {});
+    return () => ctrl.abort();
+  }, [selId, engine, comfyHost, retired]);
+  useEffect(() => {
+    setVosrStatus(undefined);
+    if (!selId || engine !== 'vosr') return;
+    const ctrl = new AbortController();
+    void checkVosrAvailability({ host: comfyHost, signal: ctrl.signal }).then(s => { if (!ctrl.signal.aborted) setVosrStatus(s); }).catch(() => {});
     return () => ctrl.abort();
   }, [selId, engine, comfyHost]);
   const upd = useBoard((s) => s.updateData);
   if (!selId || !node) return null;
-  const d = node.data as EnhanceLocalData;
+  const d = node.data as EnhanceLocalData & EnhanceUpscaleNodeFields;
+  const upscaleState = readEnhanceNodeUpscaleState(d);
+  const boardId = useBoard.getState().activeId;
   const running = d.status === "running";
   const tObj = d.target as { mode?: "print"; wMm?: number; hMm?: number; dpi?: number };
   const isPrint = typeof d.target !== "string" && tObj.mode === "print";
@@ -176,9 +170,6 @@ export function EnhanceConfigPanel() {
   const pxW = print ? Math.round((print.wMm / 25.4) * print.dpi) : 0;
   const pxH = print ? Math.round((print.hMm / 25.4) * print.dpi) : 0;
   const estimate = inputDims && (engine === 'local' || engine === 'hybrid') ? estimateEnhanceResources(inputDims.w, inputDims.h, d, overlap) : null;
-  const detectedLabel = d.detectedContentType ? { photo: "照片", illustration: "插画", poster: "海报" }[d.detectedContentType] : undefined;
-  const contentOptions = ENH_CM_OPTS.map((option) => option.value === "auto" && detectedLabel
-    ? { ...option, label: `自动 · 判断为${detectedLabel}` } : option);
   let modelPlan: ReturnType<typeof buildEnhanceModelRequest> | undefined, modelHint: string | undefined;
   if (engine === 'model' && inputDims) {
     try {
@@ -196,7 +187,28 @@ export function EnhanceConfigPanel() {
           <span className="ed-title">
             <IcUpscale size={15} /> 超清放大
           </span>
+          {!retired ? (
+            <span className="nt-seg nodrag" role="group" aria-label="底部超分语义档位">
+              <button
+                type="button"
+                className={upscaleState.mode === "fidelity-hd" ? "on" : ""}
+                disabled={running}
+                onClick={() => upd(selId, buildEnhanceNodeUpscalePatch(d, { mode: "fidelity-hd" }))}
+              >
+                原图超清
+              </button>
+              <button
+                type="button"
+                className={upscaleState.mode === "more-detail" ? "on" : ""}
+                disabled={running}
+                onClick={() => upd(selId, buildEnhanceNodeUpscalePatch(d, { mode: "more-detail" }))}
+              >
+                更多细节{upscaleState.mode === "more-detail" ? ` ${formatDetailWeightPercent(upscaleState.detailWeight)}` : ""}
+              </button>
+            </span>
+          ) : null}
           <PopSelect triggerIcon up title="方式" aria-label="方式" value={engine} options={ENH_ENGINE_OPTS}
+            placeholder={retired ? ENHANCE_ENGINES.find(item => item.value === engine)?.label + '（已下架）' : undefined}
             disabled={running} onChange={value => upd(selId, { engine: value as EnhanceLocalData['engine'], blockedReason: undefined })} />
           <PopSelect
             triggerIcon
@@ -204,6 +216,7 @@ export function EnhanceConfigPanel() {
             title="目标尺寸"
             aria-label="目标尺寸"
             value={targetKey}
+            disabled={retired}
             options={engine === 'local' ? ENH_TARGET_OPTS : ENH_TARGET_OPTS.map(o => o.value === '16k' ? { ...o, desc: '按当前方式处理，受目标像素与设备限制' } : o)}
             onChange={(v) => {
               if (v === "print") upd(selId, { target: { mode: "print", wMm: 1000, hMm: 700, dpi: 300 } });
@@ -211,29 +224,24 @@ export function EnhanceConfigPanel() {
               else upd(selId, { target: v as "4k" | "8k" | "16k" });
             }}
           />
-          {engine === 'local' || engine === 'hybrid' ? <div className="enh-preset-control">
-            <PopSelect
-              triggerIcon
-              up
-              title="质量"
-              value={d.preset}
-              options={ENH_PRESET_OPTS}
-              onChange={(v) => upd(selId, { preset: v as EnhanceLocalData["preset"] })}
-            />
-            <InfoTip label="质量档位说明">极速适合快速预览；海报·文化墙保文字与色块；人像保护五官；印刷精修增加拼接重叠，适合后期输出。</InfoTip>
-          </div> : null}
           <PopSelect
             triggerIcon
             up
             title="输出格式"
             aria-label="输出格式"
             value={engine === 'vector' ? 'png' : d.outputFormat}
-            disabled={engine === 'vector'}
+            disabled={engine === 'vector' || retired}
             options={ENH_FORMAT_OPTS}
             onChange={(v) => upd(selId, { outputFormat: v as EnhanceLocalData["outputFormat"] })}
           />
-          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'model' ? '模型重绘参数 · 按次计费' : engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : engine === 'hybrid' ? '分区放大 · 本地像素与平面矢量' : '内容类型、细节与修复参数'}>
-            {engine === 'model' ? <>
+          {engine === 'vosr' ? <PopSelect triggerIcon up title="皮肤质感" aria-label="皮肤质感" value={d.skinTexture ?? 'off'} options={ENH_SKIN_OPTS}
+            disabled={running || !isTauri} onChange={value => upd(selId, { skinTexture: value as EnhanceLocalData['skinTexture'] })} /> : null}
+          <ParamsPop icon={<IcGear size={14} />} label="高级" title={engine === 'vosr' ? '皮肤质感 · 本机 FaceUpDAT' : engine === 'model' ? '模型重绘参数 · 按次计费' : engine === 'seedvr' ? 'SeedVR2 模型参数' : engine === 'vector' ? '矢量颜色参数' : engine === 'hybrid' ? '分区放大 · 本地像素与平面矢量' : '输出位深与分块大小'}>
+            {retired ? <div className="gp-foot">此方式已下架，旧参数与成品保留。请先在「方式」中选择 VOSR 超分或本地放大。</div> : engine === 'vosr' ? <>
+              <SkinTextureStrength value={d.skinTextureStrength} disabled={running || !isTauri} onChange={value => upd(selId, { skinTextureStrength: value })} />
+              <div className="gp-foot">皮肤区域：{d.skinTextureMask ? d.skinTextureMask.source === input ? '手工选区' : '原图已变化，请重画或恢复自动' : '自动检测'}；可在下方工具栏「调整皮肤区」。</div>
+              <div className="gp-foot">{isTauri ? '仅开启皮肤质感后处理；0 强度保留 VOSR 底图。调整皮肤区只保存选区，点击增强才执行。' : '皮肤质感和手工皮肤区仅桌面版支持。'}</div>
+            </> : engine === 'model' ? <>
               <div className="gp-sec-title">绘画模型<span className="gp-hint">空值跟随全局默认</span></div>
               <ModelPicker role="image" value={d.imageModelId} disabled={running} onChange={value => upd(selId, { imageModelId: value })} />
               <div className="gp-sec-title">增强侧重<span className="gp-hint">会重画细节，请核对文字与人脸</span></div>
@@ -254,60 +262,10 @@ export function EnhanceConfigPanel() {
                 onChange={value => upd(selId, { vectorColorCount: value === 'auto' ? undefined : Number(value) as EnhanceLocalData['vectorColorCount'] })} />
               <div className="gp-foot">照片、渐变与纹理用本地像素放大；平面区矢量回渲、羽化后全图回评。平面不足 5% 或回评不通过时采用本地结果。合成输出为 8 位。</div>
             </> : null}
-            <div className="gp-sec-title">
-              内容类型<span className="gp-hint">自动判断供参考；手动选择用于细节路线</span>
-            </div>
-            <PopSelect
-              triggerIcon
-              title="内容类型"
-              value={d.contentMode ?? "auto"}
-              options={contentOptions}
-              onChange={(v) => upd(selId, { contentMode: v as EnhanceLocalData["contentMode"] })}
-            />
-            <div className="gp-sec-title">
-              细节强度<span className="gp-hint">越高越锐，也可能增加假纹理；0 保真，&gt;0 用非商用细节模型</span>
-            </div>
-            <label className="ne-slider nodrag">
-              <span>强度</span>
-              <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(d.detailStrength) - Number(0)) / (Number(100) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
-                type="range"
-                className="range"
-                min={0}
-                max={100}
-                step={5}
-                value={d.detailStrength}
-                onChange={(e) => upd(selId, { detailStrength: Number(e.target.value) })}
-              />
-              <b>{d.detailStrength === 0 ? "保真" : d.detailStrength}</b>
-            </label>
-            <div className="gp-sec-title">
-              去 JPEG<span className="gp-hint">超分前减少压缩方块，强制开启可能抹去细节</span>
-            </div>
-            <PopSelect
-              triggerIcon
-              title="去 JPEG"
-              value={d.dejpeg ?? "auto"}
-              options={ENH_DEJPG_OPTS}
-              onChange={(v) => upd(selId, { dejpeg: v as EnhanceLocalData["dejpeg"] })}
-            />
-            {d.preset === "portrait" ? (
-              <>
-                <div className="gp-sec-title">
-                  人脸处理<span className="gp-hint">原貌保护保留五官；增强与生成式修复可能改变细节</span>
-                </div>
-                <PopSelect
-                  triggerIcon
-                  title="人脸处理"
-                  value={d.faceRestore ?? "identity"}
-                  options={ENH_FACE_OPTS}
-                  onChange={(v) => upd(selId, { faceRestore: v as EnhanceLocalData["faceRestore"] })}
-                />
-              </>
-            ) : null}
-            {d.preset === "professional" && engine !== "hybrid" ? (
+            {engine !== "hybrid" && d.outputFormat !== "jpeg" ? (
               <div className="ed-switch-row">
                 <span>
-                  16 位容器<em>减少后续编辑量化；模型采样仍为 8 位（仅 PNG/TIFF）</em>
+                  16 位 PNG / TIFF<em>保留原稿细微色阶与透明度，模型按 8 位采样</em>
                 </span>
                 <Switch on={d.bitDepth === 16} onChange={(v) => upd(selId, { bitDepth: v ? 16 : 8 })} />
               </div>
@@ -318,18 +276,23 @@ export function EnhanceConfigPanel() {
             <NumInput className="input nodrag" min={0} step={32} value={d.tileSize} onCommit={(n) => upd(selId, { tileSize: n })} />
             </>}
           </ParamsPop>
+          {engine === 'vosr' ? <SkinTextureMaskControl source={input} dims={inputDims} value={d.skinTextureMask} disabled={running || !isTauri}
+            onChange={value => {
+              const current = useBoard.getState();
+              if (current.activeId === boardId && current.nodes.some(n => n.id === selId && n.type === 'enhanceLocal' && n.data.engine === 'vosr') && collectUpstream(selId).images[0] === input) upd(selId, { skinTextureMask: value });
+            }} /> : null}
           <span className="gd-toolbar-sp" />
-          <button className="btn primary" disabled={running || (engine === 'hybrid' && !isTauri)} onClick={() => void runFlow(selId)}>
+          <button className="btn primary" disabled={running || ((engine === 'hybrid' || engine === 'vosr') && !isTauri)} onClick={() => retired ? toast('此方式已下架，请先选择新的放大方式', 'err') : void runFlow(selId)}>
             {running ? <IcLoading size={15} /> : <IcSparkles size={15} />}
             {running ? `增强中${d.progressPct === undefined ? '…' : ` ${d.progressPct}%`}` : "增强"}
           </button>
         </div>
-        {isCustom ? <div className="enh-print nodrag">
+        {isCustom && !retired ? <div className="enh-print nodrag">
           <label>长边(px)<NumInput className="input sm enh-long-edge" min={64} max={32768} value={enhanceTargetLong(d.target)}
             onCommit={longEdge => upd(selId, { target: { longEdge } })} /></label>
           <span className="enh-px">保留原图比例 · 编辑菜单按原图倍率精确换算</span>
         </div> : null}
-        {isPrint && print ? (
+        {isPrint && print && !retired ? (
           <div className="enh-print nodrag">
             <label>
               宽(mm)
@@ -346,7 +309,19 @@ export function EnhanceConfigPanel() {
             <span className="enh-px">≈ {pxW}×{pxH}px · 文化墙/展陈按实际尺寸算像素</span>
           </div>
         ) : null}
-        {engine === 'hybrid' ? <div className="gp-foot enh-engine-status" role="status">
+        {retired ? <div className="gp-foot enh-engine-status" role="status">
+          <span>{ENHANCE_ENGINES.find(item => item.value === engine)?.label}（已下架）</span>
+          <span>旧节点参数只读，历史成品与报告保留。此方式已下架，请先选择新的放大方式。</span>
+        </div> : engine === 'vosr' ? <div className="gp-foot enh-engine-status" role="status">
+          {/* 纯展示徽标：沿用面板已有的 VOSR 可用性检查结果，不另发探测 */}
+          {vosrStatus ? <ExternalDepBadge kind="comfyui" detail="VOSR 2.0 超分需要本机 ComfyUI（含 Python）与 VOSR 插件"
+            status={vosrStatus.ok ? 'ready' : vosrStatus.reason === 'offline' && comfyLauncher ? 'stopped' : 'missing'} /> : null}
+          <span>{!isTauri ? '需要桌面版与本机 ComfyUI。' : !vosrStatus ? '正在检查本机 ComfyUI VOSR 2.0…' : vosrStatus.message}</span>
+          <span>按目标选最小可达的 2–4 整数倍率，超过 4× 后重采样到目标；PNG 保留透明。</span>
+          <span className="gp-hint">皮肤质感只给选中皮肤加有限的亮度细纹，眼、唇、眉、发际线不动；带噪点的照片可能带回颗粒，建议先看局部预览或用轻档。{!isTauri ? '皮肤质感仅桌面版支持。' : ''}</span>
+          {d.outputFormat !== 'png' ? <span>{d.outputFormat === 'tiff' ? 'TIFF 沿用 8 位 RGB 白底输出，不保留 Alpha；透明素材请选择 PNG。' : 'JPEG 不保留 Alpha；透明素材请选择 PNG。'}</span> : null}
+          <button className="btn sm" disabled={running} onClick={() => void checkVosrAvailability({ host: comfyHost, refresh: true }).then(setVosrStatus).catch(e => toast(errMsg(e), 'err'))}>重新检查</button>
+        </div> : engine === 'hybrid' ? <div className="gp-foot enh-engine-status" role="status">
           <span>{isTauri ? '自动分区 · 平面用矢量，连续区用本地像素；不外发、不计云端费用。' : '分区放大需要桌面版，本预览无法运行本地放大。'}</span>
           <span>{d.resultEngine === 'hybrid' && d.report ? d.report : '结果显示两区占比；展开节点「分区详情」查看蒙版，悬停摘要查看耗时与回评。'}</span>
         </div> : engine === 'model' ? <div className="gp-foot enh-engine-status" role="status">
@@ -416,9 +391,9 @@ export function VectorizeConfigPanel() {
   const collectSvg = async () => {
     if (!d.svg) return;
     if (d.productionReady === false && !window.confirm("这份 SVG 未通过生产质量门禁，仍要收入资产库吗？请先对比原图核对。")) return;
-    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}`;
+    const src = svgSourceUrl(d.svg);
     const name = `智能矢量_${new Date().toLocaleTimeString("zh-CN", { hour12: false }).replace(/:/g, "-")}`;
-    const it = await useAssets.getState().collect({ src, kind: "vector", name, model: "VTracer 智能矢量", nodeId: selId });
+    const it = await useAssets.getState().collect({ src, kind: "vector", name, model: "VTracer 智能矢量", nodeId: selId, deduplicate:true });
     toast(it ? "已收入资产库（矢量分类）" : "收入资产库失败", it ? "ok" : "err");
   };
 
@@ -433,6 +408,10 @@ export function VectorizeConfigPanel() {
             <VectorSmartControls value={d} disabled={running} onChange={patch => { if (useBoard.getState().nodes.find(n => n.id === selId)?.data.status !== "running") upd(selId, patch); }} />
           </ParamsPop>
           <button className="btn sm" disabled={running} onClick={() => void migrateLegacyVectorize(selId).catch(e => pushError("打开矢量重建", errMsg(e)))}>在矢量重建中打开</button>
+          {d.svg ? <NodeParamsPop icon={<IcVector size={14} />} label="背景调整" title="矢量背景调整" layerClassName="vector-background-dialog" up>
+            <VectorBackgroundLegacy nodeId={selId} />
+            <p className="gp-hint">保存后可用画布撤销恢复原矢量。</p>
+          </NodeParamsPop> : null}
 
           <span className="gd-toolbar-sp" />
           <button className="btn primary" disabled={running} onClick={() => void runFlow(selId)}>
@@ -471,6 +450,8 @@ export function VectorizeConfigPanel() {
             >
               AI
             </button>
+            <ExternalDepBadge kind="illustrator" status={apps.illustrator ? "ready" : "missing"}
+              detail={apps.illustrator ? "本机 Adobe Illustrator 已检测到，可另存为原生 .ai" : "未检测到本机 Adobe Illustrator，点击前往设置入口"} />
             <button
               className="btn sm"
               disabled={!apps.coreldraw}
@@ -479,6 +460,8 @@ export function VectorizeConfigPanel() {
             >
               CDR
             </button>
+            <ExternalDepBadge kind="coreldraw" status={apps.coreldraw ? "ready" : "missing"}
+              detail={apps.coreldraw ? "本机 CorelDRAW 已检测到，可另存为原生 .cdr" : "未检测到本机 CorelDRAW，点击前往设置入口"} />
             <span className="ed-sep" />
             <button className="btn sm primary" title="以 SVG 格式存入资产库「矢量」分类" onClick={collectSvg}>
               <IcLibrary size={13} /> 收入资产库

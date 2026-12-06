@@ -1,10 +1,12 @@
 /** 本机 MCP 只接受节点的用户参数，不接受运行态与未知字段。 */
 import type { AppNode } from "../types";
+import { ENHANCE_ENGINES, assertEnhanceEngineActive, isEnhanceEngineRetired } from "../types";
 import { nodePreviewMedia } from "../nodePreview";
 import { getAgentDerivedCapability } from "../agentRuntime/derivedCapabilities";
 
-const enhanceFields = ["engine", "target", "preset", "modelId", "tileSize", "detailStrength", "contentMode", "dejpeg", "faceRestore", "bitDepth", "outputFormat", "seedvrDitModel", "vectorColorCount"];
+const enhanceFields = ["engine", "target", "preset", "modelId", "tileSize", "detailStrength", "contentMode", "dejpeg", "faceRestore", "bitDepth", "outputFormat", "seedvrDitModel", "vectorColorCount", "skinTexture", "skinTextureStrength"];
 const vectorFields = ["preset", "flatColors", "exportWidthMm", "exportScale", "colorMode", "hierarchical", "colorPrecision", "filterSpeckle", "pathPrecision", "geometry", "quality"];
+export const FREE_ENHANCE_ENGINES = ENHANCE_ENGINES.filter(engine => engine.value !== 'model' && !isEnhanceEngineRetired(engine.value));
 
 function only(value: Record<string, unknown>, fields: string[]) {
   if (Object.keys(value).some(key => !fields.includes(key))) throw Error("参数含未开放字段");
@@ -20,17 +22,20 @@ function shortText(value: unknown, field: string) {
 }
 
 export function assertFreeEnhance(engine: unknown) {
+  assertEnhanceEngineActive(engine);
   if (engine === "model") throw Error("付费方式需在 MOMO 内手动运行");
-  if (engine !== undefined) choice(engine, "engine", ["local", "vector", "hybrid", "seedvr"]);
+  if (engine !== undefined) choice(engine, "engine", FREE_ENHANCE_ENGINES.map(option => option.value));
 }
 
 export function validateProcessingData(kind: "enhanceLocal" | "vectorize" | "imageEdit" | "videoEnhance", data: Record<string, unknown>) {
   if (kind === "imageEdit" || kind === "videoEnhance") {
-    if (kind === "imageEdit" && data.operation === "hybrid") throw Error("分区放大请显式选择放大节点的 hybrid 方式");
+    if (kind === "imageEdit" && data.operation === "hybrid") throw Error("分区放大已下架，请选择本地放大");
     getAgentDerivedCapability(kind)!.validate(data);
     return;
   }
   only(data, kind === "enhanceLocal" ? enhanceFields : vectorFields);
+  if (kind === 'enhanceLocal') assertEnhanceEngineActive(data.engine);
+  if (kind === "enhanceLocal" && data.engine !== 'vosr' && (data.skinTexture !== undefined || data.skinTextureStrength !== undefined)) throw Error('皮肤质感参数仅适用于 VOSR 方式');
   for (const [field, value] of Object.entries(data)) {
     if (kind === "enhanceLocal") {
       switch (field) {
@@ -51,10 +56,12 @@ export function validateProcessingData(kind: "enhanceLocal" | "vectorize" | "ima
         case "detailStrength": number(value, field, 0, 100); break;
         case "contentMode": choice(value, field, ["auto", "photo", "illustration", "poster", "portrait"]); break;
         case "dejpeg": choice(value, field, ["auto", "on", "off"]); break;
-        case "faceRestore": choice(value, field, ["identity", "faceup", "gfpgan", "codeformer"]); break;
+        case "faceRestore": choice(value, field, ["identity"]); break;
         case "bitDepth": choice(value, field, [8, 16]); break;
         case "outputFormat": choice(value, field, ["png", "jpeg", "tiff"]); break;
         case "vectorColorCount": choice(value, field, [8, 16, 24, 32]); break;
+        case "skinTexture": if (value !== undefined) choice(value, field, ['off', 'light', 'medium']); break;
+        case "skinTextureStrength": if (value !== undefined) number(value, field, 0, 1, false); break;
       }
     } else {
       switch (field) {

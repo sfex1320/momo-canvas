@@ -24,11 +24,11 @@ const ports = new Map([
   ['stores/settingsStore', 'export const useSettings={getState:()=>({settings:{customProtocols:[]}})};'],
   ['imageInfo', 'export const imageDims=async()=>({w:1024,h:1024});'],
   ['imageUpload', 'export const prepareImageUpload=async(refImages,mask)=>({refImages,mask});'],
-  ['services/http', `export const trimBase=s=>s.endsWith('/')?s.slice(0,-1):s;export const readErrorBody=r=>r.text();export const bodyTooLargeHint=()=> '参考图过大';export async function xfetch(url,init,opts){const guard=opts?.dispatchGuard;await guard?.beforeDispatch();guard?.assertDispatch();guard?.onDispatch();globalThis.__imageParamSupport.calls.push({url,init});return new Response(JSON.stringify({data:[{b64_json:${JSON.stringify(png)}}]}),{status:200});}`],
+  ['services/http', `export const trimBase=s=>s.endsWith('/')?s.slice(0,-1):s;export const readErrorBody=r=>r.text();export const bodyTooLargeHint=()=> '参考图过大';export async function xfetch(url,init,opts){const guard=opts?.dispatchGuard;await guard?.beforeDispatch();guard?.assertDispatch();guard?.onDispatch();globalThis.__imageParamSupport.calls.push({url,init});const response=url.includes(':generateContent')?{candidates:[{content:{parts:[{inline_data:{mime_type:'image/png',data:${JSON.stringify(png)}}}]}}]}:{data:[{b64_json:${JSON.stringify(png)}}]};return new Response(JSON.stringify(response),{status:200});}`],
   ['services/customProto', `export const extractResultStrings=()=>[${JSON.stringify(image)}];export const resolveCustomProto=async()=>({name:'测试中转站',submit:{url:'https://fixture.invalid',body:'{}'}});export const runCustomFlow=async(proto,vars)=>{globalThis.__imageParamSupport.custom.push(vars);return {}};export const render=s=>s;`],
   ['codexBridge', `export const codexGenerate=async req=>{globalThis.__imageParamSupport.codex.push(req);return [${JSON.stringify(image)}]};`],
 ]);
-const bundled = await build({ stdin: { contents: "export {generateImage} from './src/core/services/imageGen';export * from './src/core/modelMeta';", resolveDir: root }, bundle: true, write: false, platform: 'node', format: 'cjs', logLevel: 'silent', define: { 'import.meta.env.DEV': 'false' }, plugins: [{ name: '只录制请求', setup(b) {
+const bundled = await build({ stdin: { contents: "export {generateImage} from './src/core/services/imageGen';export * from './src/core/modelMeta';export {filterGptImageOptions,gptImageOutputOptions} from './src/core/gptImageOptions';export {hiddenImageParameterNotice} from './src/modules/canvas/generationParameterNotice';", resolveDir: root }, bundle: true, write: false, platform: 'node', format: 'cjs', logLevel: 'silent', define: { 'import.meta.env.DEV': 'false' }, plugins: [{ name: '只录制请求', setup(b) {
   b.onResolve({ filter: /^\./ }, a => {
     const key = path.relative(core, path.resolve(a.resolveDir, a.path)).replaceAll('\\', '/').replace(/\.tsx?$/, '');
     return ports.has(key) ? { path: key, namespace: 'port' } : undefined;
@@ -86,6 +86,105 @@ await test('同一纯能力判断供界面与执行使用，不依赖 store', as
   assert.equal(api.imageNegativeSupport(card()).supported, false);assert.equal(api.imageSeedSupport(card()).supported, false);
   assert.equal(api.imageNegativeSupport(card('flux-dev')).supported, true);assert.equal(api.imageSeedSupport(card('flux-dev')).supported, true);
   assert.equal(api.imageNegativeSupport(card('default', 'codex')).supported, false);assert.equal(api.imageSeedSupport(card('default', 'codex')).supported, false);
+});
+await test('代表模型的界面能力集合与实际序列化一致，原生 Gemini 不引入额外提示词', async () => {
+  const cases = [
+    ['gpt-image-2.6-flare', 'openai', false, false, true],
+    ['gpt-image-2.5', 'openai', false, false, true],
+    ['gemini-2.5-flash-image', 'gemini', false, false, false],
+    ['nano-banana', 'openai', true, true, false],
+    ['seedream-4', 'openai', true, true, false],
+    ['flux-dev', 'openai', true, true, false],
+    ['qwen-image', 'openai', true, true, false],
+    ['kolors', 'openai', true, true, false],
+    ['relay-image', 'openai', true, true, false],
+    ['default', 'codex', false, false, true],
+  ];
+  for (const [model, protocol, seed, negative, negativeInPrompt] of cases) {
+    const modelCard = card(model, protocol);
+    const visible = api.imageGenerationSupport(modelCard);
+    assert.equal(visible.seed, seed, model + ' 种子显示集合');
+    assert.equal(visible.negative, negative, model + ' 反向提示词显示集合');
+    assert.equal(visible.negativeInPrompt, negativeInPrompt, model + ' 反向意图去向');
+    for (const refImages of [undefined, [image]]) {
+      q.calls = [];q.codex = [];
+      const req = request({ refImages }), snapshot = JSON.stringify(req);
+      const result = await api.generateImage(modelCard, req);
+      assert.equal(result.length, 1, model + ' 真实适配器应解析录制替身结果');
+      const sent = protocol === 'codex' ? q.codex.at(-1) : read();
+      if (protocol === 'gemini') {
+        assert.equal(sent.contents[0].parts.at(-1).text, req.prompt, '原生 Gemini 保持原请求，不新增负向语句');
+        assert.equal(sent.seed, undefined);assert.equal(sent.negative_prompt, undefined);
+        assert.equal(sent.generationConfig?.seed, undefined);assert.equal(sent.generationConfig?.negativePrompt, undefined);
+      } else {
+        assert.equal(sent.seed !== undefined, visible.seed, model + ' 种子发送集合');
+        assert.equal(sent[protocol === 'codex' ? 'negative' : 'negative_prompt'] !== undefined, visible.negative, model + ' 反向字段发送集合');
+        assert.equal(sent.prompt.includes('画面中不要出现：文字、水印'), negativeInPrompt, model + ' 只按既有规则并入提示词');
+      }
+      assert.equal(JSON.stringify(req), snapshot, model + ' 发送不得修改保存值');
+    }
+  }
+});
+await test('不支持字段隐藏后保留，同一节点切回支持型号时恢复发送（包括种子 0）', async () => {
+  const saved = request({ seed: 0 }), snapshot = JSON.stringify(saved);
+  for (const modelCard of [card('flux-dev'), card(), card('gemini-2.5-flash-image', 'gemini'), card('default', 'codex'), card('flux-dev')]) {
+    q.calls = [];q.codex = [];
+    await api.generateImage(modelCard, saved);
+    assert.equal(JSON.stringify(saved), snapshot, '切换型号不能清掉节点原值');
+  }
+  assert.equal(read().seed, 0);assert.equal(read().negative_prompt, saved.negative);
+});
+await test('已解析模板按占位符判断，无配置的自定义协议保持能力未知可见', async () => {
+  const modelCard = card('nano-banana', 'custom:fixture');
+  assert.equal(api.imageGenerationSupport(modelCard).seed, true);
+  assert.equal(api.imageGenerationSupport(modelCard).negative, true);
+  for (const [body, seed, negative] of [
+    ['{"prompt":"{{prompt}}"}', false, false],
+    ['{"seed":"{{seed}}"}', true, false],
+    ['{"negative":"{{negative}}"}', false, true],
+    ['{"seed":"{{seed}}","negative":"{{negative}}"}', true, true],
+    ['{"seed":"{{ seed }}","negative":"{{ negative }}"}', false, false],
+  ]) {
+    const support = api.imageGenerationSupport(modelCard, [{ id: 'fixture', submit: { url: 'https://fixture.invalid', body } }]);
+    assert.equal(support.seed, seed);assert.equal(support.negative, negative);
+  }
+  const urlSupport = api.imageGenerationSupport(modelCard, [{ id: 'fixture', submit: { url: 'https://fixture.invalid?seed={{seed}}&negative={{negative}}', body: '{}' } }]);
+  assert.equal(urlSupport.seed, true);assert.equal(urlSupport.negative, true);
+  const headerSupport = api.imageGenerationSupport(modelCard, [{ id: 'fixture', submit: { url: 'https://fixture.invalid', body: '{}', headers: { 'X-Seed': '{{seed}}', 'X-Negative': '{{negative}}' } } }]);
+  assert.equal(headerSupport.seed, true);assert.equal(headerSupport.negative, true);
+});
+await test('隐藏底注只汇总有保存值的项：零种子有效、空白文字忽略、模型恢复后消失', async () => {
+  assert.equal(api.imageQualityNotice(card('gpt-image-2.6-flare', 'custom:unknown'), []), undefined, '未知模板不能误判质量不支持');
+  assert.equal(api.imageQualityNotice(card('default', 'codex'), []).includes('不接收质量'), true);
+  const qualityProto = { id: 'quality', submit: { url: '/image', body: '{}', headers: { quality: '{{quality}}' } } };
+  assert.equal(api.imageQualityNotice(card('gpt-image-2.6-flare', 'custom:quality'), [qualityProto]), undefined, '质量变量经请求头发送时也保留入口');
+  for (const data of [{}, { negative: ' \n ' }, { outputFormat: 'png' }]) assert.equal(api.hiddenImageParameterNotice(data, card()), '');
+  assert.equal(api.hiddenImageParameterNotice({ seed: 0 }), '', '无模型时不谎报不支持');
+  const saved = Object.freeze({ seed: 0, negative: '文字、水印' }), snapshot = JSON.stringify(saved);
+  const gpt = api.hiddenImageParameterNotice(saved, card());
+  assert.match(gpt, /随机种子/);assert.match(gpt, /反向提示词（已并入提示词）/);assert.doesNotMatch(gpt, /GIF|SVG|复杂度|透明背景/);
+  const gemini = api.hiddenImageParameterNotice(saved, card('gemini-2.5-flash-image', 'gemini'));
+  assert.match(gemini, /反向提示词（已填内容不发送）/);assert.doesNotMatch(gemini, /已并入提示词/);
+  assert.equal(api.hiddenImageParameterNotice(saved, card('flux-dev')), '', '切回支持模型后底注应消失');
+  assert.equal(JSON.stringify(saved), snapshot, '汇总不得清空已保存值');
+  const extras = Object.freeze({ background: 'transparent', outputFormat: 'gif', gifFrameCount: 8, svgModel: 'gpt-6.1-sol', complexity: 'high' });
+  const extrasSnapshot = JSON.stringify(extras), notice = api.hiddenImageParameterNotice(extras, card('flux-dev'));
+  for (const label of ['GIF 设置', 'SVG 设置', '复杂度', '透明背景（需改用支持的模型）']) assert.ok(notice.includes(label), label);
+  assert.equal(JSON.stringify(extras), extrasSnapshot);
+  const unknown = api.hiddenImageParameterNotice(saved, card('nano-banana', 'custom:unknown'));
+  assert.equal(unknown, '', '未解析模板保持未知参数入口');
+});
+await test('2.6 输出/复杂度与请求共用能力，换型号只过滤发送副本，再切回保留原值', async () => {
+  const saved = { outputFormat: 'gif', gifFrameCount: 8, gifFrameMs: 200, complexity: 'high' }, snapshot = JSON.stringify(saved);
+  for (const modelCard of [card(), card('gpt-image-2.5'), card('nano-banana'), card('gemini-2.5-flash-image', 'gemini'), card('default', 'codex'), card()]) {
+    const features = api.gptImage26Features(modelCard), filtered = api.filterGptImageOptions(modelCard, saved);
+    const sent = api.gptImageOutputOptions(modelCard, filtered.request);
+    assert.equal(Object.hasOwn(sent, 'output_format'), features.gif);
+    assert.equal(Object.hasOwn(sent, 'complexity'), features.complexity);
+    assert.equal(JSON.stringify(saved), snapshot, '输出设置必须保留');
+    if (features.gif) assert.deepEqual(sent, { output_format: 'gif', frame_count: 8, frame_duration_ms: 200, complexity: 'high' });
+    else assert.deepEqual(sent, {});
+  }
 });
 if (process.env.MOMO_QA_EVIDENCE) {
   await fs.mkdir(process.env.MOMO_QA_EVIDENCE, { recursive: true });

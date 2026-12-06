@@ -7,7 +7,7 @@ const page = await browser.newPage({ viewport: { width: 660, height: 500 } });
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {
-  await page.goto(`http://127.0.0.1:${process.env.MOMO_QA_PORT ?? '14300'}/scripts/qa/comfy-model-browser.html`, { waitUntil: 'networkidle' });
+  await page.goto(`http://127.0.0.1:${process.env.MOMO_QA_PORT ?? '14300'}/scripts/qa/comfy-model-browser.html`, { waitUntil: 'networkidle', timeout: 120000 });
   await page.getByRole('button', { name: 'LoRA 文件' }).click();
   await page.getByRole('button', { name: /2.FLUX/ }).click();
   await page.getByRole('button', { name: /NSFW/ }).click();

@@ -716,7 +716,7 @@
 }
 .dm-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
@@ -725,6 +725,7 @@
   align-items: center;
   gap: 4px;
   flex: none;
+  min-height: 32px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-3);

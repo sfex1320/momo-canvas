@@ -9,7 +9,7 @@ import {promisify} from 'node:util';
 
 const root = process.cwd(), cache = resolve(process.env.MOMO_QA_CACHE ?? 'work/build-cache/p17-a3/model');
 const evidence = resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/test-enhance-model');
-for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = cache;
+for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = process.env.TEMP ?? cache;
 await fs.mkdir(cache, {recursive:true}); await fs.mkdir(evidence, {recursive:true});
 const port = Number(process.env.MOMO_QA_PORT ?? 1820), require = createRequire(import.meta.url);
 const {chromium} = require(join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules', 'playwright'));
@@ -18,12 +18,12 @@ const source = `import React from 'react';import {createRoot} from 'react-dom/cl
 import {ReactFlow,ReactFlowProvider} from '@xyflow/react';
 import {EnhanceLocalNode} from '/src/modules/canvas/nodes/EnhanceLocalNode';import {EnhanceConfigPanel} from '/src/modules/canvas/EditPanels';
 import {NodeEditMenu} from '/src/modules/canvas/NodeEditMenu';
-import {runEnhanceLocal} from '/src/core/runner';import {beginTask,endTask,abortNode} from '/src/core/runControl';
+import {runEnhanceLocal} from '/src/core/runner';import {beginTask,endTask,abortNode,useRunTasks} from '/src/core/runControl';
 import {useBoard} from '/src/core/stores/boardStore';import {useAssets} from '/src/core/stores/assetStore';import {useSettings} from '/src/core/stores/settingsStore';
 import {useUsage} from '/src/core/stores/usageStore';import {useUi} from '/src/core/stores/uiStore';import {imageDims} from '/src/core/imageInfo';
-import {readImagePixels} from '/src/core/imagePixels';
+import {readImagePixels} from '/src/core/imagePixels';import {normalizeScene,sceneSignature} from '/src/core/sceneComposite/state';
 import '@xyflow/react/dist/style.css';import '/src/styles/theme.css';import '/src/styles/base.css';import '/src/modules/canvas/canvas.css';
-const q=Object.assign(window.enhanceModelQa,{useBoard,useSettings,useUsage,useUi,abortNode,imageDims,readImagePixels});
+const q=Object.assign(window.enhanceModelQa,{useBoard,useSettings,useUsage,useUi,useRunTasks,abortNode,imageDims,readImagePixels,normalizeScene,sceneSignature});
 useAssets.setState({loaded:false,collect:async x=>{q.collected.push(x);return {...x,id:'qa-'+q.collected.length};}});
 q.image=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#eee5d2';x.fillRect(0,0,w,h);x.fillStyle='#28576a';x.fillRect(w*.15,h*.18,w*.7,h*.62);x.fillStyle='#fff';x.font='600 '+Math.round(w*.1)+'px sans-serif';x.fillText('MOMO',w*.31,h*.55);return c.toDataURL();};
 q.input=q.image(320,240);q.preview=q.image(480,360);q.modelOutput=q.image(400,300);
@@ -35,7 +35,7 @@ q.setup=(patch={},source=q.input)=>{q.collected=[];q.requests=[];q.local=[];q.fa
 q.data=()=>useBoard.getState().nodes.find(n=>n.id==='enhance')?.data;
 q.usage=()=>Object.values(useUsage.getState().rows).reduce((a,r)=>({calls:a.calls+r.calls,fails:a.fails+r.fails,images:a.images+r.images,cost:a.cost+r.estCost}),{calls:0,fails:0,images:0,cost:0});
 q.run=async()=>{const signal=beginTask('enhance','enhanceLocal');try{await runEnhanceLocal('enhance');}finally{endTask('enhance',signal);}};
-const nodeTypes={enhanceLocal:EnhanceLocalNode};function View(){const nodes=useBoard(s=>s.nodes);return <ReactFlowProvider><div style={{position:'absolute',inset:0}}><ReactFlow nodes={nodes.filter(n=>n.type==='enhanceLocal')} nodeTypes={nodeTypes} defaultViewport={{x:90,y:100,zoom:1}} nodesDraggable={false} proOptions={{hideAttribution:true}}/><div style={{position:'absolute',top:20,left:30}}><NodeEditMenu id="source"/></div><EnhanceConfigPanel/></div></ReactFlowProvider>;}
+const nodeTypes={enhanceLocal:EnhanceLocalNode};function View(){const nodes=useBoard(s=>s.nodes);return <ReactFlowProvider><div style={{position:'absolute',inset:0}}><ReactFlow nodes={nodes.filter(n=>n.type==='enhanceLocal')} nodeTypes={nodeTypes} defaultViewport={{x:90,y:100,zoom:1}} nodesDraggable={false} proOptions={{hideAttribution:true}}/><div id="qa-edit-source" style={{position:'absolute',top:20,left:30}}><NodeEditMenu id="source"/></div><EnhanceConfigPanel/></div></ReactFlowProvider>;}
 q.setup();createRoot(document.getElementById('root')).render(<View/>);q.ready=true;`;
 await fs.writeFile(join(cache, 'model.tsx'), source);
 await fs.writeFile(join(cache, 'index.html'), '<!doctype html><html data-theme="light"><meta charset="utf-8"><title>模型重绘离线验收</title><div id="root"></div><script type="module" src="./model.tsx"></script></html>');
@@ -61,6 +61,7 @@ async function shot(name){await page.mouse.move(0,0);await page.screenshot({path
 async function openPage(tauri){const p=await browser.newPage({viewport:{width:1440,height:960}});p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:'+port+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():(remote.push(r.request().url()),r.abort()));
   await p.addInitScript(tauri=>{const q=window.enhanceModelQa={tauri,requests:[],local:[],collected:[],files:{},filesCount:0,dialogs:0};window.confirm=()=>{q.dialogs++;return true;};if(tauri)window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'qa'},currentWebview:{label:'qa'}},convertFileSrc:path=>q.files[path]??path,transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(cmd,args={})=>{
     if(cmd==='enhance_upscale'){q.local.push({inputBytes:Array.from(args.inputBytes),config:args.config});if(q.localHold)await new Promise((res,rej)=>q.localReject=rej);if(q.localFail)throw Error('离线本地放大失败');const long=args.config.targetLongEdge;const path='/qa/local-'+long+'.png';q.files[path]??=q.image(long,Math.round(long*.75));return {outPath:path,width:long,height:Math.round(long*.75),elapsedMs:3000,tiles:1,tileSizeUsed:384,estimatedVramMb:300,backend:'离线IPC桩',pipeline:'原图推理；平坦区去纹理；硬边防振铃',steps:['原图推理','平坦区去纹理','硬边防振铃'],stageTimings:[{stage:'主模型推理',ms:2000}],quality:null,fidelity:null,analysisPath:null,vectorGuidePath:null,faceReport:null};}
+    if(cmd==='denoise_run'){q.denoiseStrength=args.strength;const path='/qa/clean.png';q.files[path]=q.image(320,240);return {outPath:path,width:320,height:240,strength:args.strength,tiles:1,elapsedMs:100,model:'本地 CPU',backend:'CPU'};}
     if(cmd==='enhance_cancel'){q.localReject?.(new DOMException('已取消','AbortError'));return;}
     if(cmd==='layer_export_rgb_tiff'){q.tiff=args;q.files[args.outPath]=q.files[args.pngPath];return {path:args.outPath};}
     if(cmd==='plugin:path|join')return args.paths.join('/');if(cmd==='plugin:path|resolve_directory')return '/qa';if(cmd==='plugin:fs|exists')return true;if(cmd==='plugin:store|load')return 1;if(cmd==='plugin:store|get')return [null,false];if(cmd.startsWith('plugin:store|'))return cmd.endsWith('|entries')?[]:null;throw Error('未预期IPC '+cmd);
@@ -116,19 +117,68 @@ try {
     const s=await state();assert.equal(s.d.status,'idle');assert.equal(s.d.result,undefined);assert.deepEqual(s.usage,{calls:1,fails:0,images:1,cost:1});assert.equal(s.collected,0);
   });
   await test('模型方式的JPEG真实编码与TIFF容器、印刷DPI',async()=>{await run({outputFormat:'jpeg'});assert.match(await page.evaluate(()=>window.enhanceModelQa.files[Object.keys(window.enhanceModelQa.files).at(-1)]),/^data:image\/jpeg;/);const d=await run({outputFormat:'tiff',target:{mode:'print',wMm:25.4,hMm:19.05,dpi:512}});assert.equal(d.status,'done',JSON.stringify(d));assert.equal(await page.evaluate(()=>window.enhanceModelQa.tiff.dpi),512);});
-  await test('方式切换显示image角色模型和侧重，并保留原有目标/格式',async()=>{await setup({engine:'local'});await page.getByRole('button',{name:'方式',exact:true}).click();await page.getByRole('button',{name:/模型重绘（付费）.*按次计费/}).click();assert.equal((await state()).d.engine,'model');assert.equal(await page.locator('.enh-preset-control').count(),0);await page.getByRole('button',{name:'高级',exact:true}).click();await page.locator('.gp-scope .model-picker').click();await page.getByRole('button',{name:/nano-banana-pro.*离线绘画/}).click();await page.getByRole('button',{name:'增强侧重',exact:true}).click();await page.getByRole('button',{name:'人物面部',exact:true}).click();const s=await state();assert.equal(s.d.imageModelId,'qa::nano-banana-pro');assert.equal(s.d.modelFocus,'face');assert.equal(await page.locator('.gp-scope').getByText('Tile 边长',{exact:false}).count(),0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'目标尺寸',exact:true}).waitFor();await page.getByRole('button',{name:'输出格式',exact:true}).waitFor();});
-  await test('编辑菜单新建并连线，2倍准确换算640自定义并预选侧重，不自动运行',async()=>{await setup();await page.getByRole('button',{name:/^编辑/}).first().click();await page.getByRole('button',{name:/^高清 /}).click();await page.getByRole('button',{name:/^模型重绘 /}).click();await page.getByRole('button',{name:'人物面部',exact:true}).click();await page.getByRole('button',{name:/新建放大节点/}).click();await page.waitForFunction(()=>window.enhanceModelQa.useBoard.getState().nodes.length===3);const s=await page.evaluate(()=>{const q=window.enhanceModelQa,b=q.useBoard.getState(),n=b.nodes.at(-1);return {n,edge:b.edges.at(-1),selected:b.nodes.filter(n=>n.selected).map(n=>n.id),requests:q.requests.length};});assert.equal(s.n.type,'enhanceLocal');assert.equal(s.n.data.engine,'model');assert.equal(s.n.data.modelFocus,'face');assert.deepEqual(s.n.data.target,{longEdge:640});assert.equal(s.n.data.status,'idle');assert.equal(s.edge.source,'source');assert.equal(s.edge.target,s.n.id);assert.deepEqual(s.selected,[s.n.id]);assert.equal(s.requests,0);assert.match(await page.getByRole('button',{name:'目标尺寸',exact:true}).textContent(),/自定义/);});
+  await test('方式切换显示image角色模型和侧重，并保留原有目标/格式',async()=>{await setup({engine:'local'});await page.getByRole('button',{name:'方式',exact:true}).click();await page.getByRole('button',{name:/模型重绘.*按次计费/}).click();assert.equal((await state()).d.engine,'model');assert.equal(await page.locator('.enh-preset-control').count(),0);await page.getByRole('button',{name:'高级',exact:true}).click();await page.locator('.gp-scope .model-picker').click();await page.getByRole('button',{name:/nano-banana-pro.*离线绘画/}).click();await page.getByRole('button',{name:'增强侧重',exact:true}).click();await page.getByRole('button',{name:'人物面部',exact:true}).click();const s=await state();assert.equal(s.d.imageModelId,'qa::nano-banana-pro');assert.equal(s.d.modelFocus,'face');assert.equal(await page.locator('.gp-scope').getByText('Tile 边长',{exact:false}).count(),0);await page.keyboard.press('Escape');await page.getByRole('button',{name:'目标尺寸',exact:true}).waitFor();await page.getByRole('button',{name:'输出格式',exact:true}).waitFor();});
+  await test('高清四项、图标及本地放大入口',async()=>{
+    await setup();await page.locator('#qa-edit-source').getByRole('button',{name:/^编辑/}).click();await page.getByRole('button',{name:/^高清 /}).click();
+    const menu=page.locator('.ne-quality');assert.deepEqual(await menu.locator('.pi-label').allTextContents(),['本地去噪','蒙版去纹理','本地放大','参考图重绘']);assert.deepEqual(await menu.locator('.ne-section-label').allTextContents(),[]);
+    const icons=await menu.locator('.pi-icon svg').evaluateAll(els=>els.map(el=>el.innerHTML));assert.equal(new Set(icons).size,4);
+    await menu.getByRole('button',{name:/^本地放大 /}).click();await page.waitForFunction(()=>window.enhanceModelQa.useBoard.getState().nodes.length===3);
+    const b=await page.evaluate(()=>{const q=window.enhanceModelQa;return {node:q.useBoard.getState().nodes.at(-1),requests:q.requests.length,local:q.local.length};});assert.equal(b.node.type,'enhanceLocal');assert.equal(b.node.data.engine??'local','local');assert.equal(b.node.data.status,'idle');assert.equal(b.requests,0);assert.equal(b.local,0);
+    assert.match(await page.getByRole('button',{name:'方式',exact:true}).textContent(),/本地放大/);
+  });
+  await test('各类带图节点可手动收录，合成与矢量只开放收录',async()=>{
+    for(const kind of ['image','imageGen','enhanceLocal','comfy','sceneComposite','vectorize','director']){
+      await setup();await page.evaluate(kind=>{const q=window.enhanceModelQa,b=q.useBoard.getState();let data={name:'手动来源',status:'done',src:q.input,result:q.input,results:[q.input],cover:q.input,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="80"><rect width="100" height="80" fill="red"/></svg>'};if(kind==='sceneComposite'){data=q.normalizeScene({background:{src:q.input,label:'背景'},layers:[],result:q.input,status:'done'});data.outputKey=q.sceneSignature(data);}q.useBoard.setState({nodes:b.nodes.map(n=>n.id==='source'?{...n,type:kind,data}:n),edges:[]});},kind);
+      await page.locator('#qa-edit-source').getByRole('button',{name:/^编辑/}).click();
+      const menu=page.locator('.ne-tools');if(['sceneComposite','vectorize','director'].includes(kind))assert.deepEqual(await menu.locator('.pi-label').allTextContents(),['存入资产库']);else await menu.locator('summary').click();
+      const save=menu.getByRole('button',{name:/^存入资产库 /});await save.waitFor();await save.click();await page.waitForFunction(()=>window.enhanceModelQa.collected.length===1);
+      const item=await page.evaluate(()=>window.enhanceModelQa.collected[0]);assert.equal(item.boardId,'p17-a3');assert.equal(item.nodeId,'source');assert.equal(item.model,'手动收录');assert.equal(item.kind,kind==='vectorize'?'vector':'image');assert.equal((await state()).requests.length,0);
+    }
+  });
+  async function openQuality() {
+    await page.locator('#qa-edit-source').getByRole('button',{name:/^编辑/}).click();
+    await page.getByRole('button',{name:/^高清 /}).click();
+  }
+  await test('一键本地去噪保留输入并生成下游图片', async()=>{
+    await setup();
+    await page.evaluate(()=>window.enhanceModelQa.useBoard.setState({loaded:true}));
+    await openQuality();
+    await page.getByRole('button',{name:/^本地去噪 /}).click();
+    await page.waitForFunction(()=>window.enhanceModelQa.useBoard.getState().nodes.length===3 || window.enhanceModelQa.useRunTasks.getState().recent.some(r=>r.nodeId==='source' && r.error));
+    const diagnostic=await page.evaluate(()=>window.enhanceModelQa.useRunTasks.getState().recent.filter(r=>r.nodeId==='source').map(r=>r.error).filter(Boolean));
+    assert.deepEqual(diagnostic,[]);
+    const result=await page.evaluate(()=>{
+      const q=window.enhanceModelQa,b=q.useBoard.getState();
+      return {strength:q.denoiseStrength,output:b.nodes.at(-1).type,edge:b.edges.at(-1).source,requests:q.requests.length};
+    });
+    assert.deepEqual(result,{strength:55,output:'image',edge:'source',requests:0});
+    assert.equal((await state()).source,true);
+  });
+  await test('参考图重绘只在主动生成时提交', async()=>{
+    await setup();await openQuality();
+    await page.getByRole('button',{name:/^参考图重绘 /}).click();
+    await page.getByText('高级设置',{exact:true}).waitFor();
+    assert.equal((await state()).requests.length,0);
+    await page.keyboard.press('Escape');
+  });
+  await test('VOSR 在统一放大节点的方式菜单中选择',async()=>{
+    await setup({engine:'local'});
+    await page.getByRole('button',{name:'方式',exact:true}).click();
+    await page.getByRole('button',{name:/VOSR 超分/}).click();
+    assert.equal((await state()).d.engine,'vosr');
+    assert.equal((await state()).requests.length,0);
+  });
   await test('旧节点无engine仍走本地',async()=>{const d=await run({engine:undefined});const s=await state();assert.equal(d.status,'done',JSON.stringify(d));assert.equal(s.requests.length,0);assert.equal(s.local.length,1);assert.equal(s.usage.calls,0);assert.match(d.reportDetail,/方式：本地放大/);});
   await test('旧印刷节点缺DPI沿用300，缺方式仍走本地',async()=>{const d=await run({engine:undefined,target:{mode:'print',wMm:25.4,hMm:19.05}}),s=await state();assert.equal(d.status,'done',JSON.stringify(d));assert.equal(s.local[0].config.targetLongEdge,300);assert.equal(s.local[0].config.outputDpi,300);assert.equal(s.requests.length,0);assert.equal(s.usage.calls,0);});
-  await test('编辑菜单4倍映射8K档，选中新节点且不生成',async()=>{
-    await setup();await page.evaluate(()=>{const q=window.enhanceModelQa;q.useBoard.getState().updateData('source',{src:q.image(1920,1080)});});
-    await page.getByRole('button',{name:/^编辑/}).first().click();await page.getByRole('button',{name:/^高清 /}).click();await page.getByRole('button',{name:/^模型重绘 /}).click();
-    await page.getByRole('button',{name:'4×',exact:true}).click();await page.getByRole('button',{name:/新建放大节点/}).click();
-    await page.waitForFunction(()=>window.enhanceModelQa.useBoard.getState().nodes.length===3);
-    const s=await page.evaluate(()=>{const q=window.enhanceModelQa;return {n:q.useBoard.getState().nodes.at(-1),calls:q.requests.length};});
-    assert.equal(s.n.data.target,'8k');assert.equal(s.n.data.modelFocus,'detail');assert.equal(s.n.selected,true);assert.equal(s.n.data.status,'idle');assert.equal(s.calls,0);
+  await test('旧人像档统一采用轻量本地流程',async()=>{
+    const d=await run({engine:'local',preset:'portrait',detailStrength:100});
+    const s=await state();
+    assert.equal(d.status,'done',JSON.stringify(d));
+    assert.equal(s.local.length,1);
+    assert.equal(s.local[0].config.detailWeight,0);
+    assert.equal(s.requests.length,0);
   });
-  await test('三主题与窄窗：方式下拉、参数、结果，底栏与浮层无横向溢出',async()=>{const layouts=[];for(const [theme,width,height] of [['light',1440,960],['dark',1440,960],['black',1440,960],['light',760,780]]){await page.setViewportSize({width,height});await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);const suffix=width===760?'narrow':theme;await setup();await page.getByRole('button',{name:'方式',exact:true}).click();await shot('model-engines-'+suffix+'.png');await page.keyboard.press('Escape');await page.getByRole('button',{name:'高级',exact:true}).click();await page.locator('.gp-scope .model-picker').waitFor();await shot('model-params-'+suffix+'.png');const b=await page.locator('.gp-scope').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,scroll:el.scrollWidth}));assert.ok(b.left>=0&&b.right<=width&&b.scroll<=b.width+1,JSON.stringify(b));await page.keyboard.press('Escape');await run({target:'8k'});await shot('model-result-'+suffix+'.png');const p=await page.locator('.enh-config-panel').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,scroll:el.scrollWidth}));assert.ok(p.left>=0&&p.right<=width&&p.scroll<=p.width+1,JSON.stringify(p));assert.equal(await page.locator('.enh-report').getAttribute('title'),(await state()).d.reportDetail);layouts.push({theme,viewport:width,panel:p,params:b});}await fs.writeFile(join(evidence,'model-layouts.json'),JSON.stringify(layouts,null,2));});
+  await test('三主题与窄窗：方式下拉、参数、结果，底栏与浮层无横向溢出',async()=>{const layouts=[];for(const [theme,width,height] of [['light',1440,960],['dark',1440,960],['black',1440,960],['light',760,780]]){await page.setViewportSize({width,height});await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);const suffix=width===760?'narrow':theme;await setup();await page.locator('#qa-edit-source').getByRole('button',{name:/^编辑/}).click();await page.getByRole('button',{name:/^高清 /}).click();await shot('quality-menu-'+suffix+'.png');await page.keyboard.press('Escape');await page.getByRole('button',{name:'方式',exact:true}).click();await shot('model-engines-'+suffix+'.png');await page.keyboard.press('Escape');await page.getByRole('button',{name:'高级',exact:true}).click();await page.locator('.gp-scope .model-picker').waitFor();await shot('model-params-'+suffix+'.png');const b=await page.locator('.gp-scope').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,scroll:el.scrollWidth}));assert.ok(b.left>=0&&b.right<=width&&b.scroll<=b.width+1,JSON.stringify(b));await page.keyboard.press('Escape');await run({target:'8k'});await shot('model-result-'+suffix+'.png');const p=await page.locator('.enh-config-panel').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,scroll:el.scrollWidth}));assert.ok(p.left>=0&&p.right<=width&&p.scroll<=p.width+1,JSON.stringify(p));assert.equal(await page.locator('.enh-report').getAttribute('title'),(await state()).d.reportDetail);layouts.push({theme,viewport:width,panel:p,params:b});}await fs.writeFile(join(evidence,'model-layouts.json'),JSON.stringify(layouts,null,2));});
   await test('浏览器超上限保留模型实际尺寸并提示，不调用原生本地放大',async()=>{const nativePage=page;page=await openPage(false);try{const d=await run({target:'8k'}),s=await state();assert.equal(d.status,'done',JSON.stringify(d));assert.equal(s.requests.length,1);assert.equal(s.local.length,0);assert.equal(s.usage.calls,1);assert.equal(d.resultW,400);assert.equal(d.resultH,300);assert.match(d.reportDetail,/浏览器预览.*本地放大/);assert.match(d.report,/预览.*上限|上限.*预览/);await shot('model-browser-limited.png');}finally{await page.close();page=nativePage;}});
   assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
 } catch(e) {checks.push({name:'验收执行',exitCode:1,error:e.stack});console.error(e.stack);}

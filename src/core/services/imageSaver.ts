@@ -135,15 +135,46 @@ export async function autoSaveImage(src: string, cfg: SaveCfg, meta: SaveMeta = 
   return path;
 }
 
+async function downloadInBrowser(src: string, filename: string): Promise<null> {
+  const link = document.createElement("a");
+  link.download = filename;
+  if (src.startsWith("blob:")) {
+    link.href = src;
+  } else {
+    // 同源资产由浏览器携带登录 Cookie 直接下载，保留原有查询参数。
+    const url = src.startsWith("data:") ? null : new URL(src, window.location.href);
+    if (url?.origin === window.location.origin && /^\/api\/(?:workspace\/[^/]+\/(?:assets|blobs)|ai\/media)\/[^/]+$/.test(url.pathname)) {
+      url.searchParams.set("download", "1");
+      url.searchParams.set("filename", filename);
+      link.href = url.href;
+    } else {
+      const response = await fetch(src);
+      if (!response.ok) throw new Error(`下载失败（HTTP ${response.status}）`);
+      const objectUrl = URL.createObjectURL(await response.blob());
+      link.href = objectUrl;
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+    }
+  }
+  link.click();
+  return null;
+}
+
 /** 手动另存为（弹出系统保存框）；返回路径，取消返回 null */
 export async function saveImageAs(src: string, cfg: SaveCfg, meta: SaveMeta = {}): Promise<string | null> {
+  const local = isTauri ? localAssetPath(src) : null;
+  if (/^data:image\/svg\+xml[;,]/i.test(src) || (local && /\.svg$/i.test(local))) {
+    const name = buildFilename(cfg.pattern, meta) + ".svg";
+    if (!isTauri) return downloadInBrowser(src, name);
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const path = await save({ defaultPath: cfg.dir ? cfg.dir + "\\" + name : name, filters: [{ name: "SVG 矢量图", extensions: ["svg"] }] });
+    if (!path) return null;
+    const bytes = local ? (await fetchBytes(src)).bytes : new Uint8Array(await (await fetch(src)).arrayBuffer());
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    await writeFile(path, bytes);
+    return path;
+  }
   if (!isTauri) {
-    // 浏览器兜底：a 标签下载
-    const a = document.createElement("a");
-    a.href = await ensureDataUrl(src);
-    a.download = `${buildFilename(cfg.pattern, meta)}.${cfg.format === "jpeg" ? "jpg" : cfg.format}`;
-    a.click();
-    return null;
+    return downloadInBrowser(src, `${buildFilename(cfg.pattern, meta)}.${cfg.format === "jpeg" ? "jpg" : cfg.format}`);
   }
   const { save } = await import("@tauri-apps/plugin-dialog");
   const ext = cfg.format === "jpeg" ? "jpg" : cfg.format;
@@ -169,13 +200,7 @@ export async function saveAudioAs(url: string, cfg: SaveCfg, meta: SaveMeta = {}
     return new Uint8Array(await resp.arrayBuffer());
   };
   const ext = /(\.|\/)(wav)\b/i.test(url) ? "wav" : "mp3";
-  if (!isTauri) {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${buildFilename(cfg.pattern, meta)}.${ext}`;
-    a.click();
-    return null;
-  }
+  if (!isTauri) return downloadInBrowser(url, `${buildFilename(cfg.pattern, meta)}.${ext}`);
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
     defaultPath: `${cfg.dir ? cfg.dir + "\\" : ""}${buildFilename(cfg.pattern, meta)}.${ext}`,
@@ -187,19 +212,15 @@ export async function saveAudioAs(url: string, cfg: SaveCfg, meta: SaveMeta = {}
   return path;
 }
 
-/** 保存视频（远程 url / blob url → 磁盘） */
+/** 保存视频（同源文件、远程 URL 或 Blob → 磁盘） */
 export async function saveVideoAs(url: string, cfg: SaveCfg, meta: SaveMeta = {}): Promise<string | null> {
   const fetchBytes = async () => {
-    const resp = url.startsWith("blob:") ? await fetch(url) : await xfetch(url);
+    const localSource = url.startsWith("blob:") || /^\/(?![/\\])/.test(url);
+    const resp = localSource ? await fetch(url) : await xfetch(url);
+    if (!resp.ok) throw Error(`保存视频失败（HTTP ${resp.status}）`);
     return new Uint8Array(await resp.arrayBuffer());
   };
-  if (!isTauri) {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${buildFilename(cfg.pattern, meta)}.mp4`;
-    a.click();
-    return null;
-  }
+  if (!isTauri) return downloadInBrowser(url, `${buildFilename(cfg.pattern, meta)}.mp4`);
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
     defaultPath: `${cfg.dir ? cfg.dir + "\\" : ""}${buildFilename(cfg.pattern, meta)}.mp4`,

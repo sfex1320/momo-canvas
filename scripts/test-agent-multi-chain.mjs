@@ -37,7 +37,9 @@ const ports = {
   videoDecodeHost: `${fail('readAgentFullVideoDecode')}`,
   comfy: `${fail('recoverComfyJobResult')}${fail('pingComfy')}`,
   comfyRuntime: `export const useComfyRuntime={getState:()=>({jobs:[]})};${fail('loadComfyRuntime')}`,
-  comfyOutput: `export const comfyOutputRoots=()=>[];`,
+  // 地址与目录判断复用真实纯函数；VOSR 探活仍是本链路拒绝的执行边界。
+  comfyOutput: `export {localComfyHost,comfyOutputRoots} from '${root.replaceAll('\\', '/')}/src/core/comfyOutput.ts';`,
+  enhanceVosr: `${fail('checkVosrAvailability')}`,
   derivedNodeHost: `${fail('assertAgentNewDerivedAvailable')}${fail('readAgentNewDerivedFacts')}`,
   multiStepParts: `${fail('runAgentParts')}${fail('prepareAgentParts')}${fail('inspectAgentParts')}${fail('inspectAgentPartsFile')}${fail('agentPartsSelectionSignature')}`,
   multiStepPreset: `${fail('runAgentCreativePreset')}${fail('inspectAgentCreativePreset')}`,
@@ -97,7 +99,7 @@ async function scenario(mode, { unknownPrice = false, allowUnknownCost = false }
   cases.push({ mode, runStatus: q.run.status, status: task.status, calls: q.modelCalls, textCalls: q.textCalls, requests: a?.imageRequests?.map(r => ({ sequence: r.sequence, status: r.status, estimatedCost: r.estimatedCost })), failedChecks: task.quality.filter(c => !c.passed), error: task.error });
 }
 try {
-  await server.listen(); browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--explicitly-allowed-ports=' + port] }); page = await browser.newPage(); page.on('pageerror', e => pageErrors.push(String(e))); await page.route('**/*', route => { const u = new URL(route.request().url()); if (u.origin !== origin && !['data:', 'blob:'].includes(u.protocol)) { q.externalRequests.push(u.origin); return route.abort(); } return route.continue(); }); await page.goto(origin + '/__multi-chain'); await page.waitForFunction(() => !!window.multiChain); images = await page.evaluate(() => window.multiChain.images); q.dimensions = src => page.evaluate(src => window.multiChain.dimensions(src), q.files.get(src)?.src ?? src);
+  await server.listen(); browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--explicitly-allowed-ports=' + port] }); page = await browser.newPage(); page.on('pageerror', e => pageErrors.push(String(e))); await page.route('**/*', route => { const u = new URL(route.request().url()); if (u.origin !== origin && !['data:', 'blob:'].includes(u.protocol)) { q.externalRequests.push(u.origin); return route.abort(); } return route.continue(); }); await page.goto(origin + '/__multi-chain', { timeout: 120000 }); await page.waitForFunction(() => !!window.multiChain); images = await page.evaluate(() => window.multiChain.images); q.dimensions = src => page.evaluate(src => window.multiChain.dimensions(src), q.files.get(src)?.src ?? src);
   for (const mode of ['success', 'refused', 'unknown', 'bad-output']) await scenario(mode); await scenario('unknown-price', { unknownPrice: true }); await scenario('success', { unknownPrice: true, allowUnknownCost: true }); await scenario('char-human'); check(pageErrors.length === 0 && q.externalRequests.length === 0, '没有浏览器错误或真实网络');
   await fs.writeFile(path.join(evidence, 'summary.json'), JSON.stringify({ checks, cases, pageErrors, externalRequests: q.externalRequests, realModelRequests: 0, exitCode: 0 }, null, 2) + '\n'); console.log(`PASS ${checks} native production chain assertions`);
 } catch (error) { await fs.writeFile(path.join(evidence, 'failure.json'), JSON.stringify({ error: String(error.stack ?? error), cases, currentRun: q.run, pageErrors, externalRequests: q.externalRequests }, null, 2) + '\n'); throw error; } finally { await browser?.close(); await server.close(); }

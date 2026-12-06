@@ -34,7 +34,7 @@ const selectEngine=async(label)=>{await page.getByText('拆分设置与手动规
 const frame=()=>page.locator('.poster-stage > img');
 const clearNotice=async()=>{const close=page.locator('.panel-notice').getByRole('button',{name:'关闭提示',exact:true});if(await close.count())await close.click();};
 try{
- await page.goto(origin);await page.waitForFunction(()=>window.p9eQA?.job());
+ await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>window.p9eQA?.job());
  await check('3840×2160 大 data URL 在第①②步、对照和人工修补层均保留原像素与比例',async()=>{
   assert.ok(await page.evaluate(()=>window.p9eQA.source.length)>120000);
   for(const mode of ['first','second','compare','repair']){

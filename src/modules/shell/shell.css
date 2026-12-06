@@ -63,6 +63,8 @@
   flex: 1;
   height: 100%;
 }
+.tb-extra-wrap, .tb-extra-menu { display: contents; }
+.titlebar .tb-extra-trigger { display: none; }
 .titlebar .win-ctrls {
   display: flex;
   height: 100%;
@@ -461,8 +463,16 @@
   color: var(--text-3);
   padding: var(--sp-1) 0 var(--sp-2);
 }
-.bp-actions { display:flex; align-items:center; gap:var(--sp-2); margin-left:auto; }
-.bp-actions .btn { white-space:nowrap; font-size:var(--fs-12); }
+.bp-actions { display:flex; align-items:center; gap:var(--sp-2); margin-left:auto; flex-wrap:nowrap; }
+.bp-actions .btn {
+  white-space:nowrap;
+  font-size:var(--fs-11);
+  height:auto;
+  min-height:26px;
+  padding:4px 10px;
+  line-height:1.2;
+  flex:none;
+}
 .bp-confirm { display:flex; flex-direction:column; gap:var(--sp-2); padding:var(--sp-3); margin-bottom:var(--sp-2); border:1px solid var(--danger); border-radius:var(--r-sm); background:var(--panel-solid); color:var(--text-1); font-size:var(--fs-13); }
 .board-pop .bp-grid {
   display: grid;
@@ -1616,3 +1626,24 @@
 .toast:has(.toast-action) > span { min-width:0; overflow-wrap:anywhere; }
 .toast .toast-action { flex-shrink:0; color:var(--text-1); }
 .toast.ok:has(.toast-action) { color:var(--text-1); border-color:color-mix(in srgb,var(--ok) 35%,transparent); }
+/* Skill 文件夹导入与来源更新：复用适用位置小方框。 */
+.skill-directory-tools { display:grid; gap:var(--sp-2); margin-bottom:var(--sp-3); }
+.skill-tool-actions,.skill-import-options { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2); }
+.skill-import-list { border:1px solid var(--panel-border); padding:var(--sp-3); border-radius:var(--r-sm); }
+.skill-import-list>b { font-size:var(--fs-13); font-weight:500; }
+.skill-folder-rows { max-height:calc(var(--sp-8) * 6); overflow:auto; padding-block:var(--sp-2); }
+.skill-folder-row.skill-ctx { display:flex; width:100%; gap:var(--sp-2); padding:var(--sp-2); border-radius:var(--sp-1); border-color:transparent; text-align:left; font-size:var(--fs-12); }
+.skill-folder-row>span:last-child { min-width:0; overflow-wrap:anywhere; }
+.skill-source-row { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2); padding-block:var(--sp-1); color:var(--text-3); }
+.skill-source-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
+.skill-source-warning { color:var(--warn); }
+.skill-update-confirm,.skill-import-review { display:grid; gap:var(--sp-2); }
+.skill-update-confirm p,.skill-import-review p { margin:0; }
+.skill-update-confirm .warn { display:flex; align-items:center; gap:var(--sp-1); }
+.skill-update-summary { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--sp-1) var(--sp-3); font-size:var(--fs-12); margin:0; }
+.skill-update-summary dt { color:var(--text-3); }
+.skill-update-summary dd { margin:0; color:var(--text-2); overflow-wrap:anywhere; }
+.skill-import-options { max-height:calc(var(--sp-8) * 6); overflow:auto; }
+.skill-import-review .skill-ctx { font-size:var(--fs-12); }
+.skill-import-review>.set-hint { margin:0; }
+.skill-manager-warning { display:flex; align-items:center; gap:var(--sp-2); margin-bottom:var(--sp-2); color:var(--warn); }

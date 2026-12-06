@@ -1,3 +1,4 @@
+import { StudioHelp } from "../shared/StudioHelp";
 import {useBackgroundSession} from '../../../core/backgroundSession';
 /**
  * AI 制图工位（导演台 3.0 · 方案 §6.4 · Z-IMAGE STUDIO 同位功能）
@@ -26,7 +27,7 @@ import { PopSelect } from "../../../ui/PopSelect";
 import { Thumb } from "../../../ui/Thumb";
 import { assetUrl } from "../../../core/services/assetFiles";
 import {
-  IcBrush, IcSparkles, IcLoading, IcStar, IcRefresh, IcUpload, IcCheck, IcImage, IcPerson, IcFilmFrame, IcLink,
+  IcBrush, IcSparkles, IcLoading, IcStar, IcRefresh, IcUpload, IcCheck, IcPerson, IcFilmFrame, IcLink,
 } from "../../../ui/icons";
 import type { DirectorProject, ImageStudioRecord } from "../../../core/types";
 
@@ -120,24 +121,25 @@ function ImageStudioWorkspace({ project }: { project: DirectorProject }) {
         width={project.studioUi?.panelWidths?.imLeft ?? 240}
       >
         <div className="im-history">
-          {history.length === 0 ? <span className="st-hint">生成历史会保留最近 60 条（含全部参数，可复用重跑）。</span> : null}
+          {history.length === 0 ? <span className="st-hint">暂无生成历史</span> : null}
           {history.map((h) => {
             const cover = h.assetIds.map((id) => assets.find((a) => a.id === id)).find(Boolean);
             return (
-              <div key={h.id} className="im-hcard" title={`${h.prompt.slice(0, 80)} · ${h.mode}`} onClick={() => applyRecord(h)}>
+              <div key={h.id} className="im-hcard">
+                <button type="button" className="st-btn ghost" title={`${h.prompt.slice(0, 80)} · ${h.mode}`}
+                  aria-label={`复用历史参数：${h.prompt.slice(0,32)}`} onClick={()=>applyRecord(h)}
+                  style={{display:"flex",flex:"1 1 0",minWidth:0,textAlign:"left",alignItems:"center",gap:6,padding:0}}>
                 <div className="im-thumb">{cover?.thumb ? <img src={assetUrl(cover.thumb)} alt="" /> : cover ? <Thumb src={assetUrl(cover.path)} style={{ width: "100%", height: "100%" }} /> : null}</div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.prompt.slice(0, 22) || "（空）"}</div>
                   <div className="st-hint">{MODES.find((m) => m.id === h.mode)?.label} · {h.engine === "comfy" ? "本地" : "远程"} · {h.assetIds.length} 张</div>
                 </div>
+                </button>
                 <button
                   className="st-iconbtn"
                   style={{ width: 24, height: 24 }}
-                  title="收藏预设"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleImageRecordFav(project.id, h.id);
-                  }}
+                  title={h.fav?"取消收藏":"收藏预设"} aria-label={h.fav?"取消收藏":"收藏预设"} aria-pressed={!!h.fav}
+                  onClick={() => toggleImageRecordFav(project.id,h.id)}
                 >
                   <IcStar size={12} style={{ color: h.fav ? "var(--warn)" : undefined }} />
                 </button>
@@ -157,7 +159,7 @@ function ImageStudioWorkspace({ project }: { project: DirectorProject }) {
           ))}
           <SkillStationBadge project={project} context="studio.image" />
           <span className="st-hint" style={{ marginLeft: "auto" }}>
-            {engine === "comfy" ? "本地 ComfyUI（生成时显示模型加载与显存阶段）" : "远程 Provider（按量计费）"}
+            {engine === "comfy" ? "本地 ComfyUI" : "远程生成 · 按量计费"}
           </span>
         </div>
         <div className="st-panel-b" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -184,7 +186,7 @@ function ImageStudioWorkspace({ project }: { project: DirectorProject }) {
                   return (
                     <div key={id} className="ch-ref" style={{ width: 64 }} title={a?.name}>
                       {a ? <Thumb src={assetUrl(a.path)} style={{ width: "100%", height: "100%" }} /> : null}
-                      <button className="rm" onClick={() => setInputIds(inputIds.filter((x) => x !== id))}>×</button>
+                      <button className="rm" aria-label={`移除参考图：${a?.name ?? id}`} onClick={() => setInputIds(inputIds.filter((x) => x !== id))}>×</button>
                     </div>
                   );
                 })}
@@ -219,7 +221,7 @@ triggerIcon
             </div>
             {engine === "provider" ? (
               <div className="st-field">
-                <label>生图模型（火山 Seedream 等以 Provider 配置）</label>
+                <label>生图模型</label>
                 <ModelPicker role="image" value={providerKey} onChange={(k) => setProviderKey(k ?? "")} />
               </div>
             ) : (
@@ -244,7 +246,7 @@ triggerIcon
               options={[1, 2, 4].map((x) => ({ value: String(x), label: `${x} 张`, icon: SI.layers }))} />}
             </div>
             <div className="st-field">
-              <label>种子（留空随机）</label>
+              <label>种子</label>
               <input className="st-input" style={{ width: 110 }} value={seed} onChange={(e) => setSeed(e.target.value.replace(/\D/g, ""))} placeholder="随机" />
             </div>
           </div>
@@ -259,7 +261,7 @@ triggerIcon
               <div className="st-empty" style={{ gridColumn: "1 / -1" }}>
                 <IcBrush size={28} />
                 <b>还没有结果</b>
-                <span>生成后结果自动存入资产库；可设为角色参考 / 场景图 / 绑定片段。</span>
+                <span>填写画面描述后即可生成。</span>
               </div>
             ) : null}
             {resultIds.map((id) => {
@@ -313,9 +315,7 @@ triggerIcon
       {/* 右：当前结果操作（结果与版本） */}
       <DockPanel className="im-right" title="结果与版本" projectId={project.id} widthKey="imRight" width={project.studioUi?.panelWidths?.imRight ?? 280}>
         <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-          <span className="st-hint">
-            <IcImage size={11} style={{ verticalAlign: -1 }} /> 结果自动存入资产库（成组、带项目来源，可反向定位）。
-          </span>
+          <StudioHelp label="生成结果存在哪里">图片按组存入资产库，可设为角色或场景参考，也可绑定到片段。历史保留最近 60 条记录，可复用引擎、模型、画幅和种子。</StudioHelp>
           {resultIds.length ? (
             <>
               <button className="st-btn sm" onClick={() => setConfirmOpen(true)} disabled={busy}>
@@ -331,9 +331,7 @@ triggerIcon
                 复制提示词
               </button>
             </>
-          ) : (
-            <span className="st-hint">生成后在历史里可随时复用参数（含引擎 / 模型 / 画幅 / 种子）。</span>
-          )}
+          ) : null}
         </div>
       </DockPanel>
 

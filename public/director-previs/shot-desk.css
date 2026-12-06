@@ -1,0 +1,60 @@
+/* The current shot owns its timing. Object controls stay next to the stage. */
+.kd-layout .pv-inspect,.kd-layout .pv-timeline,.kd-layout .pv-direction,.kd-layout .pv-script{min-width:0}
+.kd-layout>.pv-timeline,.kd-layout>.kd-checks{margin:0}
+.kd-layout>.pv-inspect,.kd-layout>.pv-timeline{scroll-margin-top:62px}
+.kd-layout>.pv-timeline>.pv-subhead h2,.kd-layout>.pv-inspect h2{font-size:21px;letter-spacing:-.035em}
+.kd-minor,.kd-shotbar span,.kd-key-count,.kd-disclosure small{font-size:12px;line-height:1.55;color:#526254}
+.kd-minor{display:block;margin-top:3px}
+.kd-cut-head,.kd-shotbar,.kd-step,.kd-motion-cta{display:flex;align-items:center;gap:8px}
+.kd-cut-head,.kd-shotbar{justify-content:space-between}
+.kd-cut-head{font-size:13px;margin:10px 0 3px}
+.kd-cut-head .pv-inline,.kd-jump,.kd-layout .pv-subhead .pv-inline{background:transparent;color:#3a5839;border:0;cursor:pointer;padding:5px 0;font:inherit;font-size:12px}
+.kd-layout .pv-cuts{margin:4px 0 10px}
+.kd-shotbar>div:first-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.kd-shotbar b{font-size:13px;color:#334a30}
+.kd-shotbar span,.kd-minor{font-variant-numeric:tabular-nums}
+.kd-step{gap:4px}.kd-step .pv-button{font-size:12px;min-height:32px;padding:4px 8px}
+.kd-step .pv-button:disabled{opacity:.45}
+.kd-shot-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(82px,.28fr);gap:10px}
+.kd-layout .pv-timeline>.pv-subhead{margin-bottom:8px}
+.kd-layout .pv-timeline textarea[data-block=action]{min-height:66px}
+.kd-disclosure{border-top:1px solid #dbe1d6;margin:0;padding:0;min-width:0}
+.kd-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;color:#344c3c;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;min-height:40px}
+.kd-disclosure>summary::-webkit-details-marker{display:none}
+.kd-disclosure>summary::after{content:'';width:7px;height:7px;flex:none;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg);margin:-3px 4px 0 0}
+.kd-disclosure[open]>summary::after{transform:rotate(225deg);margin:4px 4px 0 0}
+.kd-disclosure[open]{padding-bottom:9px}.kd-disclosure .pv-set{margin:10px 0}
+.kd-disclosure[open]>summary{color:#183e27}.kd-layout .kd-disclosure :is(input,select,textarea):focus-visible,.kd-disclosure>summary:focus-visible{outline:2px solid #748d39;outline-offset:2px}
+.kd-layout .kd-film .pv-total{display:flex;align-items:center;gap:6px;margin:5px 0 10px}
+.kd-layout .kd-film .pv-toggle{display:inline-flex;margin-right:8px}
+.kd-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.kd-picker>.pv-field{margin:0}.kd-picker .kd-add{position:relative}
+.kd-picker .kd-add>div{right:0;left:auto;min-width:162px;z-index:24}
+.kd-layout .kd-motion-cta{display:grid;grid-template-columns:1fr 1fr;margin:11px 0 6px}
+.kd-motion-cta button{font-size:13px;padding:6px;min-height:37px}
+.kd-motion-cta button:first-child{background:#e8ecd9;border-color:#b7c6a2}
+.kd-motion-cta i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9c4039;margin-right:6px}
+.kd-layout .kd-basic{margin-bottom:12px}.kd-basic>.pv-field{margin:7px 0}
+.kd-key-count{margin:6px 0}.kd-layout .kd-checks{padding-block:10px}
+@media(min-width:701px){
+ .kd-layout>.pv-monitors{grid-column:1;grid-row:1}.kd-layout>.pv-inspect{grid-column:2;grid-row:1 / span 2}
+ .kd-layout>.pv-timeline{grid-column:1;grid-row:2}.kd-layout>.kd-checks{grid-column:1 / -1;grid-row:3}
+ .kd-layout>.pv-direction{grid-column:1;grid-row:4}.kd-layout>.pv-script{grid-column:2;grid-row:4}
+}
+@media(max-width:700px){
+ .kd-layout{gap:11px}.kd-layout>.pv-monitors{order:0}.kd-layout>.pv-inspect{order:1}.kd-layout>.pv-timeline{order:2}
+ .kd-layout>.kd-checks{order:3}.kd-layout>.pv-script{order:4}.kd-layout>.pv-direction{order:5}
+ .kd-picker .kd-add>summary,.kd-layout .pv-inline,.kd-step .pv-button,.kd-motion-cta button{min-height:38px}
+ .kd-shotbar>div:first-child{gap:3px 9px}.kd-disclosure>summary{min-height:43px}
+}
+
+#pv-dock-stage:empty,#pv-dock-aside:empty{display:none}
+:is(#pv-dock-stage,#pv-dock-aside)>#pv-monitor-dock{position:static;inset:auto;width:100%;box-sizing:border-box;box-shadow:none}
+#pv-dock-aside>#pv-monitor-dock{margin:10px 0 0}
+.pv-plan>#pv-dock-stage{display:block;padding:0;margin:0;border:0}
+.pv-plan>#pv-dock-stage:empty{display:none}
+#pv-dock-stage>#pv-monitor-dock{display:flex;align-items:center;justify-content:space-between;gap:5px;border:0;border-radius:0;padding:3px 7px}
+#pv-dock-stage>#pv-monitor-dock header{flex:1;flex-wrap:wrap;max-width:135px}
+#pv-dock-stage>#pv-monitor-dock output{margin:0}
+#pv-dock-stage>#pv-monitor-dock canvas{width:auto;max-width:57%;height:94px;min-height:0;aspect-ratio:auto;object-fit:contain}
+#pv-dock-stage>#pv-monitor-dock.portrait canvas{height:92px}

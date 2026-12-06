@@ -40,17 +40,17 @@ const originalCatalog=JSON.stringify(q.catalog),baseRun=structuredClone(fixture.
 for(const receipt of actualRequests){
  q.run=structuredClone(baseRun);q.models=structuredClone(baseModels);q.assets=[];const p=api.createAgentGoalSupervisorPorts(q.run.id,10000),o=p.observation(q.run),catalog=p.toolCatalog(),source=JSON.parse(receipt.request.user),fresh={...source,...o,capabilityCatalog:catalog};
  await p.callModel({system:receipt.request.system,user:JSON.stringify(fresh)},new AbortController().signal);const call=q.requests.at(-1),native=call.options.jsonSchema,raw=api.agentGoalFutureTaskSchema(q.run,q.skills.map(s=>s.id),Object.keys(q.run.contextSignatures??{}));
- assert.deepEqual([...new Set(kinds(fresh.taskSchema))],['prompt','note','llmText']);assert.deepEqual(schemaConstraints(fresh.taskSchema),schemaConstraints(raw));assert.deepEqual(nativeAppend(native),{...raw.properties.tasks,minItems:1,maxItems:8});assert.deepEqual(nativeToolIds(native),catalog.map(c=>c.id));assert.equal(catalog.some(c=>c.id==='comfy.template_list'),false);assert(catalog.some(c=>c.id==='canvas.arrange'));assert.deepEqual(o.comfyTemplates,[]);assert.deepEqual(o.comfyTemplateContext.parameterSets,[]);assert.equal(call.options.system,receipt.request.system);assert.equal(call.messages[0].text,JSON.stringify(fresh));assert.equal(fresh.originalGoal,q.run.goal);assert.deepEqual(fresh.reusedAssets,o.reusedAssets);assert.equal(source.comfyTemplates.length,63);assert(kinds(source.taskSchema).includes('comfy'));assert.deepEqual(q.run,baseRun);checks+=15;
+ assert.deepEqual([...new Set(kinds(fresh.taskSchema))],['psdExport','prompt','note','llmText']);assert.deepEqual(schemaConstraints(fresh.taskSchema),schemaConstraints(raw));assert.deepEqual(nativeAppend(native),{...raw.properties.tasks,minItems:1,maxItems:8});assert.deepEqual(nativeToolIds(native),catalog.map(c=>c.id));assert.equal(catalog.some(c=>c.id==='comfy.template_list'),false);assert(catalog.some(c=>c.id==='canvas.arrange'));assert.deepEqual(o.comfyTemplates,[]);assert.deepEqual(o.comfyTemplateContext.parameterSets,[]);assert.equal(call.options.system,receipt.request.system);assert.equal(call.messages[0].text,JSON.stringify(fresh));assert.equal(fresh.originalGoal,q.run.goal);assert.deepEqual(fresh.reusedAssets,o.reusedAssets);assert.equal(source.comfyTemplates.length,63);assert(kinds(source.taskSchema).includes('comfy'));assert.deepEqual(q.run,baseRun);checks+=15;
 }
 function scopedRun(goal,questions=[]){const r=structuredClone(baseRun);r.goal=goal;r.questions=questions;r.goalSupervisor.originalGoal=goal;delete r.taskDispositions;delete r.assetHandleTransactions;return r;}
 const cases=[
  {name:'无禁令',goal:'编写剧本并规范排版画布。',questions:[],expected:allKinds,comfy:true},
- {name:'只禁止图片',goal:'不要生成图片。继续编写剧本。',questions:[],expected:allKinds.filter(k=>!['imageGen','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset'].includes(k)),comfy:false},
+ {name:'只禁止图片',goal:'不要生成图片。继续编写剧本。',questions:[],expected:allKinds.filter(k=>!['imageGen','svgDraw','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset'].includes(k)),comfy:false},
  {name:'只禁止视频',goal:'不要生成视频。继续编写剧本。',questions:[],expected:allKinds.filter(k=>!['videoGen','comfy'].includes(k)),comfy:false},
- {name:'双禁令',goal:'不要生成图片。不要生成视频。继续编写剧本。',questions:[],expected:['audioGen','prompt','note','llmText'],comfy:false},
- {name:'显式禁止音频也关闭新音频能力',goal:'不要生成图片。不要生成视频。不要生成音频。继续编写剧本。',questions:[],expected:['prompt','note','llmText'],comfy:false},
- {name:'真实补答双禁令',goal:'编写剧本并整理画布。',questions:[{id:'answered',text:'还需哪些限制？',answer:'不要生成图片。不要生成视频。'}],expected:['audioGen','prompt','note','llmText'],comfy:false},
- {name:'真实补答单禁令',goal:'编写剧本并整理画布。',questions:[{id:'answered',text:'还需哪些限制？',answer:'不要生成图片。'}],expected:allKinds.filter(k=>!['imageGen','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset'].includes(k)),comfy:false},
+ {name:'双禁令',goal:'不要生成图片。不要生成视频。继续编写剧本。',questions:[],expected:['audioGen','psdExport','prompt','note','llmText'],comfy:false},
+ {name:'显式禁止音频也关闭新音频能力',goal:'不要生成图片。不要生成视频。不要生成音频。继续编写剧本。',questions:[],expected:['psdExport','prompt','note','llmText'],comfy:false},
+ {name:'真实补答双禁令',goal:'编写剧本并整理画布。',questions:[{id:'answered',text:'还需哪些限制？',answer:'不要生成图片。不要生成视频。'}],expected:['audioGen','psdExport','prompt','note','llmText'],comfy:false},
+ {name:'真实补答单禁令',goal:'编写剧本并整理画布。',questions:[{id:'answered',text:'还需哪些限制？',answer:'不要生成图片。'}],expected:allKinds.filter(k=>!['imageGen','svgDraw','comfy','relight','multiAngle','parts','storyboard','ecomImage','charCard','creativePreset'].includes(k)),comfy:false},
  {name:'未回答问题不授予限制',goal:'编写剧本并整理画布。',questions:[{id:'unanswered',text:'不要生成图片，不要生成视频？'}],expected:allKinds,comfy:true},
  {name:'图片质量约束沿用既有谓词',goal:'不要把图片降到1K，请生成图片和视频。',questions:[],expected:allKinds,comfy:true},
 ];
@@ -58,6 +58,18 @@ for(const c of cases){
  q.run=scopedRun(c.goal,c.questions);q.models=structuredClone(baseModels);q.assets=[];const p=api.createAgentGoalSupervisorPorts(q.run.id,10000),o=p.observation(q.run),catalog=p.toolCatalog();await p.callModel({system:actualRequests[0].request.system,user:JSON.stringify({...o,capabilityCatalog:catalog})},new AbortController().signal);const native=q.requests.at(-1).options.jsonSchema;
  assert.deepEqual([...new Set(kinds(o.taskSchema))],c.expected,c.name);const rawSchema=api.agentGoalFutureTaskSchema(q.run,q.skills.map(s=>s.id),Object.keys(q.run.contextSignatures??{}));assert.deepEqual(nativeAppend(native),{...rawSchema.properties.tasks,minItems:1,maxItems:8});assert.deepEqual(schemaConstraints(o.taskSchema),schemaConstraints(rawSchema));assert.deepEqual(nativeToolIds(native),catalog.map(c=>c.id));assert.equal(catalog.some(t=>t.id==='comfy.template_list'),c.comfy);assert.deepEqual(o.comfyTemplates,c.comfy?api.agentGoalComfyContext(q.templates).comfyTemplates:[]);assert.deepEqual(o.comfyTemplateContext.parameterSets,c.comfy?api.agentGoalComfyContext(q.templates).comfyTemplateContext.parameterSets:[]);
  for(const kind of allKinds){let allowed=true;try{api.assertAgentGoalTaskScope(q.run,[{kind}]);}catch{allowed=false;}assert.equal(c.expected.includes(kind),allowed,c.name+' '+kind);checks++;}
+ for(const kind of ['svgDraw','psdExport']){
+  const allowed=c.expected.includes(kind);
+  assert.equal(Object.hasOwn(o.derivedTaskKinds,kind),allowed,c.name+' 能力目录 '+kind);
+  const details=await p.executeTool(q.run,'goal.read_capability',{kind},new AbortController().signal);
+  if(allowed){
+   assert.equal(details.kind,'done');assert.equal(details.data.kind,kind);
+   assert.deepEqual(details.data.derivedTaskKind,o.derivedTaskKinds[kind]);
+  }else{
+   assert.equal(details.kind,'error');assert.equal(details.phase,'validate');assert.match(details.error,/不在本目标当前允许目录/);
+  }
+  checks+=4;
+ }
  if(c.comfy){assert.deepEqual(api.agentGoalFutureTaskSchema(q.run,q.skills.map(s=>s.id),Object.keys(q.run.contextSignatures??{})),api.agentPlanJsonSchema(q.skills.map(s=>s.id),Object.keys(q.run.contextSignatures??{})));assert.deepEqual(catalog.map(c=>c.id),['goal.read_output','goal.read_capability',...q.catalog.map(c=>c.id)]);for(const item of q.catalog){const projected=catalog.find(c=>c.id===item.id);assert.equal(projected.risk,item.risk);assert.equal(projected.description,item.description);assert.deepEqual(expand(projected.inputSchema),expand(item.inputSchema));};checks+=2;}
  assert.equal(JSON.stringify(q.templates),originalTemplates);checks+=7;
 }

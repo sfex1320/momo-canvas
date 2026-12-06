@@ -14,6 +14,8 @@ import {PartTextControls} from './PartTextControls';
 import {PartMaskControls,PartMaskPreview} from './PartMaskControls';
 import {partMaskHint} from '../../../core/partsMask';
 import {IcLock,IcUnlock,IcImage,IcLayers,IcSparkles} from '../../../ui/icons';
+import {ExternalDepBadge} from '../../../ui/ExternalDepBadge';
+import {useComfyDepStatus} from '../../../ui/useComfyDepStatus';
 
 /** 仅拆件浮层扩展本地引擎；云端复合键与默认模型语义保持不变。 */
 export function PartEngineConfigFields({value,onChange}:{value:QuickElementConfig;onChange:(v:QuickElementConfig)=>void}) {
@@ -27,12 +29,14 @@ export function PartEngineConfigFields({value,onChange}:{value:QuickElementConfi
   if(current&&!parsePartsComfyKey(current)&&!current.includes('::')){const first=providers.find(p=>p.id===splitModelKey(current).pid)?.models.image?.models[0];if(first)current=modelKey(current,first);}
   const local=templates.filter(isPartsComfyTemplate).map(t=>({value:partsComfyKey(t.id),label:t.name,icon:<IcLayers size={16}/>,disabled:!!partsComfyUnavailable(partsComfyKey(t.id)),desc:partsComfyUnavailable(partsComfyKey(t.id))??'本地图生图工作流'}));
   const missing=current&&!entries.some(e=>e.value===current)&&!local.some(e=>e.value===current);
+  const comfyStatus=useComfyDepStatus();
   const options=[{value:'',label:`默认 · ${def.modelLabel??'未配置'}`,desc:def.error??def.providerName,icon:<IcSparkles size={16}/>},
     ...(missing?[{value:current,label:`已失效 · ${parsePartsComfyKey(current)??splitModelKey(current).model??current}`,desc:'请重新选择；运行时不会改用其他引擎',icon:<IcImage size={16}/>,disabled:true}]:[]),
     ...(grouped?providers.map(p=>({value:`provider:${p.id}`,label:p.name,icon:<IcImage size={16}/>,children:entries.filter(e=>splitModelKey(e.value).pid===p.id)})):entries),
     {value:'parts-comfy-group',label:'ComfyUI 工作流',icon:<IcLayers size={16}/>,desc:local.length?undefined:'暂无独立图生图模板（需图片与提示词入口）',disabled:!local.length,children:local}];
   return <div className="qe-config">
-    <label>绘画模型<PopSelect className="nodrag model-picker model-picker-compact" layerClassName="mp-layer" title="模型选择" triggerIcon value={current} options={options} onChange={modelId=>onChange({...value,modelId:modelId||undefined})}/></label>
+    <label>绘画模型<PopSelect className="nodrag model-picker model-picker-compact" layerClassName="mp-layer" title="模型选择" triggerIcon value={current} options={options} onChange={modelId=>onChange({...value,modelId:modelId||undefined})}/>{/* 纯展示徽标：所选为本地 ComfyUI 模板时才显示 */}
+    {parsePartsComfyKey(current)?<span><ExternalDepBadge kind="comfyui" status={comfyStatus} detail="本地 ComfyUI 图生图模板需要本机 ComfyUI（含 Python）服务在线"/></span>:null}</label>
     <label>输出像素<PopSelect triggerIcon size="sm" value={value.resolution} options={partOptions([['original','跟随局部原尺寸'],['2K','2K 请求'],['4K','4K 请求']])} onChange={resolution=>onChange({...value,resolution:resolution as QuickElementConfig['resolution']})}/></label>
     <label>素材视角<PopSelect triggerIcon size="sm" value={value.view} options={partOptions([['original','保留原朝向'],['front','正面平面稿']])} onChange={view=>onChange({...value,view:view as QuickElementConfig['view']})}/></label>
     <label>生成质量<PopSelect triggerIcon size="sm" value={value.quality} options={partOptions([['auto','自动'],['high','高'],['medium','中'],['low','低']])} onChange={quality=>onChange({...value,quality})}/></label>

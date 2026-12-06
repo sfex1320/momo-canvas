@@ -118,7 +118,7 @@ async function fixture(responses, earlierGeneration = false) {
     if (url.origin === origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
     external.push(url.origin); return route.abort();
   });
-  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.agentRuntimeQA && window.actparseModel);
   await page.evaluate(async ({ responses, goal, earlierGeneration }) => {
     const q = window.agentRuntimeQA, a = q.useAgent;

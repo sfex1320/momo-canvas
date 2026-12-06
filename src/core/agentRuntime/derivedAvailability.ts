@@ -17,3 +17,10 @@ export async function readAgentSeedvrAvailability(host: string, signal?: AbortSi
     return { available: true };
   } catch (e) { signal?.throwIfAborted(); return { available: false, reason: '本机 ComfyUI 离线或资源/队列读取失败' }; }
 }
+
+/** VOSR 除节点/权重外仍须核实队列与显存；只探活，不启动或改动 ComfyUI。 */
+export async function readAgentVosrAvailability(host: string, signal?: AbortSignal): Promise<AgentSeedvrAvailability> {
+  const status = await (await import('../enhanceVosr')).checkVosrAvailability({ host, signal, refresh: true });
+  signal?.throwIfAborted();
+  return status.ok ? readAgentSeedvrAvailability(status.host, signal) : { available: false, reason: status.message };
+}

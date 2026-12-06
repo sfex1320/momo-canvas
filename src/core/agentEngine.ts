@@ -47,6 +47,9 @@ let activeTurn: AbortController | null = null;
 const mediaRecoveryTurns = new Set<string>();
 /** 停止理解、确认等待和本轮生成；服务端已受理任务的计费以服务商为准。 */
 export function stopAssistant() { activeTurn?.abort(); }
+useAgent.subscribe?.((state, previous) => {
+  if (state.conversationLoading && !previous.conversationLoading) stopAssistant();
+});
 
 
 /** 执行轨迹与确认卡必须显示到具体模型，不能只写服务商名让直选看起来像没生效。 */
@@ -677,6 +680,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
       const sid = st().addStep(asstId, "tool", presetAction ? act.tool === "canvas.draw_svg" ? "绘制矢量图" : "制作创意模板" : `工作区能力：${act.tool}`);
       try {
         const toolContext = { channel: "assistant" as const, signal, projectId: targetProjectId, boardId: targetBoardId, selectedNodeIds, ...(presetAction ? { assistantTurn } : {}) };
+        const proposedTool = getCapability(act.tool);
         const directorScope = act.tool === "director.run_batch" ? captureDirectorCapabilityScope(toolContext) : undefined;
         if (act.tool === "director.run_batch" && !directorScope) throw new Error("当前画布没有唯一有效的导演项目，未发起生成");
         if (directorScope) toolContext.projectId = directorScope.projectId;
@@ -698,6 +702,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
             continue;
           }
           if((useUi.getState().directorProjectId ?? undefined)!==targetProjectId) throw new Error("确认期间切换了项目，请在目标项目重新发起任务");
+          if (proposedTool?.localHost && getCapability(act.tool) !== proposedTool) throw Error("本机工具的连接已变化，请重新确认操作");
           if (directorScope && JSON.stringify(captureDirectorCapabilityScope(toolContext)) !== JSON.stringify(directorScope)) throw new Error("确认期间导演项目或画布关联已变化，未执行生成");
           res = await executeCapability(act.tool, act.args ?? {}, toolContext, { confirmed: true });
           if (res.kind === "confirm") {
@@ -1128,6 +1133,7 @@ async function agentLoop(asstId: string, signal: AbortSignal, editOnly = false, 
 /** 发送一条用户消息并驱动 Agent 循环 */
 export async function sendAgentMessage() {
   const st = useAgent.getState();
+  if (st.conversationLoading || (st.requestedConversationBoardId && st.conversationBoardId !== useBoard.getState().activeId)) return;
   // 有挂起的问题时，输入框内容视为对问题的自由回答
   // （必须先于 running 守卫判断：挂起等待期间 running 恒为 true，否则这条路径永远走不到）
   if (st.resolver) {
@@ -1238,6 +1244,7 @@ async function maybeCompressHistory(card?: ReturnType<typeof resolveModelCard>) 
 export async function sendSideChat() {
   return trackRunCommand('助手对话',{scope:'global',editView:'assistant',reopen:()=>useUi.getState().setAgentOpen(true)},async()=>{
   const st = useAgent.getState();
+  if (st.conversationLoading || (st.requestedConversationBoardId && st.conversationBoardId !== useBoard.getState().activeId)) return;
   if (st.running) return;
   const text = st.draft.trim();
   const images = st.attachments;

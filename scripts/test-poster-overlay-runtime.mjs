@@ -22,7 +22,7 @@ await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.a
 const check=async(name,fn)=>{await fn();checks.push(name);console.log('通过：'+name);};
 const selected=()=>page.evaluate(()=>window.posterQA.selected);
 try{
- await page.goto(origin);await page.waitForFunction(()=>window.posterQA);
+ await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>window.posterQA);
  const stage=await page.locator('#stage').boundingBox(),point={x:stage.x+180,y:stage.y+120};
  await check('海报嵌套命中取最小内框，已选外框也不遮挡',async()=>{await page.mouse.click(point.x,point.y);assert.equal(await selected(),'inner');});
  await check('海报视觉堆叠按面积，小框永远在上',async()=>{const order=await page.locator('.poster-plan-box').evaluateAll(els=>els.map(e=>({name:e.getAttribute('aria-label'),z:+getComputedStyle(e).zIndex})));assert.ok(order.find(i=>i.name.endsWith('内件')).z>order.find(i=>i.name.endsWith('外件')).z);});

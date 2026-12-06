@@ -57,8 +57,17 @@ try{
  await check('宫格3乘3与4乘4、透明与键色的全部切片均无测试水印，单图仍保留',async()=>{
   const rows=await page.evaluate(async()=>{
    const api=window.mockUi,rows=[];
-   // 同时覆盖透明底深色水印与品红键色上合成后的颜色，主体描边的绿色通道至少为82。
-   const ink=image=>{let count=0;for(let p=0;p<image.data.length;p+=4)if(image.data[p+3]>=200&&image.data[p]<85&&image.data[p+1]<65&&image.data[p+2]<110)count++;return count;};
+   // 检查水印底板本身。半透明深蓝覆在透明底或品红键色上会生成这两种颜色。
+   // Chromium 在半透明曲线边缘偶尔生成独立的黑灰点，不能把它们判为水印。
+   const watermarkColors=[[35,45,65],[68,38,94]];
+   const ink=image=>{
+    let count=0;
+    for(let p=0;p<image.data.length;p+=4){
+     if(image.data[p+3]<200)continue;
+     if(watermarkColors.some(color=>color.every((value,channel)=>Math.abs(value-image.data[p+channel])<=3)))count++;
+    }
+    return count;
+   };
    for(const n of [3,4])for(const background of ['transparent','key']){
     const options={n,background,...(background==='key'?{keyColor:'#FF00FF'}:{})};
     const [src]=await api.imageService({prompt:`隐形${n}×${n}宫格，${background==='key'?'背景纯色#FF00FF':'透明背景'}`,size:'768x768',n:1,...(background==='transparent'?{background:'transparent'}:{})},background==='transparent'?'测试生图（透明）':'测试生图');

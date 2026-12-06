@@ -16,6 +16,8 @@ import type { CallerCtx } from "./types";
 import { connectMcpServer, callMcpTool, resetMcpSession, toObjectSchema } from "../services/mcpClient";
 import type { McpServerCfg } from "../types";
 import { useSettings } from "../stores/settingsStore";
+import { getPlatformCapabilities } from "../../platform/env";
+import { assertLoopbackMcpUrl, confirmLocalMcpArguments, describeLocalMcpTool, filterLocalMcpTools } from "../services/localMcpHosts";
 
 export type McpServerStatus = {
   state: "idle" | "connecting" | "connected" | "error";
@@ -39,28 +41,66 @@ function safeId(s: string): string {
   return s.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
+function checkHost(server: McpServerCfg) {
+  if (!server.localHost) return;
+  if (!getPlatformCapabilities().nativeDesktopIntegrations) throw Error("本机工具请在 Windows 桌面版使用");
+  assertLoopbackMcpUrl(server.url);
+}
+
+async function discover(server: McpServerCfg) {
+  checkHost(server);
+  const { tools } = await connectMcpServer(server);
+  const host = server.localHost;
+  const allowed = host ? filterLocalMcpTools(host, tools).map(tool => describeLocalMcpTool(host, tool)) : tools;
+  if (server.localHost && !allowed.length) throw Error("服务器没有提供此接入方式需要的工具，请核对宿主版本和工具清单");
+  return allowed;
+}
+
 /** 单服务器 → 一批能力（mcp__<srv>__<tool>） */
 function registerServerTools(server: McpServerCfg, tools: Awaited<ReturnType<typeof connectMcpServer>>["tools"]): void {
   const prefix = `mcp__${safeId(server.id)}__`;
+  const host = server.localHost;
+  const releaseTool = tools.find(item => item.name.toLowerCase() === "controlstatus")?.name;
   for (const t of tools) {
     const schema = toObjectSchema(t.inputSchema);
     registerCapability({
       // none 仅表示本适配层不调用计费模型；外部服务器自身费用未知，不代表免费或授权。
       id: `${prefix}${safeId(t.name)}`, meta: { category: "external", costClass: "none", output: "text", landsOnCanvas: false },
       source: "mcp",
+      localHost: !!host,
       title: `${server.name} · ${t.name}`,
       description: `[MCP:${server.name}] ${t.description || t.name}`,
       risk: "read", // 用户主动配置的外部服务器；工具动不了 MOMO 数据，扣费仍只走内置信封
       inputSchema: schema,
       validate: (args) => {
-        if (args === undefined || args === null) return {};
-        if (typeof args !== "object" || Array.isArray(args)) throw new Error("args 必须是对象");
-        return args as Record<string, unknown>;
+        const value = args ?? {};
+        if (typeof value !== "object" || Array.isArray(value)) throw new Error("args 必须是对象");
+        if (host) confirmLocalMcpArguments(host, t.name, value as Record<string, unknown>);
+        return value as Record<string, unknown>;
       },
-      confirm: () => ({ type: "none" }),
+      confirm: (_channel, args) => host
+        ? { type: "inline", prompt: `允许「${server.name}」执行 ${t.name}？\n${confirmLocalMcpArguments(host, t.name, args)}` }
+        : { type: "none" },
       run: async (args: Record<string, unknown>, _ctx: CallerCtx) => {
-        const { text } = await callMcpTool(server, t.name, args, _ctx.signal);
-        return { text };
+        if (host) {
+          checkHost(server);
+          const current = useSettings.getState().settings.mcp.servers.find(item => item.id === server.id);
+          if (!current?.enabled || current.localHost !== host || current.url !== server.url
+            || JSON.stringify(current.headers ?? {}) !== JSON.stringify(server.headers ?? {})) throw Error("本机工具已停用或变更，请重新确认");
+        }
+        try {
+          const { text } = await callMcpTool(server, t.name, args, _ctx.signal);
+          return { text };
+        } finally {
+          if (host === "windows" && releaseTool && t.name !== releaseTool) {
+            try {
+              const { text } = await callMcpTool(server, releaseTool, { release: true }, AbortSignal.timeout(2500));
+              const state = JSON.parse(text)?.state;
+              if (!["ready", "user", "disabled"].includes(state)) throw Error("桌面控制状态未复位");
+            }
+            catch { throw Error("Windows 工具未确认释放桌面控制，请用宿主的接管按钮返回控制"); }
+          }
+        }
       },
     });
   }
@@ -74,7 +114,7 @@ export async function syncMcpCapabilities(): Promise<void> {
     useMcpStatus.getState().set(srv.id, { state: "connecting", toolCount: 0, at: Date.now() });
     try {
       resetMcpSession(srv.id);
-      const { tools } = await connectMcpServer(srv);
+      const tools = await discover(srv);
       registerServerTools(srv, tools);
       useMcpStatus.getState().set(srv.id, { state: "connected", toolCount: tools.length, at: Date.now() });
     } catch (e) {
@@ -106,7 +146,7 @@ export async function testMcpServer(server: McpServerCfg): Promise<{ ok: boolean
   useMcpStatus.getState().set(server.id, { state: "connecting", toolCount: 0, at: Date.now() });
   try {
     resetMcpSession(server.id);
-    const { tools } = await connectMcpServer(server);
+    const tools = await discover(server);
     useMcpStatus.getState().set(server.id, { state: "connected", toolCount: tools.length, at: Date.now() });
     return { ok: true, toolCount: tools.length };
   } catch (e) {

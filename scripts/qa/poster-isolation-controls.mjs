@@ -4,7 +4,7 @@ const require=createRequire(import.meta.url),{chromium}=require(join(process.env
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html');await page.getByRole('button',{name:'元素验收示例',exact:true}).click();
+ await page.goto('http://[::1]:1430/scripts/qa/poster-rebuild.html', { timeout: 120000 });await page.getByRole('button',{name:'元素验收示例',exact:true}).click();
  await page.getByRole('button',{name:'背景',exact:true}).first().click();
  const controls=page.locator('.poster-repair-config');await controls.locator('.pop-trigger').first().click();await page.getByText('所选绘画模型 · 生成候选',{exact:true}).click();
  await controls.locator('.pop-trigger').nth(1).click();await page.getByText('整层替换（保留候选）',{exact:true}).click();

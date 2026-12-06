@@ -1,10 +1,12 @@
-:is(.gen-panel, .gp-scope) .gpt26-controls { display: grid; gap: 10px; min-width: 0; }
+:is(.gen-panel, .gp-scope) .gpt26-controls { display: grid; gap: 10px; min-width: 0; flex: none; align-items: start; }
 :is(.gen-panel, .gp-scope) .gpt26-field { display: grid; gap: 6px; min-width: 0; }
 :is(.gen-panel, .gp-scope) .gpt26-field .gp-sec-title { margin-top: 0; }
 :is(.gen-panel, .gp-scope) .gpt26-controls .pop-wrap { min-width: 0; max-width: 100%; }
-:is(.gen-panel, .gp-scope) .gpt26-frames { display: grid; grid-template-columns: minmax(0, .65fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; }
+:is(.gen-panel, .gp-scope) .gpt26-frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr)); gap: 10px; }
 :is(.gen-panel, .gp-scope) .gpt26-frames label { display: grid; gap: 5px; min-width: 0; color: var(--text-2); font-weight: 400; }
 :is(.gen-panel, .gp-scope) .gpt26-frames .input { width: 100%; min-width: 0; }
-:is(.gen-panel, .gp-scope) .gpt26-svg-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+:is(.gen-panel, .gp-scope) .gpt26-svg-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; min-width: 0; }
 :is(.gen-panel, .gp-scope) .gpt26-svg-options .input { width: 100%; min-width: 0; }
 :is(.gen-panel, .gp-scope) .gpt26-unavailable { overflow-wrap: anywhere; }
+:is(.gen-panel, .gp-scope) .gpt26-details { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; }
+:is(.gen-panel, .gp-scope) .gpt26-details:empty { display: none; }

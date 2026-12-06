@@ -93,6 +93,7 @@ export const VideoNode = memo(function VideoNode({ id, data, selected }: NodePro
           <div
             className="img-empty"
             role="button"
+            data-node-drag-surface
             tabIndex={0}
             // 不加 nodrag：空态占满节点体，加了会导致节点无处下手拖动；点击不位移时 onClick 照常触发
             onClick={() => fileRef.current?.click()}

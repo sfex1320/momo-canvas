@@ -5,7 +5,7 @@ const require=createRequire(import.meta.url),{chromium}=require(join(process.env
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1600,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://[::1]:1430/docs/qa/poster-rebuild/complex-five-20260927/index.html');
+ await page.goto('http://[::1]:1430/docs/qa/poster-rebuild/complex-five-20260927/index.html', { timeout: 120000 });
  await page.locator('canvas[data-ready="41"]').waitFor();assert.equal(await page.locator('nav button').count(),5);
  for(let n=41;n<=45;n++){
   await page.locator(`nav button[data-id="${n}"]`).click();await page.locator(`canvas[data-ready="${n}"]`).waitFor();

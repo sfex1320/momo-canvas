@@ -5,7 +5,7 @@
 import { create } from "zustand";
 import type { Edge } from "@xyflow/react";
 import type { AppNode, BoardTemplate, ImportResult, NodeKind, TemplateEdge, TemplateNode } from "../types";
-import { buildPayload, parsePayload, wrapTemplatePayload } from "../momoflow";
+import { buildPayload, parsePayload, portableNode, wrapTemplatePayload } from "../momoflow";
 import { defaultData, NODE_LABEL, useBoard } from "./boardStore";
 import { loadJSON, saveJSON } from "../persist";
 import { isTauri, uid } from "../utils";
@@ -14,6 +14,7 @@ import { SEED_TEMPLATES } from "../seedTemplates";
 /** 模板保存时的数据清洗：保留配置、丢运行结果与大图（模板要轻，且结果没有复用意义） */
 function cleanData(kind: NodeKind, data: Record<string, unknown>): Record<string, unknown> {
   const d: Record<string, unknown> = { ...data };
+  delete d.resizeOrigins;
   d.status = "idle";
   delete d.error;
   delete d.progress;
@@ -138,7 +139,7 @@ export const useTemplates = create<TemplateState>((set, get) => {
         type: tn.kind,
         position: tn.parentTid ? { x: tn.x, y: tn.y } : { x: at.x + tn.x, y: at.y + tn.y },
         // 以最新 defaultData 打底，模板缺字段也能得到完整节点数据
-        data: { ...defaultData(tn.kind), ...tn.data },
+        data: { ...defaultData(tn.kind), ...portableNode(tn).data },
         parentId: tn.parentTid ? tidToId.get(tn.parentTid) : undefined,
         extent: tn.parentTid ? ("parent" as const) : undefined,
         style: tn.kind === "group" && tn.w && tn.h ? { width: tn.w, height: tn.h } : undefined,
@@ -188,7 +189,7 @@ export const useTemplates = create<TemplateState>((set, get) => {
       }
       if (!Array.isArray(tpl?.nodes) || !tpl.nodes.length) throw new Error("工作流文件里没有节点数据");
       // 只保留本版本认识的节点类型（旧版导入新版文件时跳过未知节点而不是报废整个文件）
-      const nodes = tpl.nodes.filter((n) => n?.tid && n.kind in NODE_LABEL);
+      const nodes = tpl.nodes.filter((n) => n?.tid && n.kind in NODE_LABEL).map(portableNode);
       if (!nodes.length) throw new Error("工作流文件里的节点类型都无法识别（可能来自更新版本的 MOMO）");
       const tids = new Set(nodes.map((n) => n.tid));
       const edges = (tpl.edges ?? []).filter((e) => tids.has(e.sourceTid) && tids.has(e.targetTid));

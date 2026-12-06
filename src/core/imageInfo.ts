@@ -5,8 +5,44 @@
  */
 import { useEffect, useState } from "react";
 import {imageResultDimensions,sniffImageMime} from './services/imageResult';
+import type { ImageRequestSpec } from './types';
 
 export type ImgDims = { w: number; h: number };
+
+/** 本地档位核验口径：沿用 2K/4K 的长边门槛；1K 按 1024 的同等 15/16 容差。 */
+export const IMAGE_TIER_MIN_EDGE: Readonly<Record<string, number>> = { '1K': 960, '2K': 1920, '4K': 3840 };
+
+function ratio(value?: string): number | undefined {
+  const match = value?.match(/^(\d+(?:\.\d+)?)[x:](\d+(?:\.\d+)?)$/i);
+  return match && Number(match[1]) > 0 && Number(match[2]) > 0 ? Number(match[1]) / Number(match[2]) : undefined;
+}
+
+/** 先解释模板未发送/改写参数，再核验像素；不会触发任何生成或修图操作。 */
+export function imageRequestNotice(spec: ImageRequestSpec, actual: ImgDims | null): string | undefined {
+  if (spec.requestSpecKnown) {
+    const wanted = ratio(spec.selectedAspect), sent = ratio(spec.requestedAspect ?? spec.requestedSize);
+    const sentEdge = spec.requestedSize?.match(/^(\d+)x(\d+)$/i);
+    const tierMet = !!sentEdge && Math.max(Number(sentEdge[1]), Number(sentEdge[2])) >= (IMAGE_TIER_MIN_EDGE[spec.selectedResolution ?? ''] ?? Infinity);
+    const aspectMismatch = wanted != null && (sent == null || Math.abs(Math.log(wanted / sent)) > 0.02);
+    const resolutionMismatch = !!spec.selectedResolution && (spec.requestedResolution ? spec.selectedResolution !== spec.requestedResolution : !tierMet);
+    if (aspectMismatch || resolutionMismatch) {
+      const selected = [spec.selectedAspect === 'auto' ? '自动比例' : spec.selectedAspect, spec.selectedResolution].filter(Boolean).join(' · ');
+      const applied = [spec.requestedAspect ?? (spec.requestedSize ? spec.requestedSize.replace('x', '×') : aspectMismatch ? '比例未发送' : undefined), spec.requestedResolution ?? (resolutionMismatch ? '分辨率未发送' : undefined)].filter(Boolean).join(' · ');
+      const fixed = spec.fixedParameters?.filter(p => p === 'aspect' ? aspectMismatch : resolutionMismatch) ?? [];
+      const reason = fixed.length === 2 ? '当前协议模板写死了这两项' : fixed.length ? `当前协议模板写死了${fixed[0] === 'aspect' ? '比例' : '分辨率'}` : '当前协议未发送所选参数或使用了其他值';
+      return `本次请求未按所选规格发送：选了 ${selected}，实际发送 ${applied}（${reason}）。已保留原图。`;
+    }
+  }
+  const tier = spec.selectedResolution ?? spec.requestedResolution;
+  // 未知模板不能用用户选择推断已发送；旧快照仍按实际 requested 字段核验。
+  if (actual && tier && (spec.requestedResolution === tier || spec.requestSpecKnown && spec.requestedSize)) {
+    const minimum = IMAGE_TIER_MIN_EDGE[tier];
+    if (minimum && Math.max(actual.w, actual.h) < minimum)
+      return `已按 ${tier} 请求，返回 ${actual.w}×${actual.h}，低于所选档位（长边不足 ${minimum} 像素）。已保留原图。`;
+    if (spec.requestedResolution === tier) return;
+  }
+  return imageSizeNotice(spec.requestedSize, actual, spec.requestedResolution);
+}
 
 /** 请求规格与真实像素分别核验；提示不触发重试，避免重复付费。 */
 export function imageSizeNotice(requested: string | undefined, actual: ImgDims | null, resolution?: string): string | undefined {

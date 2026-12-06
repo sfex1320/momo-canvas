@@ -364,8 +364,11 @@ export type PictureCapacityResult = {
   /** 因图片槽不足而未投喂的站位图所提供的文字空间锁 */
   spatialTextNote: string;
   omittedSpatialCount: number;
-  /** 被移除站位图在裁剪前对应的正式 Picture 编号，用于清理静态提示词中的旧标签。 */
+  /** 被移除图片在裁剪前对应的正式 Picture 编号，用于清理静态提示词中的旧标签。 */
   omittedPictureNumbers: number[];
+  /** 所有被裁图片的展示名；原槽仍保留，Take 快照只保留实际投喂项。 */
+  omittedImageLabels?: string[];
+  omittedSpatialPictureNumbers?: number[];
 };
 
 /** 站位图运行时转文字后，不能让静态 `<Picture N>` 误指向随后补位的桥接帧。 */
@@ -377,8 +380,20 @@ export function rewriteOmittedSpatialPictureRefs(prompt: string, pictureNumbers:
   return out;
 }
 
+/** 裁剪后一次性替换旧标签，避免被移除的图号指向补位的桥接帧。 */
+export function rewriteCapacityPictureRefs(prompt: string, result: PictureCapacityResult): string {
+  const omitted = [...new Set(result.omittedPictureNumbers)].sort((a, b) => a - b);
+  return prompt.replace(/<Picture\s+(\d+)>/gi, (tag, number) => {
+    const n = Number(number);
+    if (omitted.includes(n)) return (result.omittedSpatialPictureNumbers ?? omitted).includes(n)
+      ? "the text-only spatial plan (runtime layout image omitted)"
+      : "the omitted reference (use its written description only)";
+    return omitted.length ? `<Picture ${n - omitted.filter(i => i < n).length}>` : tag;
+  });
+}
+
 /**
- * 参考图超出配方容量时只优先移除“空间站位规划图”，真实桥接帧与人物/场景外观参考不动。
+ * 超量先移除空间站位图，再从末尾裁普通参考；桥接帧优先保留，真实投喂与快照共用裁剪结果。
  * 被移除站位图的英文空间锁继续进入提示词，避免四图工作流在加入桥接帧后既爆槽又丢空间信息。
  */
 export function constrainPictureCapacity(media: ResolvedMedia | null, maxPictures?: number): PictureCapacityResult {
@@ -389,23 +404,34 @@ export function constrainPictureCapacity(media: ResolvedMedia | null, maxPicture
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => entry.slot.referenceRole === "spatialLayout" || entry.slot.semantic === "layoutGuide")
     .map(({ index }) => index);
-  const removeCount = Math.min(removableIndexes.length, media.images.entries.length - maxPictures);
-  if (!removeCount) return { media, spatialTextNote: "", omittedSpatialCount: 0, omittedPictureNumbers: [] };
+  const excess = media.images.entries.length - maxPictures;
+  const removeCount = Math.min(removableIndexes.length, excess);
   // 后加入的站位图通常位于静态参考末位；从末尾移除，保持其余 Picture 编号稳定。
-  const removedIndexes = new Set(removableIndexes.slice(-removeCount));
+  const removedIndexes = new Set(removeCount ? removableIndexes.slice(-removeCount) : []);
+  for (let i = media.images.entries.length - 1; i >= 0 && removedIndexes.size < excess; i--) {
+    const slot = media.images.entries[i].slot;
+    if (!slot.relayKind && slot.semantic !== "firstFrame" && slot.semantic !== "lastFrame") removedIndexes.add(i);
+  }
+  // 极端模板容量连首尾帧都容纳不了时仍严格遵守上限，不交给底层静默丢图。
+  for (let i = media.images.entries.length - 1; i >= 0 && removedIndexes.size < excess; i--) removedIndexes.add(i);
   const keptEntries = media.images.entries.filter((_, index) => !removedIndexes.has(index));
   const removedEntries = media.images.entries.filter((_, index) => removedIndexes.has(index));
   let pictureNumber = 0;
   const omittedPictureNumbers: number[] = [];
+  const omittedSpatialPictureNumbers: number[] = [];
   media.images.entries.forEach((entry, index) => {
     if (entry.slot.semantic === "firstFrame" || entry.slot.semantic === "lastFrame") return;
     pictureNumber++;
     if (removedIndexes.has(index)) omittedPictureNumbers.push(pictureNumber);
+    if (removedIndexes.has(index) && removableIndexes.includes(index)) omittedSpatialPictureNumbers.push(pictureNumber);
   });
-  const removedAssetIds = new Set(removedEntries.map((e) => e.assetId));
   const cleanSlots = (slots: DirectorSlotValue[]) =>
     slots
-      .map((slot) => ({ ...slot, assetIds: slot.assetIds.filter((id) => !removedAssetIds.has(id)) }))
+      .map((slot) => slot.semantic === "referenceVideo" || slot.semantic === "referenceAudio" ? slot : ({
+        ...slot,
+        assetIds: slot.assetIds.filter(id => keptEntries.some(entry => entry.assetId === id
+          && (entry.slot === slot || JSON.stringify(entry.slot) === JSON.stringify(slot)))),
+      }))
       .filter((slot) => slot.assetIds.length > 0);
   const items = useAssets.getState().items;
   const locks = removedEntries
@@ -431,5 +457,7 @@ export function constrainPictureCapacity(media: ResolvedMedia | null, maxPicture
     spatialTextNote,
     omittedSpatialCount: removeCount,
     omittedPictureNumbers,
+    omittedSpatialPictureNumbers,
+    omittedImageLabels: removedEntries.map(entry => entry.slot.label || items.find(a => a.id === entry.assetId)?.name || entry.assetId),
   };
 }

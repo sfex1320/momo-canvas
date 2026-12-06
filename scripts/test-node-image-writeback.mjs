@@ -15,7 +15,7 @@ const source=await readFile(resolve('src/core/nodeEdit.ts'),'utf8');
 const tree=ts.createSourceFile('nodeEdit.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
 const writer=tree.statements.find(statement=>ts.isFunctionDeclaration(statement)&&statement.name?.text==='writeMainImage');
 assert.ok(writer,'生产主图写回函数存在');
-const helpers=['mediaBoard','assertMediaCurrent'].map(name=>{
+const helpers=['mediaBoard','assertMediaCurrent','imageSlot'].map(name=>{
   const declaration=tree.statements.find(statement=>ts.isFunctionDeclaration(statement)&&statement.name?.text===name);
   assert.ok(declaration,`生产主图写回依赖 ${name} 存在`);return declaration.getText(tree);
 });

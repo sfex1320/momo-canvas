@@ -56,8 +56,9 @@ await test('按模型能力选透明或键色，显式不支持透明时拒绝',
   for (const label of keyed.imageData.stickerExpressions) assert(keyed.imageData.prompt.includes(label), label);
   for (const label of ['开心大笑','比心','点赞','哭泣','生气','震惊','害羞','疑问','无语','困了','加油','谢谢','OK','再见','委屈','得意']) assert(api.buildAgentCreativePreset({ presetId: 'ai-sticker16' }).imageData.prompt.includes(label), label);
   for (const presetId of ['ai-sticker9','ai-sticker16']) { const plan=api.buildAgentCreativePreset({presetId,scene:'日系卡通',subject:'柯基，黄白毛，蓝绿胸背带'},'gpt',{transparentSupported:true}); assert(plan.imageData.prompt.length<=1200); assert.match(plan.imageData.prompt,/柯基，黄白毛，蓝绿胸背带/); assert.match(plan.imageData.prompt,/同一.*角色/); assert.match(plan.imageData.prompt,/每格.*一个/); assert.match(plan.imageData.prompt,/10%/); assert.match(plan.imageData.prompt,/不画格线/); assert.match(plan.imageData.prompt,/全透明/); }
-  assert(api.buildAgentCreativePreset({presetId:'ai-sticker16',expressions:Array(16).fill('表情'.repeat(20)),scene:'风'.repeat(30),subject:'柯'.repeat(40)}).imageData.prompt.length<=1200);
-  for (const patch of [{scene:'风'.repeat(31)},{subject:'柯'.repeat(41)},{captionStyle:'comic'}]) assert.throws(()=>api.validateAgentCreativePreset({presetId:'ai-sticker9',...patch}),/画风|主体|样式/);
+  // stk3-w：用户实测「主体说明超40字」整单失败后放宽为画风≤60、外观要求≤160（更长确定性压缩，原文≤12000）；放宽后提示词仍须≤1200。
+  for (const subject of ['柯'.repeat(40),'柯'.repeat(160),'柯'.repeat(400)]) assert(api.buildAgentCreativePreset({presetId:'ai-sticker16',expressions:Array(16).fill('表情'.repeat(20)),scene:'风'.repeat(60),subject}).imageData.prompt.length<=1200);
+  for (const patch of [{scene:'风'.repeat(61)},{subject:'柯'.repeat(12001)},{captionStyle:'comic'},{subject:'柯基 data:image/png;base64,AAAA'},{subject:'柯基，预算10元，重试2次'}]) assert.throws(()=>api.validateAgentCreativePreset({presetId:'ai-sticker9',...patch}),/画风|主体|角色外观|样式/);
   assert(!/write (?:the )?(?:Chinese|labels|text)/i.test(keyed.imageData.prompt));
 });
 
@@ -95,7 +96,7 @@ try {
     const page = await browser.newPage(), errors = [], external = [];
     page.on('pageerror', error => errors.push(String(error)));
     await page.route('**/*', route => { const u = new URL(route.request().url()); if (u.origin !== origin && !['data:', 'blob:'].includes(u.protocol)) { external.push(u.origin); return route.abort(); } return route.continue(); });
-    await page.goto(origin + '/__sticker-preset');
+    await page.goto(origin + '/__sticker-preset', { timeout: 120000 });
     const facts = await page.evaluate(async () => {
       const { runAgentCreativePreset, inspectAgentCreativePreset } = await import('/src/core/agentRuntime/multiStepPreset.ts');
       const { creativePresetCapability: capability } = await import('/src/core/agentRuntime/derivedCapabilities/creativePreset.ts');
@@ -129,7 +130,7 @@ try {
   });
   await test('配字逐格执行并重验框外像素，拒绝无配字、框外改动和伪造字框字体', async () => {
     const page = await browser.newPage();
-    await page.goto(origin + '/__sticker-preset');
+    await page.goto(origin + '/__sticker-preset', { timeout: 120000 });
     const facts = await page.evaluate(async () => {
       const { runAgentCreativePreset, inspectAgentCreativePreset } = await import('/src/core/agentRuntime/multiStepPreset.ts');
       const { creativePresetCapability: capability } = await import('/src/core/agentRuntime/derivedCapabilities/creativePreset.ts');

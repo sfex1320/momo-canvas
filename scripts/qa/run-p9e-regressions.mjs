@@ -1,8 +1,10 @@
+import {installSuiteLifecycle,finishSuite} from './test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P9e 改前/改后同命令验收；临时产物只写入 G 盘构建目录。 */
 import {spawn} from 'node:child_process';
 import {mkdir,readFile,writeFile,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from "./test-lifecycle.mjs";
 
 const phase=process.argv[2]??'after',run=process.env.P9E_RUN??'run-20261105',root=resolve('work/build-cache/qa/p9e',run,phase);
 const tmp=resolve('work/build-cache/tmp');await mkdir(tmp,{recursive:true});await mkdir(root,{recursive:true});
@@ -27,3 +29,5 @@ try{
  await writeFile(join(root,'commands.json'),JSON.stringify(records,null,2));
 }finally{await server.close();}
 process.exitCode=records.some(r=>r.exitCode!==0&&r.exitCode!==null)?1:0;
+
+await finishSuite(process.exitCode??0);

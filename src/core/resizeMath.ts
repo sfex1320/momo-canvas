@@ -33,9 +33,11 @@ export function targetSize(d: ResizeParams, srcW: number, srcH: number): { w: nu
   return { w: clamp(w), h: clamp(h) };
 }
 
-/** 真实重采样：createImageBitmap 解码缩放（主线程外），输出 dataURL（png 保留透明，其余转 jpeg） */
-export async function resampleImage(src: string, w: number, h: number): Promise<string> {
-  const blob = await (await fetch(src)).blob();
+/** JPEG 沿用照片编码；其余位图保留透明度。资产和 blob 地址无格式信息，以字节为准。 */
+export async function resampleImage(src: string | Blob, w: number, h: number, sourceSize?: { w: number; h: number }): Promise<string> {
+  const blob = typeof src === "string" ? await (await fetch(src)).blob() : src;
+  const head = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+  const jpeg = head[0] === 255 && head[1] === 216 && head[2] === 255;
   const bmp = await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
   const c = document.createElement("canvas");
   c.width = w;
@@ -47,5 +49,7 @@ export async function resampleImage(src: string, w: number, h: number): Promise<
   }
   ctx.drawImage(bmp, 0, 0);
   bmp.close();
-  return src.startsWith("data:image/png") ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.92);
+  if (!jpeg) return c.toDataURL("image/png");
+  const enlarging = sourceSize && w >= sourceSize.w && h >= sourceSize.h && (w > sourceSize.w || h > sourceSize.h);
+  return c.toDataURL("image/jpeg", enlarging ? 0.98 : 0.92);
 }

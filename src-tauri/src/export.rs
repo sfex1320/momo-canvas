@@ -15,6 +15,271 @@ type SResult<T> = Result<T, String>;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CdrPreviewPayload {
+    pub data_url: String,
+    pub width: u32,
+    pub height: u32,
+    pub entry_name: String,
+}
+
+struct CdrPreview {
+    png: Vec<u8>,
+    width: u32,
+    height: u32,
+    entry_name: String,
+}
+
+impl CdrPreview {
+    fn into_payload(self) -> CdrPreviewPayload {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let mut data_url = String::from("data:image/png;base64,");
+        STANDARD.encode_string(&self.png, &mut data_url);
+        CdrPreviewPayload {
+            data_url,
+            width: self.width,
+            height: self.height,
+            entry_name: self.entry_name,
+        }
+    }
+}
+
+fn read_cdr_preview<R: std::io::Read + std::io::Seek>(mut file: R) -> SResult<CdrPreview> {
+    use image::ImageFormat;
+    use std::io::{Cursor, Read};
+
+    const MAX_PREVIEW_BYTES: u64 = 64 * 1024 * 1024;
+    let mut header = [0; 4];
+    file.read_exact(&mut header)
+        .map_err(|_| "CDR 文件太短或无法读取")?;
+    if &header == b"RIFF" {
+        return Err("该文件为早期 RIFF 格式 CDR，请在 CorelDRAW 中另存为 X4 及以上版本或导出 SVG/PDF 后导入".into());
+    }
+    file.rewind()
+        .map_err(|err| format!("读取 CDR 文件失败：{err}"))?;
+    let mut zip =
+        zip::ZipArchive::new(file).map_err(|_| "无法打开 CDR 的 ZIP 容器，文件可能已损坏")?;
+    let mut candidates = Vec::new();
+    for index in 0..zip.len() {
+        let Some(name) = zip.name_for_index(index) else {
+            continue;
+        };
+        let name = name.to_ascii_lowercase();
+        let Some(relative) = name.strip_prefix("previews/") else {
+            continue;
+        };
+        if relative.contains(['\\', ':', '\0'])
+            || relative
+                .split('/')
+                .any(|part| matches!(part, "" | "." | ".."))
+        {
+            continue;
+        }
+        let (priority, format) = match relative {
+            "page1.png" => (0, ImageFormat::Png),
+            "thumbnail.png" => (1, ImageFormat::Png),
+            other if other.ends_with(".png") => (2, ImageFormat::Png),
+            other if other.ends_with(".bmp") => (3, ImageFormat::Bmp),
+            _ => continue,
+        };
+        candidates.push((priority, index, format));
+    }
+    candidates.sort_unstable_by_key(|&(priority, index, _)| (priority, index));
+
+    for (_, index, format) in candidates {
+        let Ok(mut entry) = zip.by_index(index) else {
+            continue;
+        };
+        if !entry.is_file() || entry.size() > MAX_PREVIEW_BYTES {
+            continue;
+        }
+        let entry_name = entry.name().to_owned();
+        let mut bytes = Vec::new();
+        if (&mut entry)
+            .take(MAX_PREVIEW_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .is_err()
+            || bytes.len() as u64 != entry.size()
+            || bytes.len() as u64 > MAX_PREVIEW_BYTES
+        {
+            continue;
+        }
+        let mut reader = image::ImageReader::with_format(Cursor::new(&bytes), format);
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(16_384);
+        limits.max_image_height = Some(16_384);
+        reader.limits(limits);
+        let Ok(image) = reader.decode() else { continue };
+        let (width, height) = (image.width(), image.height());
+        let png = if format == ImageFormat::Png {
+            bytes
+        } else {
+            let mut png = Cursor::new(Vec::new());
+            image
+                .write_to(&mut png, ImageFormat::Png)
+                .map_err(|err| format!("转换 CDR 的 BMP 预览失败：{err}"))?;
+            png.into_inner()
+        };
+        return Ok(CdrPreview {
+            png,
+            width,
+            height,
+            entry_name,
+        });
+    }
+    Err("CDR 文件没有可读取的 PNG 或 BMP 预览，请在 CorelDRAW 中另存并启用预览，或导出 SVG/PDF 后导入".into())
+}
+
+fn cdr_preview_from_path(cdr_path: &std::path::Path) -> SResult<CdrPreview> {
+    use crate::host_layout::{is_link_or_reparse_point, validate_safe_abs_file_path};
+    let raw = cdr_path.to_str().ok_or("CDR 路径须为 UTF-8")?;
+    let path = validate_safe_abs_file_path(raw, "CDR 文件路径")?;
+    if !path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("cdr"))
+    {
+        return Err("请选择 .cdr 文件".into());
+    }
+    let meta = std::fs::symlink_metadata(path).map_err(|_| "CDR 文件不存在或无法访问")?;
+    if !meta.is_file() || is_link_or_reparse_point(&meta) {
+        return Err("CDR 路径须指向实际文件".into());
+    }
+    let resolved = path.canonicalize().map_err(|_| "无法解析 CDR 文件路径")?;
+    let resolved_raw = resolved.to_str().ok_or("解析后的 CDR 路径须为 UTF-8")?;
+    #[cfg(windows)]
+    let resolved_raw = resolved_raw.strip_prefix(r"\\?\").unwrap_or(resolved_raw);
+    validate_safe_abs_file_path(resolved_raw, "解析后的 CDR 路径")?;
+    let file = std::fs::File::open(resolved).map_err(|err| format!("打开 CDR 文件失败：{err}"))?;
+    read_cdr_preview(file)
+}
+
+#[allow(dead_code)] // The Tauri command also needs the entry name and decoded dimensions.
+pub fn extract_cdr_preview_png_bytes(cdr_path: &std::path::Path) -> SResult<Vec<u8>> {
+    cdr_preview_from_path(cdr_path).map(|preview| preview.png)
+}
+
+#[tauri::command]
+pub async fn import_cdr_preview(path: String) -> SResult<CdrPreviewPayload> {
+    tauri::async_runtime::spawn_blocking(move || {
+        cdr_preview_from_path(std::path::Path::new(&path)).map(CdrPreview::into_payload)
+    })
+    .await
+    .map_err(|err| format!("读取 CDR 预览任务失败：{err}"))?
+}
+
+#[cfg(test)]
+mod cdr_preview_tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use image::{DynamicImage, ImageFormat, RgbImage};
+    use std::io::{Cursor, Write};
+
+    fn image_bytes(format: ImageFormat, width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = Cursor::new(Vec::new());
+        DynamicImage::ImageRgb8(RgbImage::new(width, height))
+            .write_to(&mut bytes, format)
+            .unwrap();
+        bytes.into_inner()
+    }
+
+    fn cdr_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, bytes) in entries {
+            archive
+                .start_file(
+                    *name,
+                    zip::write::SimpleFileOptions::default()
+                        .compression_method(zip::CompressionMethod::Deflated),
+                )
+                .unwrap();
+            archive.write_all(bytes).unwrap();
+        }
+        archive.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn cdr_preview_prefers_page1_and_preserves_png_bytes_and_dimensions() {
+        let thumbnail = image_bytes(ImageFormat::Png, 2, 3);
+        let page = image_bytes(ImageFormat::Png, 37, 23);
+        let zip = cdr_zip(&[
+            ("previews/thumbnail.png", &thumbnail),
+            ("previews/page1.png", &page),
+        ]);
+        let preview = read_cdr_preview(Cursor::new(zip)).unwrap();
+        assert_eq!(preview.entry_name, "previews/page1.png");
+        assert_eq!((preview.width, preview.height), (37, 23));
+        assert_eq!(preview.png, page);
+        let payload = serde_json::to_value(preview.into_payload()).unwrap();
+        assert_eq!(payload["entryName"], "previews/page1.png");
+        assert_eq!(payload["width"], 37);
+        let base64 = payload["dataUrl"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("data:image/png;base64,")
+            .unwrap();
+        assert_eq!(STANDARD.decode(base64).unwrap(), page);
+    }
+
+    #[test]
+    fn cdr_preview_skips_bad_candidates_and_transcodes_bmp() {
+        let png = image_bytes(ImageFormat::Png, 1, 1);
+        let bmp = image_bytes(ImageFormat::Bmp, 8, 6);
+        let zip = cdr_zip(&[
+            ("previews/page1.png", &png[..33]),
+            ("previews/thumbnail.png", b"broken"),
+            ("Previews/PRINT.BMP", &bmp),
+            ("not-previews/page1.png", &png),
+        ]);
+        let preview = read_cdr_preview(Cursor::new(zip)).unwrap();
+        assert_eq!(preview.entry_name, "Previews/PRINT.BMP");
+        assert_eq!((preview.width, preview.height), (8, 6));
+        let decoded = image::load_from_memory_with_format(&preview.png, ImageFormat::Png).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (8, 6));
+    }
+
+    #[test]
+    fn cdr_preview_reports_riff_and_rejects_missing_or_unsafe_paths() {
+        let error = read_cdr_preview(Cursor::new(b"RIFF\x08\0\0\0CDR7"))
+            .err()
+            .unwrap();
+        assert!(error.contains("RIFF") && error.contains("另存") && error.contains("X4"));
+        let zip = cdr_zip(&[
+            ("previews/../page1.png", b"broken"),
+            ("content.png", b"ignored"),
+        ]);
+        assert!(read_cdr_preview(Cursor::new(zip)).is_err());
+        for path in ["G:", "G:\\", "relative.cdr"] {
+            assert!(extract_cdr_preview_png_bytes(std::path::Path::new(path)).is_err());
+        }
+    }
+
+    #[test]
+    fn cdr_preview_command_reads_an_existing_file() {
+        struct CdrFixture(std::path::PathBuf);
+        impl Drop for CdrFixture {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+
+        let path = CdrFixture(std::env::temp_dir().join(format!(
+            "momo-cdr-preview-{}-{}.CDR",
+            std::process::id(),
+            unique_nanos()
+        )));
+        let page = image_bytes(ImageFormat::Png, 17, 11);
+        std::fs::write(&path.0, cdr_zip(&[("previews/other.png", &page)])).unwrap();
+        assert_eq!(extract_cdr_preview_png_bytes(&path.0).unwrap(), page);
+        let payload =
+            tauri::async_runtime::block_on(import_cdr_preview(path.0.to_str().unwrap().to_owned()))
+                .unwrap();
+        assert_eq!((payload.width, payload.height), (17, 11));
+        assert_eq!(payload.entry_name, "previews/other.png");
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppsStatus {
     pub illustrator: bool,
     pub coreldraw: bool,
@@ -404,6 +669,9 @@ impl Drop for ExportAttempt {
 /// SVG 文本 → 原生 .ai / .cdr。w_mm/h_mm 仅 CorelDRAW 页面尺寸用。
 /// format="eps" 走独立导出（不依赖 AI/CDR，见 run_eps）。
 pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SResult<ExportResult> {
+    if let Some(outlined) = OutlinedFormat::from_route(format) {
+        return run_illustrator_outlined(svg, format, outlined, out_path);
+    }
     if format == "pdf" { return run_pdf(svg, out_path, w_mm, h_mm); }
     if format == "png" { return run_png(svg, out_path, w_mm as u32); }
     if format == "eps" {
@@ -462,6 +730,215 @@ pub fn run(svg: &str, format: &str, out_path: &str, w_mm: f64, h_mm: f64) -> SRe
         format: format.to_string(),
         warning: None,
     })
+}
+
+const OUTLINE_TEXT_VBS: &str = r#"Dim count, frame, outline
+Do
+  Err.Clear
+  count = doc.TextFrames.Count
+  If Err.Number <> 0 Then FinishExport "CountTextFrames", 5, Err.Number, Err.Description
+  If count = 0 Then Exit Do
+  Set frame = doc.TextFrames.Item(1)
+  If Err.Number <> 0 Then FinishExport "GetTextFrame", 5, Err.Number, Err.Description
+  Set outline = frame.CreateOutline()
+  If Err.Number <> 0 Then FinishExport "CreateOutline", 5, Err.Number, Err.Description
+  If doc.TextFrames.Count >= count Then FinishExport "CreateOutline", 5, 0, "Text frame remains"
+  If Err.Number <> 0 Then FinishExport "CountTextFrames", 5, Err.Number, Err.Description
+Loop
+"#;
+
+const SVG2PDF_OUTLINE_VBS: &str = r#"Set opt = CreateObject("Illustrator.PDFSaveOptions")
+If Err.Number <> 0 Then FinishExport "CreateSaveOptions", 5, Err.Number, Err.Description
+opt.PreserveEditability = False
+If Err.Number <> 0 Then FinishExport "PreserveEditability", 5, Err.Number, Err.Description
+"#;
+
+const SVG2EPS_AI_VBS: &str = r#"Set opt = CreateObject("Illustrator.EPSSaveOptions")
+If Err.Number <> 0 Then FinishExport "CreateSaveOptions", 5, Err.Number, Err.Description
+opt.EmbedAllFonts = True
+If Err.Number <> 0 Then FinishExport "EmbedAllFonts", 5, Err.Number, Err.Description
+opt.IncludeDocumentThumbnails = False
+If Err.Number <> 0 Then FinishExport "IncludeDocumentThumbnails", 5, Err.Number, Err.Description
+opt.SaveMultipleArtboards = True
+If Err.Number <> 0 Then FinishExport "SaveMultipleArtboards", 5, Err.Number, Err.Description
+opt.ArtboardRange = "1"
+If Err.Number <> 0 Then FinishExport "ArtboardRange", 5, Err.Number, Err.Description
+"#;
+
+#[derive(Clone, Copy)]
+enum OutlinedFormat {
+    Pdf,
+    Eps,
+}
+
+impl OutlinedFormat {
+    fn from_route(format: &str) -> Option<Self> {
+        match format {
+            "pdf-outlined" => Some(Self::Pdf),
+            "eps-ai" => Some(Self::Eps),
+            _ => None,
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Pdf => "pdf",
+            Self::Eps => "eps",
+        }
+    }
+
+    fn check_header(self, mut input: impl std::io::Read) -> SResult<()> {
+        let expected: &[u8] = match self {
+            Self::Pdf => b"%PDF",
+            Self::Eps => b"%!PS-Adobe",
+        };
+        let mut actual = [0; 10];
+        let actual = &mut actual[..expected.len()];
+        if input.read_exact(actual).is_err() || &*actual != expected {
+            return Err(format!("Illustrator 产物文件头不是 {}", String::from_utf8_lossy(expected)));
+        }
+        Ok(())
+    }
+
+    fn script(self) -> SResult<String> {
+        let (open, save_options) = SVG2AI_VBS
+            .split_once("Set opt = CreateObject(")
+            .ok_or("Illustrator 导出脚本缺少打开段")?;
+        let (_, finish) = save_options
+            .split_once("doc.SaveAs dst, opt")
+            .ok_or("Illustrator 导出脚本缺少保存段")?;
+        let options = match self {
+            Self::Pdf => SVG2PDF_OUTLINE_VBS,
+            Self::Eps => SVG2EPS_AI_VBS,
+        };
+        Ok(format!("{open}{OUTLINE_TEXT_VBS}{options}doc.SaveAs dst, opt{finish}"))
+    }
+
+    fn validate_destination(self, path: &str) -> SResult<&std::path::Path> {
+        let bytes = path.as_bytes();
+        let rooted = matches!(bytes, [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic());
+        let unsafe_component = |part: &str| {
+            let stem = part.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+            part.is_empty()
+                || part.ends_with([' ', '.'])
+                || part.chars().any(|ch| ch.is_control() || "<>:\"|?*".contains(ch))
+                || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+                || stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT"))
+                    .is_some_and(|suffix| matches!(suffix, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"))
+        };
+        if !rooted || path[3..].split(['\\', '/']).any(unsafe_component) {
+            return Err("Illustrator 导出路径须为带盘符的安全绝对路径，不支持 UNC".into());
+        }
+        let path = std::path::Path::new(path);
+        if !path.extension().and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(self.extension()))
+        {
+            return Err(format!("Illustrator 导出路径必须以 .{} 结尾", self.extension()));
+        }
+        Ok(path)
+    }
+}
+
+struct OutlinedAttempt {
+    attempt: ExportAttempt,
+    format: OutlinedFormat,
+}
+
+impl OutlinedAttempt {
+    fn output(&self) -> std::path::PathBuf {
+        self.attempt.directory.join(format!("output.{}", self.format.extension()))
+    }
+
+    fn products(&self) -> SResult<Vec<std::path::PathBuf>> {
+        let mut paths = Vec::new();
+        for entry in std::fs::read_dir(&self.attempt.directory).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case(self.format.extension()))
+                && entry.file_type().map_err(|e| e.to_string())?.is_file()
+            {
+                paths.push(path);
+            }
+        }
+        Ok(paths)
+    }
+
+    fn product(&self) -> SResult<std::path::PathBuf> {
+        let mut paths = self.products()?;
+        let main = self.output();
+        if matches!(self.format, OutlinedFormat::Eps) {
+            // 多画板 EPS 可能同时生成主文件和画板文件，此处只交付所请求的单一画板。
+            if paths.iter().any(|path| path != &main) {
+                paths.retain(|path| path != &main);
+            }
+        } else {
+            paths.retain(|path| path == &main);
+        }
+        match paths.len() {
+            1 => Ok(paths.remove(0)),
+            0 => Err("Illustrator 未生成导出文件".into()),
+            _ => Err("Illustrator 生成多个画板文件，无法确定唯一交付件".into()),
+        }
+    }
+}
+
+impl Drop for OutlinedAttempt {
+    fn drop(&mut self) {
+        if let Ok(paths) = self.products() {
+            for path in paths {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
+fn run_illustrator_outlined(
+    svg: &str,
+    route: &str,
+    format: OutlinedFormat,
+    out_path: &str,
+) -> SResult<ExportResult> {
+    let destination = format.validate_destination(out_path)?;
+    let parent = destination.parent().ok_or("Illustrator 导出路径缺少父目录")?;
+    let doc = roxmltree::Document::parse(svg).map_err(|e| format!("SVG解析失败：{e}"))?;
+    if doc.root_element().tag_name().name() != "svg" {
+        return Err("Illustrator 导出输入不是 SVG".into());
+    }
+    if doc.descendants().any(|node| node.has_tag_name("text")) {
+        let mut options = svg2pdf::usvg::Options::default();
+        options.fontdb_mut().load_system_fonts();
+        let error = verify_live_text_fonts(svg, &mut options)?;
+        svg2pdf::usvg::Tree::from_str(svg, &options).map_err(|e| format!("SVG 文字预检失败：{e}"))?;
+        if let Some(message) = error.lock().map_err(|_| "读取 SVG 字体预检结果失败")?.take() {
+            return Err(message);
+        };
+    }
+    if !detect_apps().illustrator {
+        return Err("此转曲格式需要本机安装 Illustrator；可先导出 SVG".into());
+    }
+    let mut application_guard = ExportApplicationGuard::acquire("ai")?;
+    let attempt = OutlinedAttempt {
+        attempt: ExportAttempt::new_in(parent, "outlined.vbs", &format.script()?, svg)?,
+        format,
+    };
+    let mut cmd = Command::new("cscript");
+    cmd.arg("//nologo").arg(&attempt.attempt.script)
+        .arg(&attempt.attempt.input).arg(attempt.output());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    application_guard.run_script(cmd, Duration::from_secs(180))
+        .map_err(|error| format!("转曲导出失败（Illustrator）：{error}"))?;
+    let product = attempt.product()?;
+    let mut file = std::fs::File::open(&product).map_err(|e| format!("读取转曲产物失败：{e}"))?;
+    format.check_header(&mut file)?;
+    let bytes = file.metadata().map_err(|e| format!("读取转曲产物大小失败：{e}"))?.len() as usize;
+    drop(file);
+    std::fs::rename(&product, destination).map_err(|e| format!("替换转曲交付件失败：{e}"))?;
+    Ok(ExportResult { path: out_path.into(), bytes, format: route.into(), warning: None })
 }
 
 /// 独立矢量 PDF：拒绝会栅格化的滤镜/图片，避免“套壳 PDF”误当生产矢量。
@@ -977,6 +1454,88 @@ fn script_diagnostic(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn outlined_export_templates_outline_before_saving_and_restore_interaction() {
+        for (format, expected_options) in [
+            (OutlinedFormat::Pdf, &["Illustrator.PDFSaveOptions", "opt.PreserveEditability = False"][..]),
+            (OutlinedFormat::Eps, &[
+                "Illustrator.EPSSaveOptions",
+                "opt.EmbedAllFonts = True",
+                "opt.IncludeDocumentThumbnails = False",
+                "opt.SaveMultipleArtboards = True",
+                "opt.ArtboardRange = \"1\"",
+            ][..]),
+        ] {
+            let script = format.script().unwrap();
+            let save = script.find("doc.SaveAs dst, opt").unwrap();
+            for step in [
+                "src = WScript.Arguments(0)", "dst = WScript.Arguments(1)",
+                "previousInteraction = app.UserInteractionLevel", "doc.TextFrames.Count",
+                "frame.CreateOutline()", "Text frame remains",
+            ].into_iter().chain(expected_options.iter().copied()) {
+                assert!(script[..save].contains(step), "{step}");
+            }
+            let finish = &script[save..];
+            assert!(finish.contains("FinishExport \"SaveAs\""));
+            assert!(finish.contains("doc.Close aiDoNotSaveChanges"));
+            assert!(finish.contains("app.UserInteractionLevel = previousInteraction"));
+            assert!(finish.contains("Sub ReportError"));
+            assert!(!script.contains("Illustrator.IllustratorSaveOptions"));
+        }
+    }
+
+    #[test]
+    fn outlined_export_headers_are_format_specific() {
+        let pdf = b"%PDF-1.7";
+        let eps = b"%!PS-Adobe-3.0 EPSF-3.0";
+        assert!(OutlinedFormat::Pdf.check_header(&pdf[..]).is_ok());
+        assert!(OutlinedFormat::Eps.check_header(&eps[..]).is_ok());
+        assert!(OutlinedFormat::Pdf.check_header(&eps[..]).is_err());
+        assert!(OutlinedFormat::Eps.check_header(&pdf[..]).is_err());
+        assert!(OutlinedFormat::Pdf.check_header(&b"%PD"[..]).is_err());
+        assert!(OutlinedFormat::Eps.check_header(&b"%!PS-Adobe"[..0]).is_err());
+    }
+
+    #[test]
+    fn outlined_export_routes_and_windows_path_whitelist() {
+        assert!(matches!(OutlinedFormat::from_route("pdf-outlined"), Some(OutlinedFormat::Pdf)));
+        assert!(matches!(OutlinedFormat::from_route("eps-ai"), Some(OutlinedFormat::Eps)));
+        for legacy in ["pdf", "eps", "ai", "cdr", "png", "eps-ai & calc"] {
+            assert!(OutlinedFormat::from_route(legacy).is_none(), "{legacy}");
+        }
+        assert!(OutlinedFormat::Pdf.validate_destination(r"G:\交付 文件\file.PDF").is_ok());
+        for invalid in [
+            r"file.pdf", r"G:file.pdf", r"\file.pdf", r"\\host\share\file.pdf",
+            r"\\?\G:\file.pdf", r"G:\draft\..\file.pdf", r"G:\NUL.pdf",
+            r#"G:\draft\" & calc & ".pdf"#, r"G:\draft:stream\file.pdf",
+            r"G:\file.pdf ", r"G:\file.eps",
+        ] {
+            assert!(run("<svg/>", "pdf-outlined", invalid, 10.0, 10.0).is_err(), "{invalid}");
+        }
+        assert!(run("<svg/>", "eps-ai", r"G:\file.pdf", 10.0, 10.0).is_err());
+    }
+
+    #[test]
+    fn outlined_export_eps_selects_single_artboard_and_cleans_staging() {
+        let directory = ExportDirectoryFixture::new();
+        let attempt = OutlinedAttempt {
+            attempt: ExportAttempt::new_in(&directory.0, "export.vbs", "", "<svg/>").unwrap(),
+            format: OutlinedFormat::Eps,
+        };
+        assert!(attempt.product().is_err());
+        let main = attempt.output();
+        let artboard = main.with_file_name("output-01.eps");
+        std::fs::write(&main, b"%!PS-Adobe main").unwrap();
+        assert_eq!(attempt.product().unwrap(), main);
+        std::fs::write(&artboard, b"%!PS-Adobe artboard").unwrap();
+        assert_eq!(attempt.product().unwrap(), artboard);
+        std::fs::write(main.with_file_name("output-02.eps"), b"%!PS-Adobe extra").unwrap();
+        assert!(attempt.product().is_err());
+        drop(attempt);
+        assert_eq!(directory.count(), 0);
+    }
+
     struct ExportDirectoryFixture(std::path::PathBuf);
     impl ExportDirectoryFixture {
         fn new() -> Self {

@@ -51,6 +51,10 @@ export function AudioMixer({ project }: { project: DirectorProject }) {
             <div key={t.id} className={`ds-mixer-row${t.muted ? " muted" : ""}`}>
               <span className="ds-mixer-kind">{KIND_LABEL[t.kind]}</span>
               <span className="ds-mixer-text" title={t.text}>{t.text.slice(0, 24) || "（空）"}</span>
+              {t.dialogueOffsetSec!==undefined && <label className="ds-mixer-fade" title="配音在裁剪后片段中的起点（秒）">
+                起点 <NumberInput aria-label="配音起点（秒）" className="input sm nodrag" type="number" min={0} step={.1} value={t.dialogueOffsetSec}
+                  onChange={e=>{const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&n>=0)patchAudioTrack(project.id,t.id,{dialogueOffsetSec:n});}}/>
+              </label>}
               <label className="ds-mixer-vol" title="轨道音量（0~150%）">
                 <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(t.muted ? 0 : (t.volume ?? 1)) - Number(0)) / (Number(1.5) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
                   className="nodrag"

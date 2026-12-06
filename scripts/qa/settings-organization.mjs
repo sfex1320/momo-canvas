@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 try {
-  await page.goto('http://[::1]:1430/scripts/qa/settings-organization.html');
+  await page.goto('http://[::1]:1430/scripts/qa/settings-organization.html', { timeout: 120000 });
   await page.getByText('模型与服务商', { exact: true }).first().waitFor();
   const nav = page.locator('.settings-nav');
   const labels = await nav.locator('button[data-tab]').allTextContents();

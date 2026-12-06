@@ -42,7 +42,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
   const onFile = async (f?: File | null) => {
     if (!f) return;
     const src = await fileToDataUrl(f);
-    upd(id, { src, name: f.name, status: "done", resultTestModel: undefined, svg: undefined, svgDrawFacts: undefined, resultEngine: undefined, report: undefined, reportDetail: undefined });
+    upd(id, { src, name: f.name, status: "done", resultTestModel: undefined, svg: undefined, svgDrawFacts: undefined, resultEngine: undefined, report: undefined, reportDetail: undefined, backgroundRepair: undefined, blurSharpen: undefined });
   };
 
   const save = async () => {
@@ -80,7 +80,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
         ) : undefined
       }
     >
-      <div className="mnode-body" title={[svgInfo, d.resultTestModel ? "测试服务商生成，未调用任何模型" : undefined, d.caption ? d.reportDetail : undefined].filter(Boolean).join("；") || undefined}>
+      <div className="mnode-body" title={[svgInfo, d.resultTestModel ? "测试服务商生成，未调用任何模型" : undefined, d.reportDetail].filter(Boolean).join("；") || undefined}>
         {d.src ? (
           <EditSurface id={id} src={d.src}>
             <div className="image-result-preview">
@@ -92,6 +92,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
           <div
             className="img-empty"
             role="button"
+            data-node-drag-surface
             tabIndex={0}
             // 不加 nodrag：空态占满节点体，加了会导致节点无处下手拖动；点击不位移时 onClick 照常触发
             onClick={() => fileRef.current?.click()}
@@ -111,6 +112,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
           </div>
         )}
         {drawnSvg && <div className="gp-foot" title={svgInfo}>{d.report}</div>}
+        {(d.backgroundRepair || d.blurSharpen) && <div className="gp-foot enh-local-report" title={d.reportDetail}>{d.report}</div>}
         {d.stickerSplit && <div className="gp-foot sticker-split-note" title={`${d.stickerSplit.background === "key" ? `本地去底 · 键色 ${d.stickerSplit.keyColor}` : "透明背景"}；透明占比 ${Math.round((d.stickerSplit.transparentRatio ?? 0) * 100)}%${d.caption ? `；配字「${d.caption.text}」；字体 ${d.caption.fontUsed}` : ""}`}>{d.stickerSplit.method === "object" ? "按对象拆分" : `按等分切开${d.stickerSplit.reason ? `：${d.stickerSplit.reason}` : ""}`}{d.caption ? " · 已配字" : ""}</div>}
         {d.storyTile && showOrder && storyIdx >= 0 ? <i className="tile-order">{storyIdx + 1}</i> : null}
         <input
@@ -126,7 +128,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: NodePro
       </div>
       <PortOut kind="image" />
       {/* 分镜切片与平面总稿：输入口只作原图溯源展示。 */}
-      {d.storyTile || d.planarSheet || d.caption || d.resultEngine === "svgDraw" || d.agentCapability === "svgDraw" ? <PortIn /> : null}
+      {d.storyTile || d.planarSheet || d.caption || d.backgroundRepair || d.blurSharpen || d.resultEngine === "maskedTexture" || d.resultEngine === "svgDraw" || d.agentCapability === "svgDraw" ? <PortIn /> : null}
     </NodeShell>
   );
 });

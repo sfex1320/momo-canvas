@@ -10,18 +10,34 @@ for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
 const bundle=await build({entryPoints:['src/core/enhanceBatch.ts'],bundle:true,write:false,platform:'node',format:'cjs'});
 const mod={exports:{}};new Function('module','exports','require',bundle.outputFiles[0].text)(mod,mod.exports,require);
 const {batchCanvasSources,planEnhanceBatch,scheduleEnhanceBatch,enhanceBatchConcurrency}=mod.exports;
+const estimateBundle=await build({entryPoints:['src/core/enhanceEstimate.ts'],bundle:true,write:false,platform:'node',format:'cjs'}),estimateModule={exports:{}};
+new Function('module','exports','require',estimateBundle.outputFiles[0].text)(estimateModule,estimateModule.exports,require);
 const checks=[];
 async function test(name,fn){await fn();checks.push(name);console.log('PASS '+name);}
 const image=(id,x=0,y=0,data={})=>({id,type:'image',position:{x,y},measured:{width:260,height:220},data:{src:'data:image/png;base64,'+id,status:'done',...data}});
 const base={status:'idle',preset:'balanced',target:'4k',tileSize:0,detailStrength:0,contentMode:'auto',outputFormat:'png'};
+await test('下架的图片放大方式在创建批量节点前明确拒绝',()=>{
+ for(const engine of ['seedvr','hybrid']) assert.throws(()=>planEnhanceBatch({nodes:[],sources:[{src:'source'}],settings:{engine,target:'4k'},defaults:base,id:()=> 'unused'}),/已下架.*local/);
+});
+await test('VOSR估算只采用目标与输出参数，不把本地档位和细节模型算入',()=>{
+ const data={...base,engine:'vosr',target:{longEdge:3000}};
+ const first=estimateModule.exports.estimateEnhanceResources(512,384,data);
+ const ignored=estimateModule.exports.estimateEnhanceResources(512,384,{...data,preset:'professional',tileSize:128,detailStrength:85,contentMode:'portrait'});
+ assert.deepEqual(ignored,first);
+ assert.deepEqual([first.width,first.height],[3000,2250]);
+ assert.match(first.note,/VOSR 2.0/);assert.match(first.note,/4×.*重采样/);
+ assert.doesNotMatch(first.note,/细节模型|去纹理/);
+ const tiff=estimateModule.exports.estimateEnhanceResources(512,384,{...data,outputFormat:'tiff',bitDepth:8});
+ assert.deepEqual(estimateModule.exports.estimateEnhanceResources(512,384,{...data,outputFormat:'tiff',bitDepth:16}),tiff);
+});
 let serial=0;const id=()=>String(++serial);
 const nodes=[image('image'),{...image('gen',0,320),type:'imageGen',data:{results:['first','picked'],picked:1,status:'done'}},{...image('enh',0,640),type:'enhanceLocal',data:{result:'enhanced',status:'done'}},{...image('text'),type:'llmText',data:{result:'不是图片'}},{...image('vid'),type:'comfy',data:{videoResults:['movie.mp4']}},{...image('empty'),data:{src:''}}];
 await test('图片解析复用 nodePreview：采用选中结果，排除文本、视频和空输出',()=>{
  const sources=batchCanvasSources(nodes,nodes.map(n=>n.id));assert.deepEqual(sources.map(s=>s.sourceId),['image','gen','enh']);assert.deepEqual(sources.map(s=>s.src),[nodes[0].data.src,'picked','enhanced']);
 });
 const intersects=(a,b)=>a.position.x<b.position.x+b.width+24&&a.position.x+a.width+24>b.position.x&&a.position.y<b.position.y+b.height+24&&a.position.y+a.height+24>b.position.y;
-await test('四种方式每图一节点一连线、参数独立且落点避开所有现有及新节点',()=>{
- for(const engine of ['local','seedvr','vector','model']){
+await test('可选方式每图一节点一连线、参数独立且落点避开所有现有及新节点',()=>{
+ for(const engine of ['local','vosr','vector','model']){
   const existing=[...nodes.slice(0,3),{...image('block',400,0),measured:{width:390,height:1000}}];
   const target={longEdge:2048};const plan=planEnhanceBatch({nodes:existing,sources:batchCanvasSources(existing,['image','gen','enh']),settings:{engine,target},defaults:base,id});
   assert.equal(plan.nodes.length,3);assert.equal(plan.edges.length,3);assert.equal(plan.jobs.length,3);
@@ -39,7 +55,7 @@ await test('组内源使用多层绝对坐标，放大节点摆在组外',()=>{
 });
 await test('资产先建图片节点再接放大，图片按网格排列，所有位置无碰撞',()=>{
  const sources=Array.from({length:5},(_,i)=>({assetId:'a'+i,src:'asset:'+i,name:'素材 '+i})),existing=[{...image('block',0,0),measured:{width:1000,height:1000}}];
- const plan=planEnhanceBatch({nodes:existing,sources,origin:{x:0,y:0},settings:{engine:'seedvr',target:{mode:'print',wMm:100,hMm:70,dpi:150}},defaults:base,id});
+ const plan=planEnhanceBatch({nodes:existing,sources,origin:{x:0,y:0},settings:{engine:'vosr',target:{mode:'print',wMm:100,hMm:70,dpi:150}},defaults:base,id});
  assert.equal(plan.nodes.filter(n=>n.type==='image').length,5);assert.equal(plan.nodes.filter(n=>n.type==='enhanceLocal').length,5);assert.equal(plan.edges.length,5);assert.equal(plan.jobs.length,5);
  const images=plan.nodes.filter(n=>n.type==='image');assert.ok(new Set(images.map(n=>n.position.x)).size>1);assert.ok(new Set(images.map(n=>n.position.y)).size>1);
  for(const [i,n]of plan.nodes.entries())for(const other of [...existing,...plan.nodes.slice(0,i)])assert.ok(!intersects({...n,width:300,height:400},{...other,width:other.measured?.width??300,height:other.measured?.height??400}));
@@ -47,6 +63,30 @@ await test('资产先建图片节点再接放大，图片按网格排列，所�
 });
 await test('重复源不创建重复任务，原节点和选项不被修改',()=>{
  const input=structuredClone(nodes),options={engine:'local',target:'4k'};const source=batchCanvasSources(input,['image','image']);const plan=planEnhanceBatch({nodes:input,sources:source,settings:options,defaults:{...base,result:'旧结果',error:'旧错误'},id});assert.equal(plan.jobs.length,1);assert.deepEqual(input,nodes);assert.deepEqual(options,{engine:'local',target:'4k'});assert.equal(plan.nodes[0].data.result,undefined);assert.equal(plan.nodes[0].data.error,undefined);
+});
+await test('VOSR批量仅复制质感配置，不复制旧结果或源图蒙版，其他方式不带质感参数',()=>{
+ const defaults={...base,skinTexture:'medium',skinTextureStrength:0.65,skinTextureMask:{src:'mask',width:300,height:400},skinTextureResult:{applied:true},skinTexturePreview:{before:'old',after:'old'}};
+ for(const engine of ['local','vosr','vector','model']){
+  const plan=planEnhanceBatch({nodes,sources:batchCanvasSources(nodes,['image','gen']),settings:{engine,target:'4k'},defaults,id});
+  assert.equal(plan.jobs.length,2);
+  for(const n of plan.nodes){assert.equal(n.data.skinTexture,engine==='vosr'?'medium':undefined);assert.equal(n.data.skinTextureStrength,engine==='vosr'?0.65:undefined);assert.equal(n.data.skinTextureMask,undefined);assert.equal(n.data.skinTextureResult,undefined);assert.equal(n.data.skinTexturePreview,undefined);}
+ }
+ assert.equal(defaults.skinTexture,'medium');assert.equal(defaults.skinTextureStrength,0.65);
+});
+await test('批量API质感参数覆盖默认值且严格限制VOSR和0到1强度',()=>{
+ const sources=batchCanvasSources(nodes,['image','gen']),defaults={...base,skinTexture:'medium',skinTextureStrength:0.8};
+ for(const [skinTexture,skinTextureStrength]of [['off',0],['light',0.35],['medium',1]]){
+  const settings={engine:'vosr',target:'4k',skinTexture,skinTextureStrength};
+  const plan=planEnhanceBatch({nodes,sources,settings,defaults,id});
+  assert.ok(plan.nodes.every(n=>n.data.skinTexture===skinTexture&&n.data.skinTextureStrength===skinTextureStrength));
+  assert.deepEqual(settings,{engine:'vosr',target:'4k',skinTexture,skinTextureStrength});
+ }
+ for(const engine of ['local','vector','model'])for(const extra of [{skinTexture:'off'},{skinTexture:'light'},{skinTextureStrength:0}])
+  assert.throws(()=>planEnhanceBatch({nodes,sources,settings:{engine,target:'4k',...extra},defaults,id}),/皮肤质感.*VOSR/);
+ for(const skinTextureStrength of [-1,1.01,NaN,Infinity,'0.8',null])
+  assert.throws(()=>planEnhanceBatch({nodes,sources,settings:{engine:'vosr',target:'4k',skinTextureStrength},defaults,id}),/强度/);
+ assert.throws(()=>planEnhanceBatch({nodes,sources,settings:{engine:'vosr',target:'4k',skinTexture:'strong'},defaults,id}),/档位/);
+ assert.deepEqual(defaults,{...base,skinTexture:'medium',skinTextureStrength:0.8});
 });
 await test('宽图出结果后的 470px 节点也避开已有节点',()=>{
  const source={...image('wide'),measured:{width:470,height:160}},block={...image('block',1000,0),measured:{width:300,height:800}};
@@ -59,8 +99,8 @@ await test('长图资产为图片和放大结果预留真实纵向空间',()=>{
  for(const [i,n]of plan.nodes.entries())for(const prior of plan.nodes.slice(0,i))assert.ok(!intersects({...n,width:230,height:2348},{...prior,width:230,height:2348}),'长图在同批节点间重叠');
 });
 const jobs=Array.from({length:8},(_,i)=>({nodeId:'n'+i,sourceId:'s'+i,src:'src'+i}));
-await test('本地/SeedVR2/付费串行，矢量最多两个；单张失败不拦整批',async()=>{
- for(const engine of ['local','seedvr','vector','model']){
+await test('本地/VOSR/SeedVR2/付费串行，矢量最多两个；单张失败不拦整批',async()=>{
+ for(const engine of ['local','vosr','seedvr','vector','model']){
   let active=0,max=0;const calls=[],updates=[];
   const result=await scheduleEnhanceBatch(jobs,{engine,signal:new AbortController().signal,run:async(job)=>{calls.push(job.nodeId);active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;if(job.nodeId==='n2')throw Error('本张超预算');return job.nodeId!=='n5';},onProgress:p=>updates.push(p)});
   assert.equal(enhanceBatchConcurrency(engine),engine==='vector'?2:1);assert.equal(max,engine==='vector'?2:1);assert.equal(calls.length,8);assert.equal(result.succeeded,6);assert.equal(result.failed,2);assert.equal(result.cancelled,0);assert.equal(result.errors[0].nodeId,'n2');assert.equal(result.errors[0].message,'本张超预算');assert.equal(updates.at(-1).completed,8);
@@ -74,8 +114,8 @@ await test('整体取消传递信号，正在运行和排队项目都停止，�
 await test('启动前取消不会调用 runner',async()=>{
  const ctrl=new AbortController();ctrl.abort();let count=0;const result=await scheduleEnhanceBatch(jobs,{engine:'local',signal:ctrl.signal,run:async()=>{count++;return true;}});assert.equal(count,0);assert.equal(result.cancelled,8);
 });
-await test('重叠批次也共用资源上限，本地与 SeedVR2 不同时占用',async()=>{
- for(const engines of [['local','seedvr'],['vector','vector'],['model','model']]){
+await test('重叠批次也共用资源上限，本地、VOSR与SeedVR2不同时占用',async()=>{
+ for(const engines of [['local','seedvr'],['local','vosr'],['vosr','seedvr'],['local','vosr','seedvr'],['vector','vector'],['model','model']]){
   let active=0,maximum=0;
   const run=async()=>{active++;maximum=Math.max(maximum,active);await new Promise(resolve=>setTimeout(resolve,2));active--;return true;};
   await Promise.all(engines.map(engine=>scheduleEnhanceBatch(jobs,{engine,signal:new AbortController().signal,run})));

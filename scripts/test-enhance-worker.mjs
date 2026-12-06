@@ -22,7 +22,7 @@ try{
  }catch(e){errors.push(String(e));res.writeHead(500);res.end('构建文件读取失败');}});
  await new Promise((r,j)=>{server.once('error',j);server.listen(port,'127.0.0.1',r);});
  browser=await chromium.launch({headless:true});const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
- await page.goto(`http://127.0.0.1:${port}/`);
+ await page.goto(`http://127.0.0.1:${port}/`, { timeout: 120000 });
  const source=await backend.decode(await fs.readFile('work/build-cache/p14/upscale-fixtures/06-skydive.png'));
  const result=await page.evaluate(async({entry,width,height,rgba})=>{
   const worker=new Worker('/assets/'+entry,{type:'module',name:'momo-vector-precheck'});

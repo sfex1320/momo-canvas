@@ -10,8 +10,10 @@
 ```bash
 pnpm install
 pnpm tauri dev      # 开发调试
-pnpm tauri build    # 打包发行（需明确要求时再执行）
+pnpm app:dist       # 本机 Windows 打包并同步桌面快捷方式
 ```
+
+打包成功后，「MOMO 智能画布」桌面快捷方式自动指向本轮校验通过的便携版。
 
 ## 功能地图
 

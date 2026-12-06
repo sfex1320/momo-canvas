@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MOMO-Canvas",
-  "version": "0.7.0",
+  "version": "0.8.2",
   "identifier": "site.jinpengi.momo",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -26,7 +26,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: blob: data: https: http:; media-src 'self' asset: blob:; connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data:",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: blob: data: https: http:; media-src 'self' asset: blob:; connect-src 'self' ipc: http://ipc.localhost data: blob:; font-src 'self' data:",
       "assetProtocol": {
         "enable": true,
         "scope": ["$APPDATA/**", "$APPDATA\\**"]
@@ -39,6 +39,7 @@
     "createUpdaterArtifacts": true,
     "resources": {
       "resources/proxy-core/": "proxy-core/",
+      "resources/vector/": "vector/",
       "resources/runtime/prepared/app-local/msvcp140.dll": "msvcp140.dll",
       "resources/runtime/prepared/app-local/msvcp140_1.dll": "msvcp140_1.dll",
       "resources/runtime/prepared/app-local/vcruntime140.dll": "vcruntime140.dll",
@@ -46,9 +47,8 @@
       "resources/runtime/prepared/app-local/DirectML.dll": "DirectML.dll",
       "resources/runtime/licenses/": "runtime-licenses/",
       "resources/runtime/prepared/runtime-extras.json": "runtime-licenses/runtime-extras.json",
-      "../models/sr/4xNomosWebPhoto_esrgan_fp32_opset17.onnx": "models/4xNomosWebPhoto_esrgan_fp32_opset17.onnx",
-      "../models/sr/4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx": "models/4xNomosWebPhoto_RealPLKSR_fp32_opset17.onnx",
-      "../models/sr/4xNomosUni_span_multijpg_fp32_opset17.onnx": "models/4xNomosUni_span_multijpg_fp32_opset17.onnx",
+      "../models/sr/4xLocalSRPhoto_PULSE-64x8.onnx": "models/4xLocalSRPhoto_PULSE-64x8.onnx",
+      "../models/sr/ffdnet-color.onnx": "models/ffdnet-color.onnx",
       "../models/sr/1xDeJPG_realplksr_otf_60_fp32_opset17.onnx": "models/1xDeJPG_realplksr_otf_60_fp32_opset17.onnx",
       "../models/THIRD_PARTY_MODELS.txt": "models/THIRD_PARTY_MODELS.txt",
       "../integrations/eagle/momo-link-service": "eagle-plugins/momo-link-service",

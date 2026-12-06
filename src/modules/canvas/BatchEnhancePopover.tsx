@@ -12,10 +12,14 @@ import { errMsg, isTauri } from '../../core/utils';
 import { NumberInput } from '../../ui/NumberInput';
 import { PopLayer, PopSelect } from '../../ui/PopSelect';
 import { IcClose, IcUpscale } from '../../ui/icons';
+import { ExternalDepBadge } from '../../ui/ExternalDepBadge';
+import { useComfyDepStatus } from '../../ui/useComfyDepStatus';
 import './batchEnhance.css';
 
 export type BatchEnhanceRequest = {
   boardId: string; sources: EnhanceBatchSource[]; x: number; y: number; origin?: { x: number; y: number };
+  /** 多选工具条只提供本地方式，不在批量编辑中引入付费重绘。 */
+  localOnly?: boolean;
 };
 
 export function BatchEnhancePopover({ request, onClose, onCreated }: {
@@ -28,6 +32,7 @@ export function BatchEnhancePopover({ request, onClose, onCreated }: {
   const [busy, setBusy] = useState(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const boardId = useBoard(state => state.activeId);
+  const comfyStatus = useComfyDepStatus();
   useEffect(() => { if (boardId !== request.boardId) close.current(); }, [boardId, request.boardId]);
   const target = settings.target, key = typeof target === 'string' ? target : 'mode' in target ? 'print' : 'custom';
   const count = request.sources.length;
@@ -36,6 +41,7 @@ export function BatchEnhancePopover({ request, onClose, onCreated }: {
   const setTarget = (target: EnhanceBatchSettings['target']) => setSettings(current => ({ ...current, target }));
   const create = async () => {
     if (busy) return;
+    if (request.localOnly && settings.engine === 'model') return;
     setBusy(true); setError('');
     try {
       const sources = await Promise.all(request.sources.map(async source => ({ ...source, dims: source.dims ?? await imageDims(source.src) ?? undefined })));
@@ -53,9 +59,10 @@ export function BatchEnhancePopover({ request, onClose, onCreated }: {
       <section role="dialog" aria-label="批量放大设置" aria-busy={busy}>
         <header className="batch-enhance-head"><b><IcUpscale size={16} />批量放大</b><span className="gp-hint">{count} 张图片</span><button className="icon-btn" aria-label="关闭批量放大" onClick={onClose}><IcClose size={15} /></button></header>
         <div className="gp-sec-title">方式</div>
-        <PopSelect triggerIcon disabled={busy} title="批量放大方式" aria-label="批量放大方式" value={settings.engine} options={ENH_ENGINE_OPTS}
+        <PopSelect triggerIcon disabled={busy} title="批量放大方式" aria-label="批量放大方式" value={settings.engine} options={request.localOnly ? ENH_ENGINE_OPTS.filter(option => option.value !== 'model') : ENH_ENGINE_OPTS}
           onChange={engine => { setSettings(current => ({ ...current, engine: engine as EnhanceBatchSettings['engine'] })); setRunImmediately(engine !== 'model'); }} />
-        <p className="gp-foot">{ENH_ENGINE_OPTS.find(option => option.value === settings.engine)?.desc}</p>
+        <p className="gp-foot">{ENH_ENGINE_OPTS.find(option => option.value === settings.engine)?.desc}{settings.engine === 'vosr' ? <>
+          {' '}<ExternalDepBadge kind="comfyui" status={comfyStatus} detail="VOSR 2.0 超分需要本机 ComfyUI（含 Python）与 VOSR 插件" /></> : null}</p>
         <div className="gp-sec-title">目标尺寸<span className="gp-hint">各张保留原图比例</span></div>
         <PopSelect triggerIcon disabled={busy} title="批量目标尺寸" aria-label="批量目标尺寸" value={key} options={ENH_TARGET_OPTS}
           onChange={value => setTarget(value === 'print' ? { mode: 'print', wMm: 1000, hMm: 700, dpi: 300 } : value === 'custom' ? { longEdge: enhanceTargetLong(target) } : value as '4k' | '8k' | '16k')} />

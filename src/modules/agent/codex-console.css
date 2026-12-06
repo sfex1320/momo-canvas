@@ -23,6 +23,15 @@
 .codex-console footer textarea { width:100%; min-height:86px; max-height:180px; resize:vertical; }
 .codex-console footer>div { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; }
 .codex-console footer p[role="alert"] { color:var(--danger); font-size:12px; }
+.codex-console.is-embedded { flex: 1; width: 100%; min-height: 0; height: auto; border: 0; border-radius: 0; box-shadow: none; background: transparent; animation: cc-sidebar-in 170ms ease-out; }
+.is-embedded header, .is-embedded footer, .is-embedded .cc-scope { padding: 10px 12px; }
+.is-embedded header b { font-size: 15px; }
+.is-embedded header div { gap: 7px; flex-wrap: wrap; }
+.is-embedded .cc-tools, .is-embedded .cc-transcript { padding-inline: 12px; }
+.is-embedded .cc-note { margin: 9px 12px; }
+.is-embedded .cc-empty { padding: 30px 12px; }
+@keyframes cc-sidebar-in { from { opacity: .6; transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .codex-console.is-embedded { animation: none; } }
 .model-catalog-tools p,.model-catalog-tools details { font-size:12px; color:var(--text-2); line-height:1.8; }
 .model-catalog-tools .set-card-h { display:flex; justify-content:space-between; gap:12px; }
 .model-catalog-tools details { padding:8px 0; border-bottom:1px solid var(--border); }

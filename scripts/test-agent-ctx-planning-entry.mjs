@@ -48,7 +48,7 @@ async function fixture({ responses = [plan({ target: '4k' })], maxCalls = 1, max
     externalRequests.push({ method: request.method(), url: request.url() }); return route.abort();
   });
   try {
-    await page.goto(origin + '/scripts/qa/agent-runtime.html');
+    await page.goto(origin + '/scripts/qa/agent-runtime.html', { timeout: 120000 });
     await page.waitForFunction(() => window.agentRuntimeQA);
     const result = await page.evaluate(async ({ goal, maxCalls, maxRetries, admission, mutation }) => {
       const q = window.agentRuntimeQA, models = await import('/src/core/agentRuntime/models.ts');

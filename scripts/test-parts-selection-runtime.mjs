@@ -1,3 +1,4 @@
+import {guardPageRoutes,installBrowserCleanup} from './qa/test-lifecycle.mjs';
 /** P12：真实拆件面板选择；隔离 Chromium，无原生应用或模型请求。 */
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -22,13 +23,14 @@ document.getElementById('root').addEventListener(type,e=>{const s=starts.get(e);
 `);
 const baseline=process.env.MOMO_QA_BASELINE==='1';
 const port=Number(process.env.MOMO_QA_PORT??1441),origin=`http://[::1]:${port}`,server=await createServer({configFile:false,root:process.cwd(),cacheDir:join(cache,'vite-cache'),plugins:baseline?[{name:'基线缩放对照',enforce:'pre',load(id){if(id.replaceAll('\\','/').endsWith('/src/modules/canvas/PosterPlanOverlay.tsx'))return execFileSync('git',['show','2f6083e:src/modules/canvas/PosterPlanOverlay.tsx'],{encoding:'utf8'});}}]:[],esbuild:{jsx:'automatic'},optimizeDeps:{entries:[join(cache,'harness.tsx')],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/shallow','nanoid','ag-psd','jszip','@xyflow/react','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http']},server:{host:'::1',port,strictPort:true,open:false,hmr:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}},logLevel:'error'});
+installBrowserCleanup({browser:()=>browser,server:()=>server});
 let browser;const checks=[],errors=[],screenshots=[];let frameMs,multiFrameMs,failure;
 const check=async(name,fn)=>{await fn();checks.push(name);console.log('通过：'+name);};
 try{
  await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(180000);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.error('浏览器：'+m.text());});page.on('requestfailed',r=>console.error('请求失败：'+r.url()+': '+r.failure()?.errorText));
- await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
+ await guardPageRoutes(page).route('**/*',r=>r.request().url().startsWith(origin+'/')||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
  // 仅替换本地 OCR 边界，真实任务、历史、revision 和迟到守卫照常运行。
- await page.route('**/src/core/services/posterLocal.ts*',async route=>{const response=await route.fetch(),body=await response.text(),start=body.indexOf('export async function recognizePoster('),end=body.indexOf('export async function repairPoster(',start);assert.ok(start>=0&&end>start);await route.fulfill({response,body:body.slice(0,start)+`export async function recognizePoster(src,signal){const q=window.qeQA,c=q?.mergeOcrControl;if(!c)return (await run('ocr',src,undefined,signal)).texts;c.calls++;if(c.gated)await new Promise(resolve=>c.release=resolve);c.completed++;return c.rows;}
+ await guardPageRoutes(page).route('**/src/core/services/posterLocal.ts*',async route=>{const response=await route.fetch(),body=await response.text(),start=body.indexOf('export async function recognizePoster('),end=body.indexOf('export async function repairPoster(',start);assert.ok(start>=0&&end>start);await route.fulfill({response,body:body.slice(0,start)+`export async function recognizePoster(src,signal){const q=window.qeQA,c=q?.mergeOcrControl;if(!c)return (await run('ocr',src,undefined,signal)).texts;c.calls++;if(c.gated)await new Promise(resolve=>c.release=resolve);c.completed++;return c.rows;}
 `+body.slice(end)});});
  await page.goto(origin+'/'+relative(process.cwd(),join(cache,'index.html')).replaceAll('\\','/'));await page.waitForFunction(()=>window.qeQA?.seedSelection&&window.qeQA.job(),null,{timeout:180000});
  const reset=async()=>{await page.evaluate(()=>window.qeQA.seedSelection());await page.locator('.qe-dialog[data-parts-step="2"]').waitFor();await page.waitForFunction(()=>document.querySelectorAll('.qe-task').length===5);await click(.98,.98);};

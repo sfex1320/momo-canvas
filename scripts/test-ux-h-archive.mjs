@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+import JSZip from 'jszip';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
+const out=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/ux-h/tmp');await mkdir(out,{recursive:true});
+await build({entryPoints:['src/core/skillArchive.ts'],outfile:out+'/archive.mjs',bundle:true,platform:'node',format:'esm',external:['jszip','@tauri-apps/*']});
+const {importSkillArchive}=await import(pathToFileURL(out+'/archive.mjs'));
+const zip=new JSZip();
+zip.file('h3/SKILL.md','---\nname: h3-prompt-writing\n---\nRead references/ref-en.txt.');
+zip.file('h3/references/ref-en.txt','Official reference body.');
+zip.file('h3/references/huge.txt','x'.repeat(256*1024+1));
+zip.file('h3/scripts/never.py','throw if read');zip.file('h3/references/picture.png',new Uint8Array([1,2,3]));
+zip.file('../references/traversal.txt','must never be read');
+const bytes=await zip.generateAsync({type:'arraybuffer',compression:'DEFLATE'});
+const realLoad=JSZip.loadAsync;
+const reads=[];
+JSZip.loadAsync=async(...args)=>{const value=await realLoad(...args);for(const [path,entry] of Object.entries(value.files)){const real=entry.internalStream.bind(entry);entry.internalStream=(...args)=>{assert(!path.endsWith('.py')&&!path.endsWith('.png'),'scripts/binary must never be read');reads.push(path);return real(...args);};}return value;};
+try{
+  const result=await importSkillArchive(bytes);
+  assert.equal(result.skill.referenceContents['ref-en.txt'],'Official reference body.');
+  assert.equal(result.skill.referenceContents['huge.txt'],undefined);
+  assert(result.skill.references.includes('huge.txt'));
+  assert(result.warnings.some(w=>w.includes('256KB')));
+  assert(result.warnings.some(w=>w.includes('never.py')));
+  assert(result.warnings.some(w=>w.includes('picture.png')));
+  assert(result.warnings.some(w=>w.includes('../references/traversal.txt')));
+  assert.deepEqual(reads.sort(),['h3/SKILL.md','h3/references/huge.txt','h3/references/ref-en.txt'].sort());
+  await assert.rejects(importSkillArchive(new ArrayBuffer(20*1024*1024+1)),/20MB/);
+  console.log('PASS ZIP reads only declarative text; scripts and binary never opened; oversized references bounded and omitted with warning.');
+}finally{JSZip.loadAsync=realLoad;}

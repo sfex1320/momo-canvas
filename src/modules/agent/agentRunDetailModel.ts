@@ -44,7 +44,7 @@ export function agentRunDetailSteps(run: AgentRuntimeRun) {
     const cost = agentCostWithImageRequests({ tasks: [task] });
     const requests = task.attempts.flatMap(a => a.imageRequests ?? []).filter(r => r.sentParameters);
     const parameters = [...new Set(requests.map(r => agentImageParameterLabels(r.sentParameters!).join(' · ')).filter(Boolean))];
-    const ownPrompt = task.kind === 'llmText' ? task.data.custom : task.kind === 'imageGen' ? task.data.prompt : undefined;
+    const ownPrompt = task.kind === 'llmText' ? task.data?.custom : task.kind === 'imageGen' ? task.data?.prompt : undefined;
     const upstream = task.kind === 'imageGen' ? task.dependsOn.map(id => run.tasks.find(t => t.id === id)).filter((t): t is AgentRuntimeTask => !!t && t.kind === 'llmText' && t.status === 'succeeded').map(t => t.attempts[t.attempts.length - 1]?.textOutput).filter(Boolean).join('\n\n') : '';
     const prompt = typeof ownPrompt === 'string' && ownPrompt.trim() ? ownPrompt : upstream || undefined;
     return { id: task.id, nodeId: task.nodeId, status: task.status, title: agentDetailMessage(agentTaskDisplayTitle(task, {}, context)),

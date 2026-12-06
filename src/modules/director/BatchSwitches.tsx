@@ -28,7 +28,7 @@ export function BatchSwitches({ project }: { project: DirectorProject }) {
           checked={!!project.tailFrameRelay}
           onChange={(e) => updateProject(project.id, { tailFrameRelay: e.target.checked })}
         />
-        <span className="ds-hint">空间接力（帧＋2秒）</span>
+        <span className="ds-hint">空间接力</span>
       </label>
     </>
   );

@@ -1,0 +1,18 @@
+/* 编辑会话沿用视口宽度；主滑杆占据第一行剩余空间。 */
+.bs-session .bs-strength { flex: 1 1 210px; display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 170px; color: var(--text-2); font-size: var(--fs-11); }
+.bs-strength > .range { width: 0; min-width: 64px; flex: 1 1 auto; }
+.bs-strength > .input { width: 60px; min-width: 0; font-variant-numeric: tabular-nums; }
+.bs-actions, .bs-mask-actions { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; }
+.bs-selection { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; }
+.bs-brush { flex: 0 1 auto; }
+.bs-scope { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.es-bs-source { width: 100%; }
+.es-bs-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.es-bs-wrap[data-comparing="true"] > .es-ov { visibility: hidden; pointer-events: none; }
+.es-bs-wrap[data-running="true"] > .es-ov { pointer-events: none; }
+@media (max-width: 600px) {
+  /* 为左侧画布工具栏留出空间，避免遮住新会话的控件。 */
+  .mnode.editing .mnode-toolbar:has(> .bs-session) { width: min(740px, calc(100vw - var(--sp-8) - var(--sp-8) - var(--sp-8))); margin-left: var(--sp-8); }
+  .bs-session .bs-strength { flex-basis: calc(100% - 200px); }
+  .bs-selection .bs-scope { flex-basis: 100%; }
+}

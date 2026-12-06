@@ -32,7 +32,7 @@ const paths = new Map(Object.keys(mocks).map((key) => [normalize(path.join(proje
 const built = await build({
   stdin: {
     contents: `export {useTemplates} from "./src/core/stores/templateStore";
-      export {buildPayload,cleanData as cleanFlowData} from "./src/core/momoflow";`,
+      export {buildPayload,wrapTemplatePayload,cleanData as cleanFlowData} from "./src/core/momoflow";`,
     resolveDir: project,
   },
   bundle: true, platform: "node", format: "esm", write: false,
@@ -46,7 +46,7 @@ const built = await build({
   } }],
 });
 globalThis.__templateTest = { fragments: [], saved: [] };
-const { useTemplates, buildPayload, cleanFlowData } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+const { useTemplates, buildPayload, wrapTemplatePayload, cleanFlowData } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 await useTemplates.getState().init();
 const sourceBytes = Buffer.from([1, 2, 3]);
 const src = `data:image/png;base64,${sourceBytes.toString("base64")}`;
@@ -63,6 +63,7 @@ const draft = {
   selectedCandidateId: "candidate-1", protectedRegions: [], selectedObjectIds: [],
 };
 const data = {
+  resizeOrigins: { src: { assetId: "private-master", parentHash: "private-fingerprint" } },
   status: "done", src, name: "原图", results: [src, src], picked: 1,
   prompt: "必须保留的模板参数", vectorRebuild: draft,
   vectorRebuildHistory: [{ ...structuredClone(draft), id: "older-draft" }],
@@ -87,6 +88,7 @@ const savedTemplate = () => {
   return useTemplates.getState().templates.find((template) => template.id === id);
 };
 const assertStripped = (value) => {
+  assert.equal(Object.hasOwn(value, "resizeOrigins"), false);
   assert.equal(Object.hasOwn(value, "vectorRebuild"), false, "结构模板不能带源图片绑定的当前矢量草稿");
   assert.equal(Object.hasOwn(value, "vectorRebuildHistory"), false, "结构模板不能带源图片绑定的矢量历史");
 };
@@ -124,6 +126,22 @@ await test("含素材真实打包导入及instantiate保留候选文档历史", 
 await test("结构保存与含素材导入均不修改原始数据", () => {
   assert.equal(JSON.stringify({ nodes, edges }), before);
   assert.deepEqual(nodes[0].data.vectorRebuild, draft);
+});
+await test("本机缩图来源不会随分享包、库存模板或外部工作流迁移", async () => {
+  const store = useTemplates.getState();
+  const tpl = { ...savedTemplate(), nodes: [{ tid: "source", kind: "image", x: 0, y: 0, data }] };
+  const hasReceipt = value => JSON.stringify(value).includes("private-fingerprint");
+  for (const withMedia of [false, true]) {
+    assert.equal(hasReceipt(await buildPayload("画布", nodes, edges, withMedia)), false);
+    assert.equal(hasReceipt(await wrapTemplatePayload(tpl, withMedia)), false);
+  }
+  for (const payload of [tpl, { template: tpl }, { template: tpl, assets: {} }]) {
+    await store.importText(JSON.stringify(payload));
+    assert.equal(hasReceipt(useTemplates.getState().templates[0]), false);
+  }
+  store.instantiate(tpl, { x: 0, y: 0 });
+  assert.equal(hasReceipt(globalThis.__templateTest.fragments.at(-1)), false);
+  assert.equal(hasReceipt(tpl), true);
 });
 await fs.mkdir(evidenceDir, { recursive: true });
 await fs.writeFile(path.join(evidenceDir, project === root ? "template-root-results.json" : "template-core-results.json"), JSON.stringify({

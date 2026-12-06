@@ -1,0 +1,32 @@
+import {createRoot} from 'react-dom/client';
+import {useState} from 'react';
+import {SkillManager} from '../../src/modules/skills/SkillManager';
+import {SkillBindingCard} from '../../src/modules/studio/shared/SkillBindingCard';
+import {H3FirstStepPanel} from '../../src/modules/studio/scripts/H3FirstStepPanel';
+import {H3ValidationPanel} from '../../src/modules/studio/h3/H3ValidationPanel';
+import {useSkills} from '../../src/core/stores/skillStore';
+import {useDirector} from '../../src/core/stores/directorStore';
+import {useUi} from '../../src/core/stores/uiStore';
+import {useComfy} from '../../src/core/stores/comfyStore';
+import {validateProjectSegment} from '../../src/core/studio/h3Validation';
+import {passingPrompt} from './ux-h-ui-firststep';
+import {Toasts} from '../../src/ui/Toasts';
+import '../../src/styles/theme.css';
+import '../../src/styles/base.css';
+import '../../src/modules/shell/shell.css';
+import '../../src/modules/settings/settings.css';
+import '../../src/modules/director/director.css';
+import '../../src/modules/studio/studio.css';
+import './ux-h-ui.css';
+if(!import.meta.env.DEV||location.hostname!=='127.0.0.1')throw Error('仅隔离测试');
+await useSkills.getState().init();await useDirector.getState().init();
+const p=useDirector.getState().createProject('ux-h-ui','ux-h-ui','夜雨门槛 · 第一步');
+useDirector.getState().updateProject(p.id,{script:'雨夜，阿青听见门外敲击，走向门口。她停在门槛前，等待来人的回答。',skillBindings:[],targetDurationSec:14});
+useComfy.setState({loaded:true,templates:[]});
+useUi.setState({skillMgrOpen:false,directorProjectId:p.id});
+const api={skills:useSkills,director:useDirector,ui:useUi,current:()=>useDirector.getState().getById(p.id),openManager:()=>useUi.getState().setSkillMgrOpen(true),addSuite:()=>{
+ const now=Date.now();for(const [id,name,purpose] of [['ui-author','逐段写作规范','segment-authoring'],['ui-validate','单段校验规范','validate']] as const)void useSkills.getState().install({id,name,purpose,contexts:['director.project'],description:'离线界面夹具',phase:purpose==='validate'?'validate':'authoring',output:'text',instructions:'保留当前分段事实。',variables:[],enabled:true,createdAt:now,updatedAt:now,source:'import'});
+},locate:0,makeValid:()=>{const current=useDirector.getState().getById(p.id)!;useDirector.getState().updateProject(p.id,{scenes:current.scenes.map(s=>({...s,segments:s.segments.map(seg=>({...seg,promptOverride:passingPrompt(seg.durationSec),h3Prompt:undefined}))}))});},issues:()=>{const current=useDirector.getState().getById(p.id)!;return validateProjectSegment(current,current.scenes[0].segments[0]);}};
+Object.assign(window,{uxh:api});
+function App(){const project=useDirector(s=>s.projects.find(x=>x.id===p.id))!,[view,setView]=useState('bindings');const seg=project.scenes.flatMap(s=>s.segments)[0];return <div className="director-studio studio3 uxh-host"><header className="st-header uxh-header"><b>夜雨门槛 · 生成前准备</b><nav className="uxh-nav"><button className={`st-btn ${view==='bindings'?'on':''}`} onClick={()=>setView('bindings')}>Skill绑定</button><button className={`st-btn ${view==='first'?'on':''}`} onClick={()=>setView('first')}>第一步流程</button><button className={`st-btn ${view==='validator'?'on':''}`} onClick={()=>setView('validator')}>H3检查器</button><button className="st-btn" onClick={()=>api.openManager()}>Skill 管理器</button></nav></header><main className="uxh-main">{view==='bindings'?<SkillBindingCard project={project}/>:view==='first'?<H3FirstStepPanel project={project}/>:seg?<><h3>{seg.summary}</h3><H3ValidationPanel project={project} seg={seg} onLocate={line=>{api.locate=line;document.getElementById('execution')?.focus()}}/><textarea id="execution" className="st-input uxh-execution" aria-label="英文执行稿" value={seg.promptOverride??''} readOnly/></>:<p className="st-hint">请先生成分段</p>}</main><SkillManager/><Toasts/></div>}
+createRoot(document.getElementById('root')!).render(<App/>);

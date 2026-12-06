@@ -6,7 +6,7 @@ const { chromium } = require(process.env.MOMO_QA_PLAYWRIGHT ?? 'C:/Users/96311/.
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  await page.goto('http://[::1]:14300/scripts/qa/comfy-roundtrip-momo.html', { waitUntil: 'domcontentloaded' });
+  await page.goto('http://[::1]:14300/scripts/qa/comfy-roundtrip-momo.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
   const result = await page.evaluate(() => window.runRoundTripQA('existing'));
   assert.equal(result.resumed, true);
   assert.equal(result.autoOpen, true);

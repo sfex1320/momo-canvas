@@ -1,5 +1,7 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** P12x 回归驱动：仅生成隔离测试副本，不替换任何业务源码。 */
-import {createServer} from "./qa/p13-integ-vite.mjs";
+import {createServer} from './qa/test-lifecycle.mjs';
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -36,3 +38,5 @@ for(const name of names){
  await writeFile(join(evidence,'regressions.json'),JSON.stringify(results,null,2));
 }
 process.exitCode=results.some(r=>r.code!==0)?1:0;
+
+await finishSuite(process.exitCode??0);

@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{chromium}=require('C:/Users/96311/
 for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]='G:/Project/momo智能画布/work/build-cache/tmp';
 const browser=await chromium.launch({headless:true}),page=await browser.newPage();
 try{
- await page.goto('http://[::1]:1430/scripts/qa/structured-adjust.html');await page.waitForFunction(()=>window.structuredAdjustReady,null,{timeout:180000});
+ await page.goto('http://[::1]:1430/scripts/qa/structured-adjust.html', { timeout: 120000 });await page.waitForFunction(()=>window.structuredAdjustReady,null,{timeout:180000});
  console.log('开始真实 2880² 取消恢复实测');
  const result=await page.evaluate(()=>window.structuredAdjustQA.benchmark('/work/build-cache/vector-samples/duck-2880.png'));
  await fs.writeFile('docs/qa/structured-adjust-20261102/duck-2880-benchmark.json',JSON.stringify(result,null,2));

@@ -65,6 +65,22 @@ try{
     const animated=await q.prepareImageReference('data:image/gif;base64,'+animatedGif,cfg);await new Promise(r=>setTimeout(r,220));const first=await q.readImagePixels(animated);check('动画 GIF 只读取第一帧且不会随时间改变',first.data[0]===255&&first.data[1]===0&&first.width===1);
     window.g26FixtureBytes={'asset://localhost/no-extension':{b64:btoa(svg),mime:'application/octet-stream'}};
     check('无扩展名资产按文件头转 PNG',pngHeader(await q.prepareImageReference('asset://localhost/no-extension',cfg)));
+    const sourceUrl = 'http://asset.localhost/denoise-image.png';
+    window.g26FixtureBytes[sourceUrl] = { b64: original.split(',')[1], mime: 'application/octet-stream' };
+    for (const enabled of [false, true]) {
+      const result = await q.prepareImageUpload([sourceUrl], sourceUrl, { ...cfg, enabled });
+      check('静态资产的参考图和蒙版含实际 PNG 字节（压缩' + enabled + '）', result.refImages[0] === original && result.mask === original);
+    }
+    window.g26FixtureBytes[sourceUrl] = { b64: '', mime: 'image/png' };
+    try { await q.prepareImageUpload([sourceUrl], undefined, cfg); throw Error('错误地接受空图'); }
+    catch (e) { check('空资产在发送前报错', e.message.includes('参考图为空')); }
+    window.g26FixtureBytes[sourceUrl] = { b64: btoa('<!DOCTYPE html><html><body>Login required</body></html>'), mime: 'image/png' };
+    let mislabeledError;
+    try { await q.prepareImageUpload([sourceUrl], undefined, cfg); } catch(e) { mislabeledError=e; }
+    check('扩展名与响应头均为 PNG 的错误网页在本地被拒绝', Boolean(mislabeledError));
+    const entitySvg='data:image/svg+xml;base64,'+btoa('<svg width="&#51;2" height="&#49;6"><rect width="32" height="16" fill="red"/></svg>');
+    const entityPair=await q.prepareImageUpload([entitySvg],overlay.toDataURL(),cfg);
+    b.src=entityPair.mask;await b.decode();check('原 SVG 尺寸以数字实体表示时蒙版同步缩放',b.naturalWidth===16&&b.naturalHeight===8);
     const remotePair=await q.prepareImageUpload(['asset://localhost/no-extension'],overlay.toDataURL(),cfg);b.src=remotePair.mask;await b.decode();check('无扩展名资产与标注同步转换',pngHeader(remotePair.refImages[0])&&b.naturalWidth===16&&b.naturalHeight===8);
     const viewPair=await q.prepareImageUpload(['data:image/svg+xml;base64,'+btoa('<svg viewBox="0 0 32 16"><rect width="32" height="16" fill="red"/></svg>')],overlay.toDataURL(),cfg);check('viewBox-only 原图配标注不受浏览器默认尺寸干扰',pngHeader(viewPair.refImages[0]));
     await q.uploadImageToComfy('https://fixture.invalid','asset://localhost/no-extension',s=>progress.push(s));check('ComfyUI 实际上传副本为 PNG',window.g26Uploaded.mime==='image/png'&&window.g26Uploaded.bytes[0]===137&&window.g26Uploaded.bytes[1]===80);

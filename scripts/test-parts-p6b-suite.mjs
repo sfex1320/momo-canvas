@@ -1,10 +1,12 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 import {productionBuildCommand} from './qa/p18-integ-shared-build.mjs';
 /** P6b 八项验收，所有日志和浏览器产物固定到本轮证据，不覆盖前期记录。 */
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {resolve,join} from 'node:path';
-import {createServer} from "./qa/p13-integ-vite.mjs";
+import {createServer} from './qa/test-lifecycle.mjs';
 const phase=process.argv[2]??'after';
 if(!/^(before|red|after)$/.test(phase))throw Error('阶段无效');
 const dir=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/qa/parts-p6b-suite',phase);await mkdir(dir,{recursive:true});
@@ -39,3 +41,5 @@ try{
  }
 }finally{await server?.close();}
 process.exitCode=results.some(r=>r.exitCode!==0)?1:0;
+
+await finishSuite(process.exitCode??0);

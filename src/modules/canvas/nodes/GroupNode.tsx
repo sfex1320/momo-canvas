@@ -20,10 +20,11 @@ import { toast, useUi } from "../../../core/stores/uiStore";
 import { composeLayerGroup } from "../../../core/elementSplit";
 import { reflowStoryboardGroup, stitchStoryboardGroup, storyboardToNormalGroup } from "../../../core/nodeEdit";
 import { PopSelect } from "../../../ui/PopSelect";
-import { IcCheck, IcFit, IcGrid, IcGroup, IcImage, IcLayers, IcLoading, IcTag, IcTrash, IcWand } from "../../../ui/icons";
+import { IcCheck, IcEdit, IcEye, IcEyeOff, IcFit, IcFolder, IcGrid, IcGroup, IcImage, IcLayers, IcLoading, IcLock, IcTag, IcTrash, IcWand } from "../../../ui/icons";
 import type { GroupData, GroupLayoutMode } from "../../../core/types";
 
 const GroupImageExportButton = lazy(() => import('../GroupImageExportButton').then(module => ({ default: module.GroupImageExportButton })));
+const InlineLayerStage = lazy(() => import('../InlineLayerStage'));
 
 export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   // 只订阅本组成员的原引用；保留成员拖动、测量与原自动排版触发条件。
@@ -43,6 +44,15 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   const frameless = gdata?.frameless ?? false;
   const showOrder = gdata?.showOrder ?? false;
   const ordinary = !artboard && !layerGroup && !frameless && !gdata?.posterJob;
+  const locked = !!gdata?.positionLocked;
+  const hidden = !!gdata?.membersHidden;
+  const folder = ordinary && gdata?.folderGroup;
+  const [folderName, setFolderName] = useState<string | null>(null);
+  const saveFolderName = () => {
+    const title = folderName?.trim();
+    if (title && title !== gdata?.title) updateData(id, { title }, { commit: true, historyStep: true, bumpRev: false });
+    setFolderName(null);
+  };
   const memberIds = members.map(n => n.id).join('|');
   const memberSizes = members.map(n => `${n.id}:${n.measured?.width ?? n.width ?? n.style?.width ?? 0}:${n.measured?.height ?? n.height ?? n.style?.height ?? 0}`).join('|');
   const membersMeasured = members.every(n => Number(n.measured?.width) > 0 && Number(n.measured?.height) > 0);
@@ -81,7 +91,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
   }, [id, ordinary]);
   // 初始化占位期不重排也不 fit；就绪首轮只记基线并 grow-only fit，之后真实尺寸变化才整理。
   useEffect(() => {
-    if (ordinary && !layoutInitReady) return;
+    if (locked || hidden || ordinary && !layoutInitReady) return;
     if (members.some(n => n.dragging)) return;
     const previous = previousSizes.current;
     const sameMembers = previousMembers.current === memberIds;
@@ -91,9 +101,11 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
     previousMeasured.current = membersMeasured;
     if (measurementBaselineReady && sameMembers && previous !== null && previous !== memberSizes && ordinary && gdata?.layoutMode) relayout(id);
     else fit(id);
-  }, [members, memberIds, memberSizes, membersMeasured, ordinary, layoutInitReady, gdata?.layoutMode, fit, relayout, id]);
+  }, [members, memberIds, memberSizes, membersMeasured, ordinary, layoutInitReady, gdata?.layoutMode, fit, relayout, id, locked, hidden]);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
+  const [stageOpen, setStageOpen] = useState(false);
+  const canInlineStage = Boolean((layerGroup && !frameless) || gdata?.posterJob || artboard);
 
   const save = () => {
     const s = useBoard.getState();
@@ -114,11 +126,27 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
     <div className={`group-node ${selected ? "sel" : ""} ${frameless ? "frameless" : ""}`} onPointerEnter={() => setToolsReady(true)} onFocusCapture={() => setToolsReady(true)}>
       {artboard && <div className="artboard-paper" style={{height:720*artboard.heightMm/artboard.widthMm,background:artboard.background}}><div className="artboard-safe" style={{inset:720*artboard.safeMm/artboard.widthMm}} /></div>}
       <div className="gn-head" title={ordinary ? "拖动组头或空白移动整组；按住 Ctrl 拖动成员可单独移出" : undefined}>
-        <IcGroup size={15} />
-        <span className="gn-title">{!artboard && !frameless && !layerGroup && typeof gdata?.title === "string" && gdata.title.trim() ? <><b title={gdata.title}>{gdata.title}</b><small>· {count} 个节点</small></> : artboard ? `画板 · ${artboard.widthMm}×${artboard.heightMm}mm` : frameless ? `${gdata?.stickerPack ? "表情包" : "分镜组"} · ${count} 格` : layerGroup ? `图层组 · ${count} 层` : `组 · ${count} 个节点`}</span>
+        {folder ? <IcFolder size={15} /> : <IcGroup size={15} />}
+        {folder && folderName !== null ? <input className="input sm nodrag gn-folder-name" autoFocus aria-label="文件夹组名称"
+          value={folderName} maxLength={80} onChange={e => setFolderName(e.target.value)} onBlur={saveFolderName}
+          onKeyDown={e => { if (e.key === "Enter") saveFolderName(); if (e.key === "Escape") setFolderName(null); }} /> :
+          <span className="gn-title">{!artboard && !frameless && !layerGroup && typeof gdata?.title === "string" && gdata.title.trim() ? <><b title={gdata.title}>{gdata.title}</b><small>· {count} 个节点</small></> : artboard ? `画板 · ${artboard.widthMm}×${artboard.heightMm}mm` : frameless ? `${gdata?.stickerPack ? "表情包" : "分镜组"} · ${count} 格` : layerGroup ? `图层组 · ${count} 层` : `${folder ? "文件夹组" : "组"} · ${count} 个节点`}</span>}
         {ordinary && <span className="gn-hint" aria-hidden="true">Ctrl 拖出成员</span>}
         <div className="gn-actions mnode-toolbar nodrag nowheel" data-node-interactive>
-        {ordinary && <PopSelect
+        {folder && <button className="icon-btn nodrag" type="button" aria-label="重命名文件夹组" title="重命名文件夹组"
+          onClick={() => setFolderName(gdata?.title ?? "文件夹组")}><IcEdit size={14} /></button>}
+        {ordinary && <>
+          <button className={`icon-btn nodrag${hidden ? " on" : ""}`} type="button" aria-pressed={hidden}
+            title={hidden ? "显示组内节点" : "隐藏组内节点"} aria-label={hidden ? "显示组内节点" : "隐藏组内节点"}
+            onClick={() => {
+              updateData(id, { membersHidden: !hidden }, { commit: true, historyStep: true, bumpRev: false });
+              if (!hidden) useBoard.getState().onNodesChange(members.filter(node => node.selected).map(node => ({ id: node.id, type: "select", selected: false })));
+            }}>{hidden ? <IcEyeOff size={14} /> : <IcEye size={14} />}</button>
+          <button className={`icon-btn nodrag${locked ? " on" : ""}`} type="button" aria-pressed={locked}
+            title={locked ? "解锁组位置" : "锁定组位置"} aria-label={locked ? "解锁组位置" : "锁定组位置"}
+            onClick={() => updateData(id, { positionLocked: !locked }, { commit: true, historyStep: true, bumpRev: false })}><IcLock size={14} /></button>
+        </>}
+        {ordinary && !locked && !hidden && <PopSelect
           triggerTitle="组内排布：只整理节点位置，不合并或缩放图片"
           aria-label="组内排布"
           triggerIcon
@@ -171,6 +199,19 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
           </>
         ) : null}
         {gdata?.posterJob&&<button className="nt-btn nodrag" onClick={()=>useUi.getState().setLayerEditorNodeId(id)}>编辑海报 · {gdata.posterJob.outputSize.width}×{gdata.posterJob.outputSize.height}</button>}
+        {canInlineStage && (
+          <button
+            type="button"
+            className={`gn-action nt-btn nodrag ${stageOpen ? "on" : ""}`}
+            aria-pressed={stageOpen}
+            aria-label="原位图层舞台"
+            title="在当前画板组内直接展开非模态图层舞台（拖拽/缩放/翻转/调序/单层重绘/0积分合成）"
+            onClick={() => setStageOpen((v) => !v)}
+          >
+            <IcLayers size={14} />
+            <span>原位图层舞台</span>
+          </button>
+        )}
         {layerGroup && !frameless && !artboard && !gdata?.posterJob ? (
           <><PopSelect triggerTitle="合成与 PSD 输出倍率（受最长边 8192 与总像素 2400 万限制；细节取决于素材）" aria-label="合成与 PSD 输出倍率" triggerIcon value={String(gdata?.layerOutputScale ?? 1)} options={[1, 2, 4].map(v => ({ value: String(v), label: v === 1 ? "原尺寸" : `${v} 倍`, icon: <IcImage size={14} /> }))} onChange={v => updateData(id, { layerOutputScale: Number(v) as 1 | 2 | 4 })} className="gn-pop nodrag" />
           <button
@@ -182,7 +223,7 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
             <IcImage size={16} />
           </button></>
         ) : null}
-        {ordinary && <button className="gn-action nt-btn nodrag" title="让组框贴合当前内容，保留成员位置；可撤销" aria-label="适应内容" onClick={() => fit(id, {shrink:true,recordUndo:true})}>
+        {ordinary && !locked && !hidden && <button className="gn-action nt-btn nodrag" title="让组框贴合当前内容，保留成员位置；可撤销" aria-label="适应内容" onClick={() => fit(id, {shrink:true,recordUndo:true})}>
           <IcFit size={14}/><span>适应内容</span>
         </button>}
         {canExportImages && (selected || toolsReady) && <Suspense fallback={<button className="gn-action nt-btn nodrag" disabled title="正在加载图片导出"><IcLoading size={14}/><span>导出图片包</span></button>}><GroupImageExportButton id={id} /></Suspense>}
@@ -226,6 +267,11 @@ export const GroupNode = memo(function GroupNode({ id, selected }: NodeProps) {
         </button>
         </div>
       </div>
+      {canInlineStage && stageOpen && (
+        <Suspense fallback={<div className="gn-hint nodrag" role="status">正在加载原位图层舞台…</div>}>
+          <InlineLayerStage groupId={id} onClose={() => setStageOpen(false)} />
+        </Suspense>
+      )}
       <Handle type="source" position={Position.Right} id="out" data-lab="组出（成员按序聚合）" title="成员按位置顺序聚合输出（文本/图片/视频/音频按各自类型分流给下游）" className="port" />
     </div>
   );

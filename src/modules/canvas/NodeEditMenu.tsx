@@ -8,11 +8,13 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { outPortType, useBoard } from "../../core/stores/boardStore";
 import { evenSplit, toast, useUi } from "../../core/stores/uiStore";
-import { applyCropToNewNode, applyGridSplitFractional, applyInpaint, applyMark, applyOutpaint, applyResize, createStoryboardGroup, nodeMainImage, redrawElementImage, retouchElementText, spawnAiPresetNode } from "../../core/nodeEdit";
+import { applyCropToNewNode, applyDenoiseLocal, applyGridSplitFractional, applyInpaint, applyMark, applyOutpaint, applyResize, createStoryboardGroup, nodeMainImage, redrawElementImage, retouchElementText, saveNodeImageToAssets, spawnAiPresetNode } from "../../core/nodeEdit";
 import { enhanceTargetForFactor } from "../../core/enhanceEstimate";
 import { AI_PRESETS, AI_PRESET_GROUPS, type AiPreset } from "../../core/aiPresets";
 import { collectUpstreamParts } from "../../core/runner";
 import { imageDims } from "../../core/imageInfo";
+import { abortNode, useRunTasks } from "../../core/runControl";
+import { isTauri } from "../../core/utils";
 import { ModelPicker } from "../../ui/ModelPicker";
 import { NumberInput } from "../../ui/NumberInput";
 import { resolveModelCard, useSettings } from "../../core/stores/settingsStore";
@@ -23,15 +25,19 @@ import { NumInput } from "../../ui/kit";
 import { IcCaption } from "../../ui/icons";
 import {SemanticCutoutCard} from './SemanticCutoutCard';
 import {
-  IcScissors, IcPoster, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLoading, IcMarkup, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
+  IcBlurSharpen, IcScissors, IcPoster, IcSuperResolution, IcToolbox, IcRefresh, IcArrowL, IcBox, IcBrush, IcCheck, IcChevronD, IcClose, IcCrop, IcDub, IcEnhance, IcExpand, IcGrid, IcIdCard, IcImage, IcLayers, IcLibrary, IcLoading, IcMarkup, IcOrbit, IcPerson, IcPose, IcResize, IcScan, IcTag, IcText, IcTimer, IcTrash, IcUndo, IcUpscale, IcVector, IcWand,
 } from "../../ui/icons";
 import type { EditChannel, ImageData, NodeKind, OutpaintPads, ResizeParams } from "../../core/types";
 import "./nodeEditMarkup.css";
 import { isStickerPreset } from "../../core/stickerPresets";
 
+const TextureCleanupCard = lazy(() => import('./TextureCleanupCard').then(module => ({ default: module.TextureCleanupCard })));
+const MaskedTextureDialog = lazy(() => import('./MaskedTextureDialog'));
+const ReplicaLayoutDrawer = lazy(() => import('./ReplicaLayoutDrawer'));
 const CaptionBar = lazy(() => import('./CaptionBar').then(module => ({ default: module.CaptionBar })));
 const StickerPresetCard = lazy(() => import('./StickerPresetCard').then(module => ({ default: module.StickerPresetCard })));
 const StickerSplitButton = lazy(() => import('./StickerSplitButton').then(module => ({ default: module.StickerSplitButton })));
+const BlurSharpenBar = lazy(() => import('./BlurSharpenBar').then(module => ({ default: module.BlurSharpenBar })));
 
 /* ================= 主入口：按会话/输出类型决定渲染什么 ================= */
 
@@ -41,7 +47,7 @@ export function NodeEditMenu({ id }: { id: string }) {
     const n = s.nodes.find((x) => x.id === id);
     return n ? outPortType(n.type as NodeKind, n.data as Record<string, unknown>) : null;
   });
-  const imageSrc = useBoard(s => nodeMainImage(s.nodes.find(n => n.id === id)));
+  const imageSrc = useBoard(s => nodeMainImage(s.nodes.find(n => n.id === id), s.nodes, s.edges));
   const [decodedSource, setDecodedSource] = useState<string>();
   useEffect(() => {
     const image = new Image(); let alive = true;
@@ -52,15 +58,17 @@ export function NodeEditMenu({ id }: { id: string }) {
   }, [imageSrc]);
   const isComposite = useBoard((s) => s.nodes.find(n => n.id === id)?.type === "sceneComposite");
 
-  // 合成输出由可编辑几何决定；通用原位重绘会破坏图层与结果的一致性。
-  if (isComposite) return null;
+  // 合成输出由可编辑几何决定；这里只提供收录，不开放通用原位重绘。
+  if (isComposite) return imageSrc ? <EditMenuButton id={id} imageValid={decodedSource === imageSrc} saveOnly /> : null;
+  if (me?.mode === "blurSharpen") return <Suspense fallback={<span className="gp-hint" role="status">正在加载模糊锐化…</span>}><BlurSharpenBar id={id} /></Suspense>;
   if (me?.mode === "caption") return <Suspense fallback={<span className="gp-hint" role="status">正在加载配字…</span>}><CaptionBar id={id} /></Suspense>;
   if (me?.mode === "crop") return <CropBar id={id} />;
   if (me?.mode === "gridsplit") return <GridSplitBar id={id} />;
   if (me?.mode === "inpaint") return <InpaintBar id={id} />;
   if (me?.mode === "mark") return <MarkBar id={id} />;
+  if (imageSrc && out !== "image") return <EditMenuButton id={id} imageValid={decodedSource === imageSrc} saveOnly />;
   if (out === "video") return <><VideoDubButton id={id} /><VideoUpscaleMenu id={id} /></>;
-  if (out === "image" && imageSrc) return <EditMenuButton id={id} imageValid={decodedSource === imageSrc} />;
+  if (out === "image" && imageSrc) return <EditMenuButton id={id} imageValid={decodedSource === imageSrc} source={imageSrc} />;
   return null;
 }
 
@@ -97,17 +105,27 @@ function VideoUpscaleMenu({id}:{id:string}) {
 
 /* ================= 图片：编辑菜单 + 参数卡 ================= */
 
-type View = "menu" | "quality" | "enhance" | "outpaint" | "resize" | "gridAI" | "elemRedraw" | "elemText" | "cutout";
+type View = "menu" | "quality" | "enhance" | "denoise" | "texture" | "maskedTexture" | "replicaLayout" | "gridUpscale" | "outpaint" | "resize" | "gridAI" | "elemRedraw" | "elemText" | "cutout";
 
-function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean }) {
+function EditMenuButton({ id, imageValid, source, saveOnly = false }: { id: string; imageValid: boolean; source?: string; saveOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("menu");
+  const [nativeTiff, setNativeTiff] = useState<string>();
+  useEffect(() => {
+    if (!isTauri || !open || view !== 'quality' || imageValid || !source) return;
+    const abort = new AbortController();
+    void import('../../core/localEnhanceInput').then(m => m.localTiffSourceHint(source, abort.signal))
+      .then(ok => { if (!abort.signal.aborted) setNativeTiff(ok ? source : undefined); })
+      .catch(() => { if (!abort.signal.aborted) setNativeTiff(undefined); });
+    return () => abort.abort();
+  }, [open, view, imageValid, source]);
   const navigation=useUi(s=>s.nodeEditNavigation);
   useEffect(()=>{if(navigation?.nodeId===id){setView(navigation.view as View);setOpen(true);useUi.setState({nodeEditNavigation:null});}},[navigation,id]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const openMediaEdit = useUi((s) => s.openMediaEdit);
   // 元素图层元数据：元素工坊拆解产物才有的「元素重绘 / 改字」专属入口
   const elemMeta = useBoard((s) => (s.nodes.find((n) => n.id === id)?.data as ImageData | undefined)?.elemMeta ?? null);
+  const nodeRunning = useBoard(s => s.nodes.find(n => n.id === id)?.data.status === 'running');
   const close = () => {
     if (useUi.getState().mediaEdit?.mode === "outpaint") useUi.getState().closeMediaEdit();
     setOpen(false);
@@ -119,21 +137,24 @@ function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean })
   }, [id]);
   return (
     <div ref={wrapRef} className="pop-wrap">
-      <button className={`nt-btn ${open ? "on" : ""}`} title="直接编辑这张图片（标记/裁剪/重绘/扩图/尺寸/增强）" onClick={() => { if (open) close(); else setOpen(true); }}>
+      <button className={`nt-btn ${open ? "on" : ""}`} title={saveOnly ? "保存当前成品到资产库" : "直接编辑这张图片（标记/裁剪/重绘/扩图/尺寸/增强）"} onClick={() => { if (open) close(); else setOpen(true); }}>
         <IcWand size={14} />
         编辑
         <IcChevronD size={12} className="chev" />
       </button>
-      {open ? (
+      {open && (view === "replicaLayout" || view === "gridUpscale") ? <Suspense fallback={<span role="status">正在打开排版与选格高清…</span>}><ReplicaLayoutDrawer id={id} initialTab={view === "gridUpscale" ? "grid-upscale" : "replica"} onClose={close}/></Suspense> : open && view === "maskedTexture" ? <Suspense fallback={<span role="status">正在打开蒙版去纹理…</span>}><MaskedTextureDialog id={id} onClose={close}/></Suspense> : open ? (
         <PopLayer anchorRef={wrapRef} onClose={close} className={view === "menu" ? "ne-menu-pop" : view === "gridAI" ? "ne-ai-pop" : view === "outpaint" ? "ne-pop gp-scope ne-outpaint" : "ne-pop"}>
           <span hidden data-run-editor-node={id} data-run-editor-view={view}/>
           {view === "menu" ? (
             <div className="ne-tools" data-run-editor-node={id} data-run-editor-view={view}>
-              <div className="ne-section-label">创作</div>
+              {saveOnly ? <EditTool label="存入资产库" desc="收录当前成品，保留原图与历史资产" icon={<IcLibrary />} disabled={!imageValid || nodeRunning} disabledReason={nodeRunning ? "请等待本次处理结束后再收录" : "当前图片尚未加载或加载失败"} onClick={() => { close(); void saveNodeImageToAssets(id); }} /> : <><div className="ne-section-label">创作</div>
               <div className="ne-menu2">
                 <EditTool label="拆件重绘" desc="立体转平面、识别框选、逐件高清" icon={<IcLayers />} onClick={() => { close(); useUi.setState({layerEditorMode:"quick",quickElementStep:null}); useUi.getState().setLayerEditorNodeId(id); }} />
-                <EditTool label="高清" desc="本地放大或模型重绘" icon={<IcEnhance />} onClick={() => setView("quality")} />
+                <EditTool label="1:1 还原排版" desc="矢量优先 + 智能对象 + 3mm 出血送 PS/CDR/AI" icon={<IcPoster />} disabled={!imageValid || nodeRunning} disabledReason={nodeRunning ? "请等待本次处理结束" : "当前图片尚未加载或加载失败"} onClick={() => setView("replicaLayout")} />
+                <EditTool label="高清" desc="放大与清理工具" icon={<IcEnhance />} onClick={() => setView("quality")} />
                 <EditTool label="局部重绘" desc="涂选区域，修改画面" icon={<IcBrush />} onClick={() => { close(); openMediaEdit(id, "inpaint"); }} />
+                <EditTool label="模糊锐化" desc="高斯模糊或锐化，可只处理涂选区域" icon={<IcBlurSharpen />} disabled={!imageValid || nodeRunning} disabledReason={nodeRunning ? "请等待本次处理结束" : "当前图片尚未加载或加载失败"} onClick={() => { close(); openMediaEdit(id, "blurSharpen"); }} />
+                <EditTool label="蒙版去纹理" desc="涂背景，原位比较保边去纹和局部重绘" icon={<IcLayers />} disabled={!imageValid || nodeRunning} disabledReason="请等待源图加载完成" onClick={() => setView("maskedTexture")} />
                 <EditTool label="抠图" desc="输入人物、物品等关键词，保留透明主体" icon={<IcScissors />} onClick={() => setView('cutout')} />
                 <EditTool label="创意模板" desc="分镜、机位与设定图" icon={<IcPoster />} onClick={() => setView("gridAI")} />
                 <EditTool disabled={!imageValid} disabledReason="当前图片尚未加载或加载失败，请先提供有效图片" label="矢量重建" desc="描摹/重绘为可编辑 SVG" icon={<IcVector />} onClick={() => { close(); useUi.getState().setVectorRebuildNodeId(id); }} />
@@ -144,6 +165,7 @@ function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean })
               <div className="ne-menu2">
                 <EditTool label="裁剪" desc="框选局部，另存图片" icon={<IcCrop />} onClick={() => { close(); openMediaEdit(id, "crop"); }} />
                 <EditTool label="切图" desc="宫格拆分，创建分镜组" icon={<IcGrid />} onClick={() => { close(); openMediaEdit(id, "gridsplit"); }} />
+                <EditTool label="选格高清" desc="点选宫格单格或多格，无损裁切并超分" icon={<IcSuperResolution />} disabled={!imageValid || nodeRunning} disabledReason={nodeRunning ? "请等待本次处理结束" : "当前图片尚未加载或加载失败"} onClick={() => setView("gridUpscale")} />
                 <EditTool label="扩图" desc="向四周延展画面" icon={<IcExpand />} onClick={() => { openMediaEdit(id, "outpaint"); setView("outpaint"); }} />
                 <EditTool label="标记" desc="画笔、点位与框选" icon={<IcTag />} onClick={() => { close(); openMediaEdit(id, "mark"); }} />
                 <EditTool label="配字" desc="本机字体排字，免费生成新图片" icon={<IcCaption />} onClick={() => { close(); openMediaEdit(id, "caption"); }} />
@@ -152,17 +174,21 @@ function EditMenuButton({ id, imageValid }: { id: string; imageValid: boolean })
                 <summary><IcToolbox size={14} /> 更多工具 <IcChevronD size={12} /></summary>
                 <div className="ne-menu2">
                   <EditTool label="尺寸" desc="调整像素，不增加细节" icon={<IcResize />} onClick={() => setView("resize")} />
-
+                  <EditTool label="存入资产库" desc="收录当前成品，保留原图与历史资产" icon={<IcLibrary />} disabled={!imageValid || nodeRunning} disabledReason={nodeRunning ? "请等待本次处理结束后再收录" : "当前图片尚未加载或加载失败"} onClick={() => { close(); void saveNodeImageToAssets(id); }} />
                 </div>
-              </details>
+              </details></>}
             </div>
           ) : view === 'cutout' ? <SemanticCutoutCard id={id} onBack={()=>setView('menu')} onDone={close}/> : view === "quality" ? (
             <><CardHead title="高清" onBack={() => setView("menu")} /><div className="ne-quality">
-              <EditTool label="本地放大" desc="超分模型放大，生成新节点" icon={<IcUpscale />} onClick={() => { close(); useBoard.getState().spawnEdit(id, "enhanceLocal"); }} />
-              <EditTool label="模型重绘" desc="新建放大节点，按次计费，点击增强后运行" icon={<IcEnhance />} onClick={() => setView("enhance")} />
+              <EditTool label="本地去噪" desc="自动清理全图颗粒与杂色，保留原尺寸" icon={<IcWand />} disabled={!isTauri || !imageValid || nodeRunning} disabledReason={!isTauri ? "本地去噪需要桌面版" : "请等待原图就绪"} onClick={() => { close(); void applyDenoiseLocal(id, 55); }} />
+              <EditTool label="蒙版去纹理" desc="涂选背景，在原位对比清理效果" icon={<IcLayers />} disabled={!imageValid || nodeRunning} disabledReason="请等待原图就绪" onClick={() => setView("maskedTexture")} />
+              <EditTool label="本地放大" desc="自动检测规则波纹，再放大到目标尺寸" icon={<IcUpscale />} disabled={!isTauri || (!imageValid && (!source || nativeTiff !== source)) || nodeRunning} disabledReason={!isTauri ? "本地放大需要桌面版" : "请等待原图就绪"} onClick={() => { close(); useBoard.getState().spawnEdit(id, "enhanceLocal"); }} />
+              <EditTool label="参考图重绘" desc="从原图、光影和线稿准备重绘参考" icon={<IcBrush />} disabled={!imageValid || nodeRunning} disabledReason="请等待原图就绪" onClick={() => setView("texture")} />
             </div></>
-          ) : view === "enhance" ? (
+          ) : view === "texture" ? <Suspense fallback={<span role="status">正在打开去纹理…</span>}><TextureCleanupCard id={id} onBack={() => setView("quality")} onDone={close} onMask={() => setView("maskedTexture")}/></Suspense> : view === "enhance" ? (
             <EnhanceCard id={id} onBack={() => setView("menu")} onDone={close} />
+          ) : view === "denoise" ? (
+            <DenoiseCard id={id} onBack={() => setView("quality")} onMask={() => setView("maskedTexture")} />
           ) : view === "outpaint" ? (
             <OutpaintCard id={id} onBack={() => { useUi.getState().closeMediaEdit(); setView("menu"); }} onDone={close} />
           ) : view === "gridAI" ? (
@@ -207,6 +233,31 @@ function RunBtn({ id, label, onRun, disabled }: { id: string; label: string; onR
   );
 }
 
+/* ---------- 本地去噪 ---------- */
+function DenoiseCard({ id, onBack, onMask }: { id: string; onBack: () => void; onMask: () => void }) {
+  const [strength, setStrength] = useState(55);
+  const running = useRunTasks((s) => s.tasks["media:" + id]?.kind === "本地去噪");
+  const nodeRunning = useBoard((s) => s.nodes.find((n) => n.id === id)?.data.status === "running");
+  const disabled = !isTauri || running || !!nodeRunning;
+  return (
+    <>
+      <CardHead title="本地去噪" onBack={onBack} />
+      <div className="gp-sec-title">强度<span className="gp-hint">适合散布的随机颗粒</span></div>
+      <label className="ne-inline nodrag" title="调整自动去噪强度">
+        <span>强度</span>
+        <NumInput className="input" aria-label="去噪强度（1–100%）" min={1} max={100} value={strength} onCommit={(n) => setStrength(Math.max(1, Math.min(100, Math.round(n))))} />
+        <span>%</span>
+      </label>
+      <button className="btn primary" aria-label="运行本地去噪" disabled={disabled} style={{ opacity: disabled ? 0.6 : 1 }} onClick={() => void applyDenoiseLocal(id, strength)}>
+        {running ? <IcLoading size={15} /> : <IcCheck size={15} />}{running ? "处理中…" : "去噪"}
+      </button>
+      {running ? <button className="btn" aria-label="取消本地去噪" title="只取消本次本地去噪，不停止其他编辑任务" onClick={() => abortNode("media:" + id)}><IcClose size={14} /> 取消</button> : null}
+      <button className="btn" disabled={running || !!nodeRunning} onClick={onMask}>处理局部细纹…</button>
+      <details className="gp-foot"><summary>强度与模型</summary>强度是去噪结果的混合比例。保留原图尺寸与色彩配置，自动检测颗粒并保边处理。</details>
+    </>
+  );
+}
+
 /* ---------- 高清增强 ---------- */
 function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
   const [factor, setFactor] = useState(2);
@@ -228,7 +279,7 @@ function EnhanceCard({ id, onBack, onDone }: { id: string; onBack: () => void; o
   };
   return (
     <>
-      <CardHead title="模型重绘（付费）" onBack={onBack} />
+      <CardHead title="模型重绘" onBack={onBack} />
       <div className="gp-sec-title">放大倍率</div>
       <div className="gp-seg">
         {[2, 4].map((f) => (

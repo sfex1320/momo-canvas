@@ -2,7 +2,7 @@
  * 设置面板：左侧分组导航（可搜索）+ 右侧页面。
  * 分组：常用 / 生成 / 本地能力 / 连接与集成 / 偏好 / 系统。旧 tab key 经 TAB_ALIAS 映射，外部 openSettings 调用不受影响。
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "../../ui/kit";
 import { useUi } from "../../core/stores/uiStore";
 import {
@@ -28,6 +28,8 @@ import {
 type SettingsPageDef = { key: string; label: string; icon: ReactNode; keywords: string; render: () => ReactNode };
 type SettingsGroup = { label: string; pages: SettingsPageDef[] };
 
+const RuntimeCenterTab = lazy(() => import("./tabs/RuntimeCenterTab"));
+
 const I = 16;
 /** keywords 用于“搜索设置”：写页面里的主要功能名，用户按功能搜也能找到页面 */
 const GROUPS: SettingsGroup[] = [
@@ -41,6 +43,8 @@ const GROUPS: SettingsGroup[] = [
     { key: "budget", label: "预算与重试", icon: <IcRefresh size={I} />, keywords: "预算 花费 上限 确认 重试 备用模型 兜底", render: () => <BudgetTab /> },
   ] },
   { label: "本地能力", pages: [
+    { key: "runtimeCenter", label: "本地引擎与环境", icon: <IcActivity size={I} />, keywords: "引擎 环境 体检 镜像 GPU Python ComfyUI FFmpeg",
+      render: () => <Suspense fallback={<p className="set-hint">正在加载本地引擎与环境…</p>}><RuntimeCenterTab /></Suspense> },
     { key: "localModels", label: "本地模型", icon: <IcBrain size={I} />, keywords: "gguf llama ollama 本地 离线 引擎", render: () => <LocalModelsTab /> },
     { key: "asr", label: "语音识别", icon: <IcMic size={I} />, keywords: "asr whisper 语音 录音 听写 麦克风", render: () => <AsrTab /> },
     { key: "enhanceModels", label: "超清模型", icon: <IcUpscale size={I} />, keywords: "超清 放大 超分 directml", render: () => <EnhanceModelsTab /> },
@@ -67,7 +71,7 @@ const GROUPS: SettingsGroup[] = [
 ];
 
 /** 旧 tab key → 新页面（外部 openSettings("models") 等调用照常可用） */
-const TAB_ALIAS: Record<string, string> = { models: "providers", generationConnection: "request", usage: "usageStats" };
+const TAB_ALIAS: Record<string, string> = { models: "providers", generationConnection: "request", usage: "usageStats", runtime: "runtimeCenter", engines: "runtimeCenter" };
 const ALL_PAGES = GROUPS.flatMap((g) => g.pages);
 export const resolveSettingsTab = (tab: string | undefined) => {
   const key = TAB_ALIAS[tab ?? ""] ?? tab ?? "providers";

@@ -84,6 +84,7 @@ async function main() {
   for (const key of ['CARGO_HOME', 'ORT_CACHE_DIR']) noLinks(env[key])
   const locked = ['package.json', 'pnpm-lock.yaml', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json',
     'scripts/production-models.json', 'scripts/prepare-release-models.mjs', 'scripts/collect-app.mjs', 'scripts/build-app-dist.mjs',
+    'scripts/sync-packaged-desktop-shortcut.ps1',
     'tools/vector/runtime-extras.lock.json', 'src-tauri/resources/runtime/prepared/runtime-extras.json']
   const sourceBefore = Object.fromEntries(await Promise.all(locked.map(async p => [p, await digest(join(root, p))])))
   const stable = async () => {
@@ -147,9 +148,31 @@ async function main() {
     run(['scripts/collect-app.mjs', '--out-dir', app, '--build-evidence', evidencePath])
     receipt.status = 'collected'
     console.log('[发行] 本轮新输出：' + app)
+    const portableExe = join(app, `${conf.productName}_${conf.version}_portable`, `${conf.productName}.exe`)
+    const expectedSha256 = evidence.get(mainExe).sha256
+    if (!under(app, portableExe) || (await describe(portableExe)).sha256 !== expectedSha256) {
+      throw Error('本次便携主程序校验不符，未更新桌面快捷方式')
+    }
+    const args = ['-NoProfile', '-NonInteractive', '-File', join(root, 'scripts/sync-packaged-desktop-shortcut.ps1'),
+      '-Target', portableExe, '-ExpectedSha256', expectedSha256]
+    commands.push(['powershell.exe', ...args])
+    const shortcut = spawnSync('powershell.exe', args, { cwd: root, env, encoding: 'utf8', windowsHide: true })
+    if (shortcut.error || shortcut.status !== 0) {
+      throw Error('桌面快捷方式更新失败：' + (shortcut.error?.message || shortcut.stderr?.trim() || shortcut.status))
+    }
+    const desktopShortcut = JSON.parse(shortcut.stdout)
+    if (!['created', 'updated', 'unchanged'].includes(desktopShortcut.status) ||
+        !isAbsolute(desktopShortcut.path) || desktopShortcut.target.toLowerCase() !== portableExe.toLowerCase()) {
+      throw Error('桌面快捷方式的核对结果与本轮便携主程序不符')
+    }
+    receipt.desktopShortcut = desktopShortcut
+    console.log('[发行] 桌面快捷方式：' + desktopShortcut.path + ' → ' + desktopShortcut.target)
   } catch (error) {
-    receipt.status = 'failed'
-    receipt.error = error.message
+    if (receipt.status === 'collected') receipt.desktopShortcut = { status: 'failed', error: error.message }
+    else {
+      receipt.status = 'failed'
+      receipt.error = error.message
+    }
     throw error
   } finally {
     writeFileSync(join(out, 'run-result.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' })

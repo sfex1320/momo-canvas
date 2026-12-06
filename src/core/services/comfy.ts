@@ -16,6 +16,8 @@ import { downloadComfyImage, downloadComfyVideo, readLocalComfyImage, readLocalC
 import { analyzeTextInputs, COMFY_SLOT_NONE, type UpstreamTextPart } from "../comfyInputMap";
 import { fetchBytes } from "./assetFiles";
 import {rasterizeImageBytes} from '../imagePixels';
+import { imageDims } from "../imageInfo";
+import { assertVosr2LocalHost, assertVosr2OutputSize, VOSR2_DEFAULT_UPSCALE, VOSR2_IMAGE_PARAM, VOSR2_TEMPLATE_ID, VOSR2_UPSCALE_PARAM } from "../comfyVosr2";
 
 export function normalizeHost(host: string): string {
   let h = host.trim();
@@ -395,8 +397,9 @@ export function pruneNodesWithServants(
 const objectInfoCache = new Map<string, {promise:Promise<Record<string, any> | null>;expiresAt:number}>();
 
 /** 拉取并缓存 /object_info；失败返回 null（不阻断运行） */
-export function fetchObjectInfo(host: string): Promise<Record<string, any> | null> {
+export function fetchObjectInfo(host: string, refresh = false): Promise<Record<string, any> | null> {
   const base = normalizeHost(host);
+  if (refresh) objectInfoCache.delete(base);
   const cached=objectInfoCache.get(base);
   let p = cached && (!cached.expiresAt || cached.expiresAt>Date.now()) ? cached.promise : undefined;
   if (!p) {
@@ -1274,6 +1277,20 @@ export async function runComfyTemplate(
     resolution?: { aspect?: string; mp?: number; width?: number; height?: number };
   } = {},
 ): Promise<ComfyRunResult> {
+  const vosr2 = tpl.id === VOSR2_TEMPLATE_ID;
+  let vosr2Upscale = VOSR2_DEFAULT_UPSCALE;
+  if (vosr2) {
+    // 必须在 object_info、上传、提交及任何图片读取之前拦截全局远程地址。
+    assertVosr2LocalHost(host);
+    if (paramValues[VOSR2_IMAGE_PARAM] !== undefined && paramValues[VOSR2_IMAGE_PARAM] !== "") {
+      throw new Error("VOSR 2.0 请连接当前上游图片，不使用手工填写的 ComfyUI 文件名");
+    }
+    vosr2Upscale = Number(paramValues[VOSR2_UPSCALE_PARAM] ?? VOSR2_DEFAULT_UPSCALE);
+    if (!Number.isInteger(vosr2Upscale) || vosr2Upscale < 2 || vosr2Upscale > 4) {
+      throw new Error("VOSR 2.0 放大倍率须为 2–4 的整数");
+    }
+    paramValues = { ...paramValues, [VOSR2_UPSCALE_PARAM]: vosr2Upscale };
+  }
   opts = normalizeAgentComfyTextInputs(opts);
   opts.signal?.throwIfAborted();
   const base = normalizeHost(host);
@@ -1368,6 +1385,11 @@ export async function runComfyTemplate(
     lastImageSrc = dataUrl;
     let name = uploadCache.get(dataUrl);
     if (!name) {
+      if (vosr2) {
+        const dims = await awaitComfyTask(imageDims(dataUrl), opts.signal);
+        if (!dims) throw new Error("VOSR 2.0 无法读取原图尺寸，未上传或启动工作流");
+        assertVosr2OutputSize(dims.w, dims.h, vosr2Upscale);
+      }
       opts.onProgress?.(`上传图片到 ComfyUI…`);
       name = await awaitComfyTask(uploadImageToComfy(host, dataUrl,opts.onProgress),opts.signal);
       uploadCache.set(dataUrl, name);
@@ -1441,8 +1463,8 @@ export async function runComfyTemplate(
   }
 
   // 1a-2. 未暴露成参数的种子输入（noise_seed/seed）也每次随机——模板 JSON 里存的是导出那刻的具体数字，
-  //       不随机的话每轮都朝同一个方向出图；想固定某个种子就把它暴露成参数并填数字（上分支）
-  {
+  //       不随机的话每轮都朝同一个方向出图；VOSR 实测模板例外，固定保留 seed=42。
+  if (!vosr2) {
     const seedParams = new Set(params.filter((x) => x.kind === "seed").map((x) => `${x.nodeId}.${x.input}`));
     for (const [nid, node] of Object.entries(wf)) {
       for (const [k, v] of Object.entries(node.inputs ?? {})) {

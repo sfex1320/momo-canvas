@@ -6,7 +6,8 @@ const FILE = 'agent-conversation.json';
 const KEY = 'v1';
 const ERROR = '本地对话检查点未保存；原记录已保留，请先核对后再继续。';
 const INTERRUPTED = '【上次执行已中断；不会自动继续生成或采用，请重新说明要求。】';
-type Source = { conversationId: string; messages: AgentMsg[]; summary: string; summaryUpto: number; running: boolean };
+export type AgentConversationSnapshot = { conversationId: string; messages: AgentMsg[]; summary: string; summaryUpto: number; running: boolean };
+type Source = AgentConversationSnapshot;
 type Message = Omit<AgentMsg, 'reasoning' | 'question'> & { questionHistory?: string; interrupted?: true };
 type RecordV1 = { schemaVersion: 1; conversationId: string; messages: Message[]; summary: string; summaryUpto: number };
 type Slot = { owner: object; chain: Promise<void>; source?: Source };
@@ -76,11 +77,16 @@ function restore(record: RecordV1): Source {
   };
 }
 
+type JournalLocation = { file: string; check: () => void };
+
 /** 只管理本地对话快照。共享串行队列隔离HMR旧实例，不恢复工具/确认/执行句柄。 */
-export function createAgentConversationJournal(read: () => Source, report: (error?: string) => void) {
+export function createAgentConversationJournal(read: () => Source, report: (error?: string) => void, location?: JournalLocation) {
+  const file = location?.file ?? FILE;
+  const key = location ? Symbol.for(`momo.agent-conversation-journal.${file}`) : slotKey;
   const owner = {};
-  const slot: Slot = slots[slotKey] ?? { owner, chain: Promise.resolve() };
-  slots[slotKey] = slot; slot.owner = owner;
+  const allSlots = slots as typeof globalThis & Record<symbol, Slot | undefined>;
+  const slot: Slot = allSlots[key] ?? { owner, chain: Promise.resolve() };
+  allSlots[key] = slot; slot.owner = owner;
   let ready = false, blocked = false, loading: Promise<Source | undefined> | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   let maxWait: ReturnType<typeof setTimeout> | undefined;
   let persisted = '', revision = 0;
@@ -95,7 +101,9 @@ export function createAgentConversationJournal(read: () => Source, report: (erro
     if (loading) return loading;
     loading = (async () => {
       await slot.chain;
-      const loaded = await loadJSONChecked<unknown>(FILE,KEY);
+      location?.check();
+      const loaded = await loadJSONChecked<unknown>(file,KEY);
+      location?.check();
       if (!current()) return;
       if (!loaded.ok) { blocked = true; throw fail(); }
       const record = loaded.value === null ? undefined : validate(loaded.value);
@@ -119,7 +127,8 @@ export function createAgentConversationJournal(read: () => Source, report: (erro
     const pending = slot.chain.then(async () => {
       if (!current()) throw fail();
       if (mine !== revision) return;
-      if (signature !== persisted) { await saveJSON(FILE,KEY,record,{throwOnError:true}); persisted = signature; }
+      location?.check();
+      if (signature !== persisted) { await saveJSON(file,KEY,record,{throwOnError:true}); persisted = signature; }
       if (current()) report(undefined);
     });
     slot.chain = pending.catch(() => {});
@@ -139,5 +148,13 @@ export function createAgentConversationJournal(read: () => Source, report: (erro
       if (!maxWait) maxWait = setTimeout(save,1000);
     }
   }
-  return { current, load, flush, changed, revision: () => revision };
+  function dispose() {
+    if (timer) clearTimeout(timer);
+    if (maxWait) clearTimeout(maxWait);
+    if (current()) {
+      slot.owner = {};
+      delete allSlots[key];
+    }
+  }
+  return { current, load, flush, changed, dispose, failed: () => blocked, revision: () => revision };
 }

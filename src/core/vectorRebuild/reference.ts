@@ -1,7 +1,7 @@
 /** 参考与原source分开存；在位模型、去压缩事件、图像身份各自记录，不互相冒充证明。 */
 import type { VectorGeneratedReference, VectorRebuildCandidate, VectorRebuildDraft, VectorRebuildReference, VectorSourceImageReference, VectorStructureSource } from "../types";
 
-export const VECTOR_REFERENCE_MODELS = { upscale: "nomosuni-span-multijpg-fp32", dejpeg: "dejpg-realplksr-1x" } as const;
+export const VECTOR_REFERENCE_MODELS = { upscale: "localsr-photo-s", dejpeg: "dejpg-realplksr-1x" } as const;
 export const VECTOR_REFERENCE_DEJPG_SUCCESS = "去压缩完成（JPEG 块效应已抑制）";
 const object = (v: unknown): Record<string, unknown> | undefined => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
 const hash = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
@@ -62,7 +62,7 @@ export function normalizeVectorReference(value: unknown, source: VectorRebuildDr
   let expected: VectorGeneratedReference["config"];
   try { expected = vectorReferenceConfig(source); } catch { return; }
   if (Object.keys(config).length !== Object.keys(expected).length || Object.entries(expected).some(([key, v]) => config[key] !== v)) return;
-  if (models.upscale !== VECTOR_REFERENCE_MODELS.upscale || models.dejpeg !== VECTOR_REFERENCE_MODELS.dejpeg || models.verification !== "path-present-only") return;
+  if ((models.upscale !== VECTOR_REFERENCE_MODELS.upscale && models.upscale !== "nomosuni-span-multijpg-fp32") || models.dejpeg !== VECTOR_REFERENCE_MODELS.dejpeg || models.verification !== "path-present-only") return;
   if (dejpeg.requested !== true || typeof dejpeg.observedSuccess !== "boolean" || (dejpeg.observedSuccess ? dejpeg.successEvent !== VECTOR_REFERENCE_DEJPG_SUCCESS : dejpeg.successEvent !== undefined)) return;
   const sx = Number(r.width) / source.width, sy = Number(r.height) / source.height;
   const forward = [sx, 0, 0, 0, sy, 0, 0, 0, 1], inverse = [1 / sx, 0, 0, 0, 1 / sy, 0, 0, 0, 1];
@@ -71,7 +71,7 @@ export function normalizeVectorReference(value: unknown, source: VectorRebuildDr
   return {
     schemaVersion: 1, id: r.id, src: r.src, hash: r.hash, width: Number(r.width), height: Number(r.height), ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt as number }),
     source: { hash: source.hash, width: source.width, height: source.height, revision: source.revision }, requestedScale: 2, coordinateConvention: "pixel-corner", sourceToReference: forward, referenceToSource: inverse,
-    alpha: "resampled", models: { ...VECTOR_REFERENCE_MODELS, verification: "path-present-only" }, config: expected,
+    alpha: "resampled", models: { ...VECTOR_REFERENCE_MODELS, upscale: models.upscale, verification: "path-present-only" }, config: expected,
     dejpeg: { requested: true, observedSuccess: dejpeg.observedSuccess, ...(dejpeg.observedSuccess ? { successEvent: VECTOR_REFERENCE_DEJPG_SUCCESS } : {}) },
   };
 }

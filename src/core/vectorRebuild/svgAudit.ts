@@ -15,7 +15,7 @@ const numericAttrs = new Set(["d", "points", "transform", "gradientTransform", "
 const attrs: Record<string, string[]> = {
   text: ["space", "font-family", "font-weight", "font-style", "font-size", "letter-spacing", "text-anchor", "fill", "transform"], tspan: ["x","y"],
   svg: ["width", "height", "viewBox", "version", "id", "x", "y", "preserveAspectRatio", ...presentation],
-  g: [...shape, "data-part", "data-z", "data-part-id", "data-parent-shoe", "data-layer"],
+  g: [...shape, "data-part", "data-z", "data-part-id", "data-part-role", "data-part-hidden", "data-color-group", "data-parent-shoe", "data-layer"],
   path: [...shape, "d", "data-element", "data-role", "data-source-path", "data-lace-index", "data-over", "data-under"],
   defs: ["id"], title: ["id"], desc: ["id"], metadata: ["id"],
   linearGradient: ["id", "x1", "y1", "x2", "y2", "gradientUnits", "gradientTransform", "spreadMethod", "color-interpolation", "href"],
@@ -30,6 +30,8 @@ function checkValue(name: string, value: string): void {
   if (name.startsWith("data-")) {
     if (value.length > 256 || /[<>\u0000-\u001f\u007f-\u009f]/.test(value) || /url\s*\(/i.test(value)) throw Error(`属性${name}的结构标签值无效`);
     if (name === "data-lace-index" && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) throw Error("data-lace-index须为非负安全整数");
+    if (name === "data-part-role" && !["base", "title", "logo", "decor", "text", "custom"].includes(value)) throw Error("data-part-role取值无效");
+    if (name === "data-part-hidden" && value !== "true" && value !== "false") throw Error("data-part-hidden只允许true或false");
     // 空串表示没有交叉；非空时只允许空格分隔的ID，不解析为绘图引用。
     if ((name === "data-over" || name === "data-under") && value !== "" && !/^[\p{L}_][\p{L}\p{M}\p{N}_.-]*(?: +[\p{L}_][\p{L}\p{M}\p{N}_.-]*)*$/u.test(value)) throw Error(`属性${name}须为空格分隔的ID列表`);
   }

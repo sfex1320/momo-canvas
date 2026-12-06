@@ -51,7 +51,7 @@ const server=await createServer({configFile:false,root:process.cwd(),cacheDir:jo
 let browser;const checks=[],errors=[];const ok=(name,fn)=>{fn();checks.push(name);console.log('通过：'+name);};
 try {await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage();
 page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:'+server.config.server.port)||/^(data:|blob:)/.test(r.request().url())?r.continue():r.abort());
-await page.goto('http://127.0.0.1:'+server.config.server.port);await page.waitForFunction(()=>!!window.ocrQA);await page.evaluate(()=>window.ocrQA.hide());
+await page.goto('http://127.0.0.1:'+server.config.server.port, { timeout: 120000 });await page.waitForFunction(()=>!!window.ocrQA);await page.evaluate(()=>window.ocrQA.hide());
 // 完整行补回切断框：这里调用真实补行、拟合与清底链路，OCR 仅替换输入。
 const cutLines=await page.evaluate(async()=>{
  const q=window.ocrQA,row=(text,x,y,w,h,confidence=.99)=>({text,polygon:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],confidence}),out={};

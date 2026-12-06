@@ -98,7 +98,7 @@ try {
   check('新返回值写回短摘要、中文内容判断和完整详情', () => {
     assert.equal(d.report, '去纹理 · 防振铃 · 12.4 秒');
     assert.equal(d.detectedContentType, 'poster');
-    for (const text of ['平坦区去纹理', '平滑残差一致性校正', '面积平均缩小', '3000×1800', '0.24 秒', '10.00 秒', '去 JPEG：已执行', '已保护五官', 'directml', '保真 94']) assert.ok(d.reportDetail.includes(text), text + ' 未出现在详情');
+    for (const text of ['平坦区去纹理', '平滑残差一致性校正', '面积平均缩小', '3000×1800', '0.24 秒', '10.00 秒', '去 JPEG：未执行（已关闭）', '已保护五官', 'directml', '保真 94']) assert.ok(d.reportDetail.includes(text), text + ' 未出现在详情');
   });
   await page.locator('.enh-report').waitFor();
   assert.equal(await page.locator('.enh-report').textContent(), d.report);
@@ -106,22 +106,17 @@ try {
   assert.ok((await page.locator('.enh-fidelity').textContent()).includes('94'));
   await page.waitForFunction(() => document.querySelector('.res-badge')?.textContent === '3840×2304');
   await page.getByRole('button', { name: '高级', exact: true }).click();
-  const content = () => page.locator('.gp-scope').getByRole('button', { name: /自动 · 判断为海报/ });
+  const content = () => page.locator('.gp-scope').getByText('Tile 边长',{exact:false});
   await content().waitFor();
-  await content().click();
-  await page.getByRole('button', { name: /^照片/ }).click();
-  assert.equal(await page.evaluate(() => window.enhanceQa.data().contentMode), 'photo');
-  await page.locator('.gp-scope').getByRole('button', { name: /^照片/ }).click();
-  await page.getByRole('button', { name: /自动 · 判断为海报.*识别/ }).click();
-  assert.equal(await page.evaluate(() => window.enhanceQa.data().contentMode), 'auto');
-  check('自动判断显示在可直接切换的内容选项中', () => {});
+  assert.equal(await page.locator('.gp-scope').getByRole('button',{name:/自动 · 判断为/}).count(),0);
+  check('内容自动判断，手动参数仅显示输出与分块', () => {});
   await page.keyboard.press('Escape');
   const oldPipeline = '单主模型；模型输入为原图 3000×1800；整数 4× 完成硬边/人脸防振铃钳制、平坦区去纹理、平滑残差一致性校正；最终 12000×7200→3840×2304（面积平均缩小）';
   d = await run({ ...baseReply, pipeline: oldPipeline });
   check('旧返回值从 pipeline 提取步骤和模型输入，不虚报去 JPEG 或分步计时', () => {
     assert.equal(d.report, '去纹理 · 防振铃 · 12.4 秒');
     assert.equal(d.detectedContentType, 'poster');
-    for (const text of ['3000×1800', '平滑残差一致性校正', '未提供分步耗时', '旧引擎未报告执行状态']) assert.ok(d.reportDetail.includes(text), text);
+    for (const text of ['3000×1800', '平滑残差一致性校正', '未提供分步耗时', '去 JPEG：未执行（已关闭）']) assert.ok(d.reportDetail.includes(text), text);
     assert.ok(!d.reportDetail.includes('去 JPEG：已执行'));
   });
   await page.getByRole('button', { name: '高级', exact: true }).click();
@@ -150,7 +145,7 @@ try {
     assert.ok(!d.reportDetail.includes('去 JPEG：已执行'));
   });
   await page.getByRole('button', { name: '高级', exact: true }).click();
-  await page.locator('.gp-scope').getByRole('button', { name: '自动 · 判断为插画', exact: true }).waitFor();
+  await content().waitFor();
   await page.keyboard.press('Escape');
   await page.evaluate(() => { window.enhanceQa.reject = true; });
   await page.getByRole('button', { name: '增强', exact: true }).click();
@@ -164,7 +159,7 @@ try {
   await page.evaluate(() => { window.enhanceQa.reject = false; });
   await page.evaluate(() => window.enhanceQa.setup({ status: 'done', result: window.enhanceQa.preview, reportDetail: '旧稿完整报告' }));
   await page.getByRole('button', { name: '高级', exact: true }).click();
-  assert.equal(await page.locator('.gp-scope').getByRole('button', { name: '自动', exact: true }).count(), 2);
+  await content().waitFor();
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.enhanceQa.setup({ status: 'idle' }));
   await page.locator('.gen-empty').waitFor();
@@ -193,11 +188,8 @@ try {
   await page.screenshot({ path: join(evidence, 'enhance-narrow-result.png'), animations: 'disabled' });
   result.screenshots.push('enhance-narrow-result.png');
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.getByRole('button', { name: '质量档位说明', exact: true }).click();
-  await page.getByRole('tooltip').waitFor();
-  await page.screenshot({ path: join(evidence, 'enhance-preset-help.png'), animations: 'disabled' });
-  result.screenshots.push('enhance-preset-help.png');
-  check('档位 InfoTip 可用、无运行时异常和外网请求', () => { assert.deepEqual(errors, []); assert.deepEqual(blocked, []); assert.deepEqual(consoleErrors, []); });
+  assert.equal(await page.getByRole('button', { name: '质量档位说明', exact:true }).count(),0);
+  check('自动档界面无冗余档位，无运行时异常或外网请求',()=>{assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);assert.deepEqual(consoleErrors,[]);});
   result.after = { report: d.report, detectedContentType: d.detectedContentType, reportDetail: d.reportDetail };
   result.exitCode = 0;
 } catch (e) {

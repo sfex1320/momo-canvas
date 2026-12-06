@@ -37,7 +37,7 @@ function comboLabel(combo: string): string {
 const HOTKEY_GROUPS: { title: string; actions: HotkeyAction[] }[] = [
   {
     title: "画布操作",
-    actions: ["moveTool", "group", "ignore", "align", "duplicate", "delete", "undo", "redo", "popLock"],
+    actions: ["moveTool", "group", "ignore", "align", "smartArrange", "duplicate", "delete", "undo", "redo", "popLock"],
   },
   { title: "视图", actions: ["fitView", "zoomIn", "zoomOut", "zen", "search", "spotlight"] },
   { title: "运行", actions: ["runAll", "runSelected"] },
@@ -96,6 +96,10 @@ const FIXED_KEYS: { label: string; keys: string[] }[] = [
   { label: "多选 / 框选连线", keys: ["Ctrl", "点击或框选"] },
   { label: "粘贴图片/文字", keys: ["Ctrl", "V"] },
   { label: "Alt 拖拽复制工作流", keys: ["Alt", "拖动节点"] },
+  { label: "3D 时间轴 · 在播放头切开选中片段", keys:["Ctrl","B"] },
+  { label: "3D 时间轴 · 移除选中时间片", keys:["Delete"] },
+  { label: "3D 时间轴 · 修剪起止", keys:["拖动时间片边缘"] },
+  { label: "3D 时间轴 · 合并相邻同源片段", keys:["选中左段 → 向右拼接"] },
   { label: "导演台切换 Take 1~9（监看器内）", keys: ["1~9"] },
   { label: "导演台变速播放（监看器内）", keys: ["J 慢放", "K 暂停复位", "L 快放"] },
 ];

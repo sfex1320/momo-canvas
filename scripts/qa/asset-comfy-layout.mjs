@@ -17,7 +17,7 @@ const port=process.env.MOMO_QA_PORT??'1430';
 const cardRects=async()=>page.locator('.cf-masonry').evaluate(e=>[...e.children].map(n=>{const b=n.getBoundingClientRect();return {key:n.dataset.paramKey??'',top:b.top,left:b.left,right:b.right,bottom:b.bottom};}));
 const firstRow=rects=>{const top=Math.min(...rects.map(r=>r.top));return rects.filter(r=>Math.abs(r.top-top)<4).sort((a,b)=>a.left-b.left);};
 try {
- await page.goto(`http://[::1]:${port}/scripts/qa/asset-comfy-layout.html`);
+ await page.goto(`http://[::1]:${port}/scripts/qa/asset-comfy-layout.html`, { timeout: 120000 });
  await page.locator('.a-card').waitFor();
  check('资产库可以打开',await page.locator('.assetlib').isVisible());
  await page.locator('.a-card').dispatchEvent('dragstart',{dataTransfer:await page.evaluateHandle(()=>new DataTransfer())});
@@ -110,7 +110,7 @@ try {
    throw Error(`隔离测试禁止 IPC：${cmd}`);
   }};
  });
- await native.goto(`http://[::1]:${port}/scripts/qa/asset-comfy-layout.html`);
+ await native.goto(`http://[::1]:${port}/scripts/qa/asset-comfy-layout.html`, { timeout: 120000 });
  await native.locator('.a-card').waitFor();
  await native.locator('.a-card').dispatchEvent('dragstart',{dataTransfer:await native.evaluateHandle(()=>new DataTransfer())});
  await native.waitForFunction(()=>!!window.__finishNative);

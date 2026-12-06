@@ -1,0 +1,8 @@
+.pv-screen canvas,.pv-screen.pv-portrait canvas{display:block;width:auto;max-width:100%;height:auto;max-height:min(60vh,620px);aspect-ratio:var(--pv-gate-ratio,1.7777778);margin:0 auto;object-fit:contain}
+.pv-deliver .op-format{display:grid;grid-template-columns:auto minmax(72px,auto);grid-template-rows:auto auto;align-items:center;gap:0 7px;flex:0 0 auto;white-space:nowrap;margin:0}
+.pv-deliver .op-format select{display:block;width:100%;min-width:72px;font-variant-numeric:tabular-nums;margin:0}
+.pv-deliver .op-format output{grid-column:2;color:var(--pv-muted,#52635b);font-size:11px;line-height:1.3;font-weight:500}
+.pv-field input[data-optics]{font-variant-numeric:tabular-nums}
+.op-depth,.op-tip{display:block;font-size:12px;line-height:1.55;color:#36513e;margin:8px 0 0}
+.op-depth{padding:7px 9px;border:1px solid #d6dfce;border-radius:5px;background:#f4f7f0;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.pv-deliver .op-format{flex:initial}.pv-screen canvas,.pv-screen.pv-portrait canvas{max-height:55vh}}

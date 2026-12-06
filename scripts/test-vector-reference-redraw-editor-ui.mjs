@@ -35,7 +35,7 @@ export async function browserBundle(name,contents,check){
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const {chromium}=req('C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
   let context;
-  try{context=await chromium.launchPersistentContext(path.join(out,name,'chrome-profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',viewport:{width:1200,height:1000},downloadsPath:path.join(out,name,'downloads'),args:['--disk-cache-dir='+path.join(out,name,'cache')],env:{...process.env,TEMP:tmp,TMP:tmp,TMPDIR:tmp}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>!!window.api||!!window.ready);await check(page);assert.deepEqual(errors,[],'真实组件无未处理异常');}
+  try{context=await chromium.launchPersistentContext(path.join(out,name,'chrome-profile'),{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',viewport:{width:1200,height:1000},downloadsPath:path.join(out,name,'downloads'),args:['--disk-cache-dir='+path.join(out,name,'cache')],env:{...process.env,TEMP:tmp,TMP:tmp,TMPDIR:tmp}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto(`http://127.0.0.1:${server.address().port}`, { timeout: 120000 });await page.waitForFunction(()=>!!window.api||!!window.ready);await check(page);assert.deepEqual(errors,[],'真实组件无未处理异常');}
   finally{await context?.close();await new Promise(r=>server.close(r));}
 }
 export async function runUi(){

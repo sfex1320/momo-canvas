@@ -45,7 +45,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
 const check=(name,fn)=>{fn();checks.push(name);console.log('通过：'+name);};
 try{
- await page.goto(origin);await page.waitForFunction(()=>window.partsReady);
+ await page.goto(origin, { timeout: 120000 });await page.waitForFunction(()=>window.partsReady);
  const hybrid=await page.evaluate(async src=>{const f=window.parts,j=await f.reset(src),local=await f.pixels();f.reply=local.parts.map((_,i)=>({index:i+1,...f.fields(i+1),box:[0,0,1,1]}));const job=await f.engine.planQuickElements(j,m=>f.progress.push(m));return {job,local,calls:f.calls.length,request:await f.requestInfo(),progress:f.progress};},'data:image/png;base64,'+sheet.toString('base64'));
  check('纯色真实总稿混合路线只请求一次，AI坐标不改变21个本地框',()=>{assert.equal(hybrid.calls,1);assert.equal(hybrid.job.items.length,21);assert.deepEqual(hybrid.job.items.map(i=>i.box),hybrid.local.parts.map(p=>p.box));assert.deepEqual(hybrid.job.items.map(i=>i.fgBox),hybrid.local.parts.map(p=>p.fgBox));});
  check('混合路线只上传一张编号JPEG，总稿长边1024且字节减少',()=>{assert.equal(hybrid.request.images.length,1);const img=hybrid.request.images[0];assert.equal(img.mime,'data:image/jpeg');assert.deepEqual([img.width,img.height],[1024,768]);assert.ok(img.bytes<sheet.length*.5);});

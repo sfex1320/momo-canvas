@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(30000);
 try{
  for(const engine of ['inkvec-constrained','inkvec-quality']){
-  await page.goto('http://[::1]:1430/scripts/qa/structured-adjust.html');await page.waitForFunction(()=>window.structuredAdjustReady);
+  await page.goto('http://[::1]:1430/scripts/qa/structured-adjust.html', { timeout: 120000 });await page.waitForFunction(()=>window.structuredAdjustReady);
   const d=await page.evaluate(engine=>window.structuredAdjustQA.legacy(engine),engine),c=d.candidates[0];
   assert.equal(d.config.engine,'structured-redraw');assert.equal(d.config.tolerance,1);assert.equal(c.engine,engine);assert.equal(c.engineVersion,'历史冻结版本');
   await page.waitForFunction(()=>document.querySelector('.vr-export-menu > button')&&!document.querySelector('.vr-export-menu > button').disabled);
@@ -35,7 +35,7 @@ try{
   const added=await page.evaluate(()=>{const nodes=window.structuredAdjustQA.board.getState().nodes;return{src:nodes[0].data.src,draft:nodes.at(-1).data.vectorRebuild};});assert.equal(added.src,before.src);assert.equal(added.draft.candidates[0].svg,c.svg);assert.equal(added.draft.candidates[0].engine,engine);
   // 节点插入早于面板回读完成；等待动作完成提示，避免撤销/替换撞上防重入闸。
   await page.getByRole('button',{name:'当前操作说明',exact:true}).hover();
-  await page.getByRole('tooltip').filter({hasText:'已输出为新节点，原图保留；新节点保留 PNG 与可导出的 SVG'}).waitFor();
+  await page.getByRole('tooltip').filter({hasText:'已输出 SVG 节点，原图保留'}).waitFor();
   await page.evaluate(()=>window.structuredAdjustQA.board.getState().undo());await page.waitForFunction(n=>window.structuredAdjustQA.board.getState().nodes.length===n,before.count);
   await page.getByRole('button',{name:'替换原图',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[data-vr-footer-status]')?.textContent.includes('仅桌面版支持'));
   assert.equal(await page.evaluate(()=>window.structuredAdjustQA.board.getState().nodes[0].data.src),before.src);

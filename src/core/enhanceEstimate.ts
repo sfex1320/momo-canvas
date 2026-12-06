@@ -3,6 +3,7 @@ import type { VectorUpscalePrecheck } from './enhanceVector';
 import { prepareColorPalette } from './vectorRebuild/structured/colorMerge';
 import { gradientRgb } from './vectorRebuild/structured/gradientPaint';
 import type { EnhanceLocalData } from "./types";
+import { createVosr2Template, selectVosrScale } from './comfyVosr2';
 
 export type EnhanceEstimate = {
   width: number;
@@ -45,9 +46,7 @@ function tileCount(length: number, tile: number, overlap: number) {
  */
 export function recommendedEnhanceTile(data: EnhanceLocalData): number {
   if (data.tileSize > 0) return Math.max(128, Math.round(data.tileSize / 32) * 32);
-  if (data.preset === "fast") return 512;
-  if (data.preset === "professional" && data.contentMode === "illustration" && data.detailStrength > 0) return 256;
-  return data.preset === "professional" ? 320 : 384;
+  return 256;
 }
 
 /** 运行前保守估算。用于风险提示与生产排期，不替代操作系统实际资源监控。 */
@@ -62,31 +61,47 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
   const width = inputW >= inputH ? long : Math.max(1, Math.round(long * ratio));
   const height = inputH > inputW ? long : Math.max(1, Math.round(long / ratio));
   const pixels = width * height;
+  if (data.engine === 'vosr') {
+    // 固定模板的分块参数不受本地放大档位/细节强度影响；这里只作保守排期。
+    const inputs = createVosr2Template().workflow['3'].inputs;
+    const tileSize = Number(inputs.tile_size), overlap = Number(inputs.tile_overlap);
+    const scale = selectVosrScale({ width: inputW, height: inputH }, { width, height });
+    const modelPixels = inputW * inputH * scale * scale;
+    const tiles = tileCount(inputW, tileSize, overlap) * tileCount(inputH, tileSize, overlap);
+    const ramMb = Math.ceil((modelPixels * 32 + pixels * 24 + inputW * inputH * 16) / 1048576);
+    // 此方式的存储沿现有 8 位结果规则，隐藏的旧位深值不参与估算。
+    const bytesPerPixelDisk = data.outputFormat === 'tiff' ? 3.1 : data.outputFormat === 'jpeg' ? 0.55 : 2.1;
+    let secondsLow = Math.ceil(10 + tiles * 4 + pixels / 1_000_000 * 0.2);
+    let secondsHigh = Math.ceil(180 + tiles * 30 + pixels / 1_000_000);
+    if (data.elapsedMs && data.resultEngine === 'vosr') {
+      secondsLow = Math.max(secondsLow, Math.floor(data.elapsedMs / 1000 * 0.65));
+      secondsHigh = Math.max(secondsHigh, Math.ceil(data.elapsedMs / 1000 * 1.45));
+    }
+    return { width, height, pixels, tiles, tileSize, vramMb: 8192 + Math.ceil(tileSize * tileSize * 8 / 1024), ramMb,
+      diskMb: Math.ceil(pixels * bytesPerPixelDisk / 1048576), secondsLow, secondsHigh,
+      risk: ramMb > 12_000 || pixels > 180_000_000 ? 'critical' : ramMb > 5_000 || pixels > 70_000_000 ? 'warn' : 'ok',
+      note: `VOSR 2.0 先按模型 ${scale}×运行${long > Math.max(inputW, inputH) * scale ? '，再重采样到目标' : '，再对齐目标尺寸'}；显存与耗时仅保守估算，受显卡、插件和首次加载影响` };
+  }
   const tile = recommendedEnhanceTile(data);
-  const overlap = data.preset === "professional" ? 48 : globalOverlap;
+  const overlap = globalOverlap;
   const targetRatio = long / Math.max(1, inputW, inputH);
   const runSr = targetRatio > 1;
   const tiles = runSr ? tileCount(inputW, tile, overlap) * tileCount(inputH, tile, overlap) : 0;
-  const manualDetail = data.detailStrength > 0 && data.detailStrength !== 45;
-  // 第二神经模型只在用户手动把细节强度调到 >0 且目标不超过 8× 时启用。
-  // 印刷精修默认是单主模型 + 确定性保真链，不能再按双模型高估资源。
-  const fusion = runSr && manualDetail && targetRatio <= 8;
-  // Tile 推理的显存主要由中间特征图决定，近似与 tile² 成正比；双模型不会同时执行，
-  // 但 Session 权重会同时驻留。数值是保守排期估算，不冒充驱动层实时读数。
-  const archFactor = fusion ? 13.5 : data.preset === "fast" ? 5.2 : 10.5;
-  const residentModelsMb = fusion ? 420 : data.preset === "fast" ? 120 : 260;
+  // 保守估算单模型的运行库和分块特征图；实际分配受驱动影响。
+  const archFactor = 10.5;
+  const residentModelsMb = 120;
   const vramMb = runSr ? Math.ceil(residentModelsMb + (tile * tile * archFactor) / 1024) : 0;
   // 模型读取完整原图，4× 中间图与最终图分开计入。横条含最大 8px halo，不按目标像素掩盖开销。
   // 与 Rust 安全门一致：整幅累加/主细节缓冲 + 最终浮点/Alpha/编码 + 源尺度分析 + 横条临时数组。
   const intermediatePixels = runSr ? inputW * inputH * 16 : 0;
   const stripPixels = runSr ? inputW * 4 * Math.min(inputH * 4, 256 + 16) : 0;
   const hybridBytes = data.engine === "hybrid" ? pixels * 28 + inputW * inputH * 64 : 0;
-  const ramMb = Math.ceil((intermediatePixels * (fusion ? 36 : 16)
+  const ramMb = Math.ceil((intermediatePixels * 16
     + hybridBytes + pixels * (data.bitDepth === 16 ? 32 : 24) + inputW * inputH * 80 + stripPixels * 192) / 1048576);
   const bytesPerPixelDisk = data.outputFormat === "tiff" ? (data.bitDepth === 16 ? 5.4 : 3.1) : data.outputFormat === "jpeg" ? 0.55 : data.bitDepth === 16 ? 4.0 : 2.1;
   const diskMb = Math.ceil((pixels * bytesPerPixelDisk) / 1048576);
   // 模型 Tile 远重于最终重采样/编码；原图完整输入的 Tile 数决定推理排期。
-  const perTile = data.preset === "fast" ? [1.2, 6] : fusion ? [18, 58] : data.preset === "portrait" ? [9, 34] : [7, 28];
+  const perTile = [0.25, 6];
   const finalMp = pixels / 1_000_000;
   let secondsLow = Math.ceil(Math.max(2, tiles * perTile[0] + finalMp * 0.12));
   let secondsHigh = Math.ceil(Math.max(secondsLow + 2, tiles * perTile[1] + finalMp * 0.7));
@@ -99,7 +114,7 @@ export function estimateEnhanceResources(inputW: number, inputH: number, data: E
   }
   const risk = ramMb > 12_000 || pixels > 180_000_000 ? "critical" : ramMb > 5_000 || pixels > 70_000_000 ? "warn" : "ok";
   const localNote = targetRatio > 8
-    ? "目标超过源图 8×：无法恢复真实细节，已自动关闭细节模型并用邻域钳制插值完成尺寸"
+    ? "目标超过源图 8×：由 4× 模型结果插值扩展至目标尺寸"
     : targetRatio > 4 ? "原图完整输入模型，4× 结果以防振铃钳制插值放大到目标"
       : runSr ? "原图完整输入模型，4× 去纹理后以面积平均缩到目标" : "目标不大于原图，仅面积平均缩放";
   const note = data.engine === 'hybrid' ? `分区放大另计矢量回渲、合成与回评内存；${localNote}` : localNote;

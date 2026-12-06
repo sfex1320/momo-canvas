@@ -7,7 +7,7 @@ const out=path.resolve('work/agent-runs/20261031-interaction-clipboard/qa',proce
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}}),checks=[],errors=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>{let id=1;window.__nativeCalls=[];window.__TAURI_INTERNALS__={transformCallback:()=>id++,unregisterCallback:()=>{},convertFileSrc:path=>path,invoke:async(cmd,args)=>{if(cmd==='plugin:drag|start_drag')window.__nativeCalls.push({cmd,item:args.item,image:args.image});return null}}});
 try{
- await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??'14431'}/scripts/qa/asset-clipboard-review.html`);const card=page.locator('[data-sel-ids="review-a"]');await card.waitFor();
+ await page.goto(`http://[::1]:${process.env.MOMO_QA_PORT??'14431'}/scripts/qa/asset-clipboard-review.html`, { timeout: 120000 });const card=page.locator('[data-sel-ids="review-a"]');await card.waitFor();
  await page.evaluate(()=>{const real=window.fetch;window.__baseFetch=real;window.__readStarted=false;window.fetch=async(input,init)=>{if(String(input).startsWith('data:')){window.__readStarted=true;await new Promise(resolve=>window.__releaseCover=resolve)}return real(input,init)}});
  await card.dispatchEvent('dragstart',{dataTransfer:await page.evaluateHandle(()=>new DataTransfer())});await page.waitForFunction(()=>window.__readStarted);await page.keyboard.press('Escape');await page.evaluate(()=>window.__releaseCover());await page.waitForTimeout(250);
  checks.push({name:'封面准备期间取消后不启动原生拖拽',passed:await page.evaluate(()=>window.__nativeCalls.length===0),actualCalls:await page.evaluate(()=>window.__nativeCalls.length)});

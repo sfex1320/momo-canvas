@@ -1,3 +1,5 @@
+import {installSuiteLifecycle,finishSuite,protectViteServer} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** 保持旧断言不变，仅把证据和缓存收进本工作区；浏览器冷启动先预热。 */
 import {spawn} from 'node:child_process';
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
@@ -20,7 +22,7 @@ async function run(name,args,extra={}){
 }
 const selection=process.argv[2]??'all';
 if(selection==='all'||selection==='browser'){
- const server=await createQaServer({cache:'regression-vite'}),browser=await chromium.launch({headless:true});
+ const server=protectViteServer(await createQaServer({cache:'regression-vite'})),browser=await chromium.launch({headless:true});
  try{
   const warm=await browser.newPage();await warm.goto(`http://[::1]:${process.env.MOMO_QA_PORT??1960}/scripts/qa/group-interactions.html`,{waitUntil:'networkidle',timeout:120000});await warm.waitForFunction(()=>window.__groupQA);await warm.close();
   await run('group-interactions',['scripts/qa/group-interactions.mjs','after','--verify'],{MOMO_QA_EVIDENCE:join(temp,'group-interactions')});
@@ -39,3 +41,5 @@ if(selection==='all'||selection==='drag'){
 }
 if(selection==='all'||selection==='selectors')await run('board-selectors',['scripts/test-board-selectors.mjs']);
 if(results.some(r=>r.code!==0))process.exitCode=1;
+
+await finishSuite(process.exitCode??0);

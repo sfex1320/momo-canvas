@@ -1,0 +1,26 @@
+/** 背景调整候选的持久化合同；不伪造结构化几何或生产评分。 */
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+const bundled = await build({ entryPoints: ['src/core/vectorRebuild/draft.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+const api = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+const source = { src: 'data:image/png;base64,AA==', hash: 'a'.repeat(64), width: 320, height: 240, revision: 0 };
+const original = { id: 'before', engine: 'smart-vector', engineVersion: 'fixture', svg: '<svg/>', preview: source.src, width: 320, height: 240, elapsedMs: 0, objects: [], objectsTruncated: false, quality: { status: 'NEEDS_REVIEW', profile: 'fixture', issues: [] } };
+const changed = { ...original, id: 'after', engine: 'svg-background', engineVersion: 'background-adjustment-v1', parentCandidateId: original.id, previewHash: 'b'.repeat(64), operation: 'refit', quality: { status: 'NEEDS_REVIEW', profile: 'vector-background-v1', issues: [{ code: '背景调整', message: '背景：纯色 #BB1122 · 合并 12 个对象' }] } };
+assert.equal(api.normalizeVectorCandidate(changed, source)?.engine, 'svg-background', '背景调整须作为独立候选正常回读');
+const draft = { ...api.createVectorRebuildDraft({ nodeId: 'n', boardId: 'b', probe: source }), candidates: [original, changed], selectedCandidateId: changed.id };
+const reopened = api.asVectorRebuildDraft(draft);
+assert.equal(reopened.candidates.length, 2);
+assert.equal(reopened.selectedCandidateId, changed.id);
+assert.equal(reopened.candidates[1].parentCandidateId, original.id);
+assert.deepEqual(reopened.candidates[0], api.normalizeVectorCandidate(original, source), '原候选不可改写');
+assert.equal(reopened.candidates[1].structured, undefined);
+assert.equal(reopened.candidates[1].document, undefined);
+assert.equal(api.normalizeVectorCandidate({ ...changed, structured: {} }, source), undefined, '背景候选不接受过期结构化几何');
+assert.equal(api.normalizeVectorCandidate({ ...changed, document: {} }, source), undefined, '背景候选不接受旧共享边证明');
+assert.equal(api.normalizeVectorCandidate({ ...changed, quality: { ...changed.quality, status: 'PASS' } }, source), undefined, '不得伪造生产合格');
+const restored = api.asVectorRebuildDraft({ ...reopened, selectedCandidateId: original.id });
+assert.equal(restored.candidates.find(c => c.id === restored.selectedCandidateId).svg, original.svg);
+assert.notEqual(restored.config.engine, 'svg-background', '背景调整不是可运行的描摹引擎');
+console.log('PASS 背景调整独立候选、原稿保留、回读/恢复与过期几何拒绝');

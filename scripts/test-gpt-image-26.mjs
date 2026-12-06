@@ -161,7 +161,10 @@ await test('GIF 与 SVG 参考图转换说明都进入结果记录', async () =>
   for (const stage of ['GIF 已转成 PNG 第一帧', 'SVG 已栅格化为 PNG']) {
     reset();const notices = [], progress = [];q.uploadStages = [stage];
     await api.generateImage(card(), request({ refImages: [image], onProgress: s => progress.push(s), onResultNotice: s => notices.push(s) }));
-    assert.deepEqual(progress, [stage]);assert.deepEqual(notices, [stage], '转换说明应能跟随结果保存');
+    assert.equal(progress[0], stage);
+    assert.equal(progress[1], '正在发送生图请求，等待服务商响应');
+    assert.match(progress[2], /已收到服务商响应，正在接收结果/);
+    assert.equal(progress.at(-1), '结果已接收，正在解析并保存图片');assert.deepEqual(notices, [stage], '转换说明应能跟随结果保存');
   }
 });
 await test('旧节点 JSON/multipart 保留快照，仅修正 GPT 不支持的反向字段与种子', async () => {

@@ -3,20 +3,20 @@
  */
 import { useEffect, useState } from "react";
 import { LOCAL_MODELS, modelStatus, deleteModelFile, redownloadModel, type LocalModelTask } from "../../core/localModelRegistry";
-import { toast } from "../../core/stores/uiStore";
+import { toast, useUi } from "../../core/stores/uiStore";
+import { isWebCloudApp } from "../../platform/env";
 import { IcDownload, IcLoading, IcTrash } from "../../ui/icons";
 import { SetCard, SetCollapse, SetPage } from "./SetUI";
 
-type Status = { downloaded: boolean; bytes: number; bundled: boolean; bundledBytes: number } | null;
+type Status = Awaited<ReturnType<typeof modelStatus>> | null;
 type Model = (typeof LOCAL_MODELS)[number];
 
 /** 模型任务分组（展示顺序即数组顺序）；optional 组收进折叠区 */
 const TASK_GROUPS: { task: LocalModelTask; label: string; desc: string; optional?: boolean }[] = [
-  { task: "super-resolution", label: "超分模型", desc: "生产默认为 Nomos / RealPLKSR；UltraSharp V2 仅用于非商用的手动细节增强" },
-  { task: "repair", label: "修复预处理", desc: "JPEG 压缩痕迹明显时，超分前自动先去块" },
-  { task: "face-detect", label: "人脸检测", desc: "人像档的路由依据，体积小，可常驻" },
-  { task: "face-upscale", label: "人脸增强", desc: "人像档默认：对 128–256px 的人脸区域做保真增强" },
-  { task: "face-restore", label: "生成式人脸修复", desc: "默认关闭，开启对应功能时才下载（各约 350MB）", optional: true },
+  { task: "super-resolution", label: "超分模型", desc: "本地放大自动使用 Photo S" },
+  { task: "repair", label: "修复预处理", desc: "仅供矢量重建的高清参考去除压缩方块" },
+  { task: "face-detect", label: "人脸检测", optional: true, desc: "用于 VOSR 的自动皮肤选区" },
+  { task: "face-upscale", label: "人脸增强", optional: true, desc: "仅在 VOSR 启用皮肤质感时使用" },
 ];
 
 function fmtBytes(n: number): string {
@@ -27,6 +27,9 @@ function fmtBytes(n: number): string {
 
 /** 单一状态徽标：内置 / 已下载 / 按需下载 / 未下载 */
 function statusBadge(m: Model, st: Status) {
+  if (isWebCloudApp && !st) return { text: "待检测", cls: "dim", title: "等待本机引擎检测" };
+  if (st?.bridgeOffline) return { text: "待连接", cls: "dim", title: "连接本机引擎后检测" };
+  if (isWebCloudApp && (st?.downloaded || st?.bundled)) return { text: "已就绪 · 本机复用", cls: "ok", title: st.path || "本机模型文件已就绪" };
   if (st?.downloaded && st.bundled) return { text: "已就绪", cls: "ok", title: "AppData 有重下副本，优先于内置版生效" };
   if (st?.bundled) return { text: "内置", cls: "ok", title: "随安装包内嵌分发，不占下载流量" };
   if (st?.downloaded) return { text: "已下载", cls: "ok", title: "AppData/models 中的副本" };
@@ -37,11 +40,17 @@ function statusBadge(m: Model, st: Status) {
 export function EnhanceModelsTab() {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   const refresh = async () => {
-    const next: Record<string, Status> = {};
-    for (const m of LOCAL_MODELS) next[m.id] = await modelStatus(m.id);
-    setStatuses(next);
+    try {
+      const rows = await Promise.all(LOCAL_MODELS.map(async m => [m.id, await modelStatus(m.id)] as const));
+      setStatuses(Object.fromEntries(rows));
+      setError("");
+    } catch (e) {
+      setStatuses({});
+      setError(String(e));
+    }
   };
   useEffect(() => {
     void refresh();
@@ -97,16 +106,16 @@ export function EnhanceModelsTab() {
         <div className="lm-actions">
           <button
             className="btn sm"
-            disabled={busy === m.id}
+            disabled={!!busy || (isWebCloudApp && (!st || st.bridgeOffline))}
             title={st?.downloaded ? "重新下载到 AppData" : "下载一份 AppData 副本（覆盖内置版）"}
             onClick={() => onRedownload(m.id)}
           >
-            {busy === m.id ? <IcLoading size={13} /> : <IcDownload size={13} />} 重下
+            {busy === m.id ? <IcLoading size={13} /> : <IcDownload size={13} />} {isWebCloudApp ? (busy === m.id ? "处理中…" : ok ? "重新下载" : "NAS 镜像一键下载") : "重下"}
           </button>
           <button
             className="icon-btn danger"
             aria-label={`删除 ${m.displayName}`}
-            disabled={!st?.downloaded || busy === m.id}
+            disabled={!st?.downloaded || !!busy}
             title={st?.downloaded ? "删除 AppData 副本" : st?.bundled ? "内置模型随安装包提供，不可删除" : "未下载"}
             onClick={() => onDelete(m.id)}
           >
@@ -129,11 +138,14 @@ export function EnhanceModelsTab() {
   };
 
   return (
-    <SetPage title="超清模型" desc="本地超分、去块与人脸模型（DirectML）。必需模型随安装包内置，开箱即用，通常无需管理。">
+    <SetPage title="超清模型" desc={isWebCloudApp ? "通过本机引擎检测和管理 Windows 电脑上的 ONNX 模型。" : "本地超分、去块与人脸模型（DirectML）。必需模型随安装包内置，开箱即用，通常无需管理。"}>
+      {(error || Object.values(statuses).some(s => s?.bridgeOffline)) && <SetCard title={error ? "模型检测失败" : "连接本机引擎"} desc={error || "连接后即可复用这台电脑已有的模型，或从 NAS 镜像下载缺少的模型。"} actions={<button className="btn sm" onClick={() => useUi.getState().openSettings("runtimeCenter")}>本地引擎与环境</button>} />}
+      {isWebCloudApp ? TASK_GROUPS.map(groupCard) : <>
       {TASK_GROUPS.filter((g) => !g.optional).map(groupCard)}
-      <SetCollapse title="可选模型" hint="生成式人脸修复 · 按需下载">
+      <SetCollapse title="可选模型" hint="VOSR 皮肤质感">
         {TASK_GROUPS.filter((g) => g.optional).map(groupCard)}
       </SetCollapse>
+      </>}
       <p className="set-hint">只在排查“模型损坏”或想换版本时需要手动重下；重下的副本保存在 AppData/models。</p>
     </SetPage>
   );

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-02",
+  "description": "MOMO 智能画布中国大陆多镜像默认配置（支持 NAS 自建优先镜像、清华/阿里/中科大/魔搭/hf-mirror 多源自动切换与热更新）",
+  "nasMirror": {
+    "enabledByDefaultInWeb": true,
+    "storageBudgetGb": 5,
+    "baseUrlPath": "/api/mirrors",
+    "note": "线上版默认优先从用户所连群晖 NAS 的 /data/mirrors 缓存拉取；本地离线版可手工填写局域网/公网 NAS 镜像地址。"
+  },
+  "groups": {
+    "pypi": [
+      { "id": "tuna", "name": "清华大学 TUNA 镜像", "url": "https://pypi.tuna.tsinghua.edu.cn/simple", "region": "cn", "priority": 10 },
+      { "id": "aliyun", "name": "阿里云 PyPI 镜像", "url": "https://mirrors.aliyun.com/pypi/simple", "region": "cn", "priority": 20 },
+      { "id": "ustc", "name": "中科大 USTC 镜像", "url": "https://pypi.mirrors.ustc.edu.cn/simple", "region": "cn", "priority": 30 },
+      { "id": "pypi-official", "name": "PyPI 官方源（兜底）", "url": "https://pypi.org/simple", "region": "global", "priority": 90 }
+    ],
+    "pytorchCuda": [
+      { "id": "nju-pytorch", "name": "南京大学 PyTorch 镜像", "url": "https://mirror.nju.edu.cn/pytorch/whl/cu124", "region": "cn", "priority": 10 },
+      { "id": "aliyun-pytorch", "name": "阿里云 PyTorch 镜像", "url": "https://mirrors.aliyun.com/pytorch-wheels/cu124", "region": "cn", "priority": 20 },
+      { "id": "pytorch-official", "name": "PyTorch 官方源（兜底）", "url": "https://download.pytorch.org/whl/cu124", "region": "global", "priority": 90 }
+    ],
+    "huggingface": [
+      { "id": "hf-mirror", "name": "HF-Mirror 国内镜像", "url": "https://hf-mirror.com", "region": "cn", "priority": 10 },
+      { "id": "modelscope", "name": "ModelScope 魔搭社区", "url": "https://www.modelscope.cn", "region": "cn", "priority": 15 },
+      { "id": "hf-official", "name": "HuggingFace 官方源（兜底）", "url": "https://huggingface.co", "region": "global", "priority": 90 }
+    ],
+    "githubRelease": [
+      { "id": "gh-mirror-1", "name": "国内加速镜像 1 (gh-proxy)", "prefix": "https://gh-proxy.com/", "region": "cn", "priority": 10 },
+      { "id": "gh-mirror-2", "name": "国内加速镜像 2 (ghfast)", "prefix": "https://ghfast.top/", "region": "cn", "priority": 20 },
+      { "id": "github-official", "name": "GitHub 官方源（兜底）", "prefix": "", "region": "global", "priority": 90 }
+    ],
+    "pythonStandalone": [
+      { "id": "tuna-astral", "name": "国内加速镜像 (uv / python-build-standalone)", "prefix": "https://gh-proxy.com/", "region": "cn", "priority": 10 },
+      { "id": "ghfast-astral", "name": "备用加速镜像 (ghfast)", "prefix": "https://ghfast.top/", "region": "cn", "priority": 20 },
+      { "id": "astral-official", "name": "GitHub 官方源（兜底）", "prefix": "", "region": "global", "priority": 90 }
+    ]
+  },
+  "downloadPolicy": {
+    "connectTimeoutSec": 12,
+    "readTimeoutSec": 60,
+    "maxRetriesPerMirror": 2,
+    "resumePartialDownload": true,
+    "requireSha256": true
+  }
+}

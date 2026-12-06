@@ -12,25 +12,24 @@
  */
 import { useSkills } from "../stores/skillStore";
 import { useComfy } from "../stores/comfyStore";
-import { buildSkillSystem } from "../skillEngine";
+import { buildSkillSystemDetailed, prepareSkillReferences, SKILL_REFERENCE_BUDGET_CHARS } from "../skillEngine";
 import type { DirectorProject } from "../types";
 import type { SkillBinding, SkillPurpose } from "../skillTypes";
-import type { MomoSkill } from "../skillTypes";
 
 /**
  * Skill 职能推断（3.3 §7 任务选择器的最小落地）：
  * 显式 purpose 优先；旧数据（如「剧本拆分MiniMax H3」）没有 purpose 时按名字/指令特征启发式——
  * 拆分类 Skill 只属于拆分链路，绝不进入生成提示词栈（§2.2 互相污染修复）。
  */
-export function purposeOfSkill(sk: Pick<MomoSkill, "purpose" | "name" | "instructions" | "contexts" | "phase">): SkillPurpose {
-  if (sk.purpose) return sk.purpose;
-  const hay = `${sk.name}\n${sk.instructions.slice(0, 1500)}`;
-  if (/剧本拆分|拆解|拆分能力|script[- ]?plan|分段规划|故事规划|接力规划/.test(hay)) return "script-plan";
-  if (/项目包|交付规范|project[- ]?package|导出校验/.test(hay)) return "project-package";
-  if (/提示词结构|提示词写作|prompt.{0,6}writ|H3 提示词|六段式|输出.{0,8}提示词|方言/.test(hay)) return "compile-video-prompt";
-  if (sk.phase === "model-adapter") return "compile-video-prompt";
-  if (sk.phase === "validate") return "validate";
-  return "segment-authoring";
+export { purposeOfSkill, purposesOfSkill } from "../skillPurpose";
+import { purposeOfSkill, purposesOfSkill } from "../skillPurpose";
+
+/** 导演操作开始前懒载绑定资料；设置和助手只读取轻索引。 */
+export async function prepareProjectSkillReferences(project:DirectorProject):Promise<void>{
+  await useSkills.getState().init();
+  await Promise.all((project.skillBindings??[]).filter(b=>b.enabled).map(async b=>{
+    const sk=useSkills.getState().getById(b.skillId);if(sk?.enabled)await prepareSkillReferences(sk);
+  }));
 }
 
 /** 规划类 Skill 的指令文本（剧本拆分/精读链路注入用）：只要 script-plan / segment-authoring，
@@ -38,12 +37,17 @@ export function purposeOfSkill(sk: Pick<MomoSkill, "purpose" | "name" | "instruc
 export function planningSkillSystem(project: DirectorProject): string {
   const skills = useSkills.getState();
   const out: string[] = [];
+  let remaining=SKILL_REFERENCE_BUDGET_CHARS;
   for (const b of project.skillBindings ?? []) {
     if (!b.enabled) continue;
     const sk = skills.getById(b.skillId);
     if (!sk || !sk.enabled) continue;
-    const p = purposeOfSkill(sk);
-    if (p === "script-plan" || p === "segment-authoring") out.push(buildSkillSystem(sk, b.values));
+    const purposes = purposesOfSkill(sk);
+    if (purposes.includes("script-plan") || purposes.includes("segment-authoring")) {
+      const detail=buildSkillSystemDetailed(sk,b.values,{purpose:'script-plan',budgetChars:remaining,availableSkills:skills.skills});
+      const withoutRefs=buildSkillSystemDetailed(sk,b.values,{budgetChars:0}).system;
+      remaining=Math.max(0,remaining-(detail.system.length-withoutRefs.length));out.push(detail.system);
+    }
   }
   return out.join("\n\n");
 }
@@ -76,6 +80,9 @@ export type RoutedSkill = {
   skillName: string;
   /** 职能（3.3 §7：生成栈只允许一个主 compile-*，拆分类不进） */
   purpose: SkillPurpose;
+  usedReferences: string[];
+  omittedReferences: Array<{name:string;reason:string}>;
+  warnings: string[];
 };
 
 /**
@@ -88,19 +95,26 @@ export function routeSkillBindings(
   project: DirectorProject,
   ctx: SkillRouteCtx,
   contexts?: string[],
-  opts: { excludePlanning?: boolean } = {},
+  opts: { excludePlanning?: boolean; mode?:string; purpose?:SkillPurpose } = {},
 ): RoutedSkill[] {
   const skills = useSkills.getState();
   const out: RoutedSkill[] = [];
+  let remaining=SKILL_REFERENCE_BUDGET_CHARS;
   for (const b of project.skillBindings ?? []) {
     if (!b.enabled) continue;
     if (!bindingMatchesRoute(b, ctx)) continue;
     const sk = skills.getById(b.skillId);
     if (!sk || !sk.enabled) continue;
     if (contexts?.length && !sk.contexts.some((c) => contexts.includes(c))) continue;
-    const purpose = purposeOfSkill(sk);
+    const purposes=purposesOfSkill(sk);
+    const purpose=opts.purpose?purposes.find(p=>p===opts.purpose):opts.excludePlanning?purposes.find(p=>p==='segment-authoring'||p==='compile-video-prompt'||p==='compile-image-prompt'):purposeOfSkill(sk);
+    if(!purpose)continue;
     if (opts.excludePlanning && (purpose === "script-plan" || purpose === "project-package" || purpose === "validate")) continue;
-    out.push({ binding: b, system: buildSkillSystem(sk, b.values), skillName: sk.name, purpose });
+    const inferredMode=/ref2va|r2v|多参考/i.test(`${ctx.templateName??''} ${ctx.model??''}`)?'Ref2VA':undefined;
+    const detail=buildSkillSystemDetailed(sk,b.values,{mode:opts.mode??inferredMode,purpose,availableSkills:skills.skills,budgetChars:remaining});
+    const withoutRefs=buildSkillSystemDetailed(sk,b.values,{budgetChars:0}).system;
+    remaining=Math.max(0,remaining-(detail.system.length-withoutRefs.length));
+    out.push({ binding: b, system:detail.system,skillName: sk.name,purpose,usedReferences:detail.usedReferences,omittedReferences:detail.omittedReferences,warnings:detail.warnings });
   }
   return out;
 }
@@ -117,7 +131,10 @@ export function routeCtxOfRecipe(
   void project; // 保留签名占位：调用方习惯传 project（配方解析在各自队列里已有，避免重复实现）
   if (recipe?.engine === "comfy") {
     const tpl = recipe.templateId ? useComfy.getState().templates.find((t) => t.id === recipe.templateId) : undefined;
-    return { engine: "local", templateName: tpl?.name ?? recipe.name, model: recipe.templateId };
+    const nodes=tpl?Object.values(tpl.workflow):[];
+    const h3=nodes.some(n=>/MiniMaxH3/i.test(n.class_type));
+    const ref2va=nodes.some(n=>/MiniMaxH3ReferenceToVideo/i.test(n.class_type));
+    return { engine: "local", templateName: tpl?.name ?? recipe.name, model: h3?`${recipe.templateId??''} MiniMax H3${ref2va?' Ref2VA':''}`:recipe.templateId };
   }
   const key = recipe?.providerModelKey ?? fallbackModelKey ?? "";
   return { engine: "remote", model: key.split("::").pop() || key };

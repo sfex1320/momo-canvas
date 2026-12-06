@@ -36,8 +36,9 @@ import {
   imageFamily,
   grsaiGptRoute,
   transparentBackgroundSupport,
-  imageNegativeSupport,
-  imageSeedSupport,
+  imageGenerationSupport,
+  videoGenerationSupport,
+  audioVoiceSupport,
   type ImageFamily,
 } from "../../core/modelMeta";
 import { ModelPicker } from "../../ui/ModelPicker";
@@ -53,6 +54,8 @@ import { GenPromptBar } from "./GenPromptBar";
 import { useGenPref, type GenTierPreset } from "../../core/stores/genPrefStore";
 import { Thumb } from "../../ui/Thumb";
 import { SVG_REFERENCE_ERROR } from "../../core/gptImageOptions";
+import { InfoTip } from "../../ui/InfoTip";
+import { hiddenImageParameterNotice } from "./generationParameterNotice";
 import { GptImage26Controls } from "../../ui/GptImage26Controls";
 import { imageTierToParams, TIER_DESC, TIER_LABEL, videoTierToParams } from "../../core/tierMap";
 import { imageMultiplicityPatch, imageTierControl } from "../../core/imageTierControls";
@@ -204,8 +207,14 @@ function HistoryButton({ selId }: { selId: string }) {
   );
   if (!history?.length) return null;
   const apply = (e: GenHistoryEntry) => {
+    const live = useBoard.getState().nodes.find(node => node.id === selId)?.data as ImageGenData | undefined;
+    if (live?.workbenchRemote || live?.workbenchDelivery && !live.workbenchDelivery.delivered) {
+      toast("请先在结果区处理未完成的生成或入库", "info");
+      return;
+    }
     // 还原那一次的结果与参数（含 seed），bumpRev 让下游感知内容已变（脏标记触发重算）
-    useBoard.getState().updateData(selId, { status: "done", error: undefined, results: e.results, picked: 0, resultDiagnostics: undefined, ...e.params }, { bumpRev: true });
+    useBoard.getState().updateData(selId, { status: "done", error: undefined, results: e.results, picked: 0, resultDiagnostics: undefined,
+      ...(live?.workbenchDelivery ? { workbenchDelivery: undefined } : {}), ...e.params }, { bumpRev: true });
     setOpen(false);
     toast(`已回退到 ${new Date(e.ts).toLocaleString()} 的结果与参数`, "ok");
   };
@@ -615,7 +624,7 @@ function chipAr(ratio: string): ReactNode {
 }
 
 function qualityNoticeForKey(key?: string) {
-  try { return imageQualityNotice(resolveModelCard("image", key), useSettings.getState().settings.customProtocols ?? []); }
+  try { return imageQualityNotice(grsaiGptRoute(resolveModelCard("image", key)), useSettings.getState().settings.customProtocols ?? []); }
   catch { return undefined; }
 }
 
@@ -645,8 +654,8 @@ export function GenConfigPanel() {
   const isCodex = imageCard?.protocol === "codex";
   // 与执行层一致：Grsai 的 GPT 线路先转换成 OpenAI 协议再判断 2.6 能力。
   const image26Card = imageCard ? grsaiGptRoute(imageCard) : undefined;
-  const negativeSupport = image26Card ? imageNegativeSupport(image26Card) : { supported: false, reason: "请先选择模型" };
-  const seedSupport = image26Card ? imageSeedSupport(image26Card) : { supported: false, reason: "请先选择模型" };
+  const parameterSupport = image26Card ? imageGenerationSupport(image26Card, protocols) : { seed: true, negative: true, aspect: true, resolution: true, size: true };
+  const hiddenNotice = d ? hiddenImageParameterNotice(d, imageCard, protocols) : "";
   const image26 = image26Card ? gptImage26Features(image26Card) : undefined;
   const isSvg = d?.outputFormat === "svg" && image26?.svg === true;
   const outputBlocksTransparency = (d?.outputFormat === "gif" && image26?.gif) || isSvg;
@@ -672,7 +681,7 @@ export function GenConfigPanel() {
   const maxN = isCodex?1:familyMaxCount(family);
   // remember 由 updateData 统一挂钩，panel 只负责写节点数据
   const patch = (p: Partial<ImageGenData>) => upd(selId, p);
-  const transparentControl = (
+  const transparentControl = (!imageCard || transparentSupport.supported) ? (
     <div className="gp-sec-title">
       <label className="gd-chip" title={outputBlocksTransparency ? `${d.outputFormat === "gif" ? "GIF" : "SVG"} 不支持透明背景` : transparentSupport.reason ?? "请求透明 PNG；结果会检查透明像素"}>
         <IcLayers size={14} />
@@ -681,7 +690,7 @@ export function GenConfigPanel() {
       </label>
       {outputBlocksTransparency ? <span className="gp-hint" role="status">{d.outputFormat === "gif" ? "GIF" : "SVG"} 不支持透明背景</span> : d.background && !transparentSupport.supported ? <span className="gp-hint" role="status">当前模型不支持，运行会报错</span> : null}
     </div>
-  );
+  ) : null;
   const setWH = (w: number, h: number, ratio?: string) => patch({ width: w, height: h, aspect: ratio, size: "default" });
 
   /* --- GPT Image：比例 × 分辨率档 → 实际宽高 --- */
@@ -708,7 +717,7 @@ export function GenConfigPanel() {
   };
 
   const ratioNow = d.aspect ?? (family === "gpt" && d.width && d.height ? `${d.width}:${d.height}` : "auto");
-  const paramLabel =
+  const paramLabel = !parameterSupport.aspect && !parameterSupport.resolution && !parameterSupport.size ? '参数' :
     family === "banana"
       ? `${ratioNow === "auto" ? "自动" : ratioNow} · ${d.resolution ?? "1K"}`
       : family === "gpt"
@@ -732,15 +741,16 @@ export function GenConfigPanel() {
             <ParamsPop icon={chipAr(ratioNow)} label={paramLabel} layerClassName="image-params-pop">
               {family === "banana" ? (
                 <>
+                  {parameterSupport.aspect ? <>
                   <div className="gp-sec-title">
-                    宽高比<span className="gp-hint">自动 = 有参考图时取第一张图的比例，否则由模型决定</span>
+                    宽高比<InfoTip label="自动比例说明">有参考图时取首图比例，否则使用当前通道默认比例。</InfoTip>
                   </div>
                   <div className="gp-grid ratios">
                     {BANANA_ASPECTS.map((a) => (
                       <button
                         key={a}
                         className={`gp-cell ${(d.aspect ?? "auto") === a ? "on" : ""}`}
-                        title={a === "auto" ? "自动：有参考图时取第一张图的比例，没有参考图时由模型决定" : undefined}
+                        title={a === "auto" ? "自动：有参考图时取第一张图的比例，没有参考图时使用当前通道默认比例" : undefined}
                         onClick={() => patch({ aspect: a })}
                       >
                         <ArIcon ratio={a} />
@@ -748,6 +758,8 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div>
+                  </> : null}
+                  {parameterSupport.resolution ? <>
                   <div className="gp-sec-title">分辨率</div>
                   <div className="gp-seg">
                     {BANANA_SIZES.map((r) => (
@@ -756,9 +768,11 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div>
+                  </> : null}
                 </>
               ) : family === "gpt" ? (
                 <>
+                  {parameterSupport.aspect ? <>
                   <div className="gp-sec-title">
                     画面比例
                   </div>
@@ -778,6 +792,8 @@ export function GenConfigPanel() {
                       自动
                     </button>
                   </div>
+                  </> : null}
+                  {parameterSupport.resolution ? <>
                   <div className="gp-sec-title">像素档位</div>
                   <div className="gp-seg gp-pixel-tiers">
                     {GPT_TIERS.map((t) => (
@@ -792,18 +808,23 @@ export function GenConfigPanel() {
                       </button>
                     ))}
                   </div>
+                  </> : null}
+                  {parameterSupport.size ?
                   <div className="gp-size-summary"><span>尺寸设置</span><b>{autoSize?autoLabel:`${d.width} × ${d.height}`}</b><span>{autoSize?'跟随第一张参考图':'像素'}</span></div>
-                  <div className="gp-foot">自动按首图原尺寸请求；选择像素档位后保持首图比例。超清约 829 万像素，实际结果受模型支持范围限制。</div>
-                  <div className="gp-sec-title">生成质量<span className="gp-hint">{imageControl.notice || qualityNoticeForKey(d.modelId) || gptImageVariant(d.modelId ?? models.defaults.image) || "质量与像素尺寸分别设置"}</span></div>
-                  {!imageControl.notice ? <div className="gp-seg">
+                  : null}
+                  {!qualityNoticeForKey(d.modelId) ? <>
+                  <div className="gp-sec-title">生成质量<span className="gp-hint">{gptImageVariant(d.modelId ?? models.defaults.image) || "质量与像素尺寸分别设置"}</span></div>
+                  <div className="gp-seg">
                     {gptQualities(d.modelId ?? models.defaults.image).map((q) => (
                       <button key={q.value} className={(d.quality ?? "auto") === q.value ? "on" : ""} onClick={() => patch({ quality: q.value })}>
                         {q.label}
                       </button>
                     ))}
-                  </div> : null}
+                  </div>
+                  </> : null}
                   <GptImage26Controls key={selId} data={d} card={image26Card} patch={patch} hasReferenceImages={refCount > 0} />
                   {transparentControl}
+                  {parameterSupport.size ?
                   <details className="gp-custom-size">
                   <summary>自定义尺寸<span>{!d.aspect&&d.width&&d.height?"使用中":"手动调整宽高或比例"}</span><IcChevronD size={13}/></summary>
                   <div className="gp-foot">边长为 16 的倍数，最长 3840；总像素不超过 829 万。</div>
@@ -840,11 +861,12 @@ export function GenConfigPanel() {
                     </label>
                   </div>
                   </details>
+                  : null}
                 </>
-              ) : (
+              ) : parameterSupport.size ? (
                 <>
                   <div className="gp-sec-title">
-                    预设尺寸<span className="gp-hint">自定义宽高或选预设</span>
+                    预设尺寸
                   </div>
                   <div className="gp-grid">
                     {familyPresets(family).map((p) => {
@@ -895,15 +917,16 @@ export function GenConfigPanel() {
                     </label>
                   </div>
                 </>
-              )}
+              ) : null}
               {family !== "gpt" ? <GptImage26Controls key={selId} data={d} card={image26Card} patch={patch} hasReferenceImages={refCount > 0} /> : null}
               {family !== "gpt" && (transparentSupport.supported || d.background) ? transparentControl : null}
+              <div className="gp-param-pair">
               {refCount > 0 ? (
-                <>
+                <div className="gp-param-field">
                   <div className="gp-sec-title">
-                    创意度
+                    创意度<InfoTip label="创意度说明">低：忠于参考图微调；高：大胆重新演绎。</InfoTip>
                     <span className="gp-hint">
-                      {d.creativity ?? 50} · {creativityLabel(d.creativity ?? 50)}（低 = 忠于参考图微调；高 = 大胆重新演绎）
+                      {d.creativity ?? 50} · {creativityLabel(d.creativity ?? 50)}
                     </span>
                   </div>
                   <input style={{backgroundSize: `${Math.max(0, Math.min(100, (Number(d.creativity ?? 50) - Number(0)) / (Number(100) - Number(0) || 1) * 100))}% var(--sp-1), 100% var(--sp-1)`}}
@@ -915,51 +938,49 @@ export function GenConfigPanel() {
                     value={d.creativity ?? 50}
                     onChange={(e) => patch({ creativity: +e.target.value })}
                   />
-                </>
+                </div>
               ) : null}
+              {parameterSupport.seed ? <div className="gp-param-field">
               <div className="gp-sec-title">
                 随机种子
-                <span className="gp-hint">留空随机，仅支持的模型生效</span>
               </div>
               <div className="gp-seed">
                 <NumberInput
                   className="input nodrag"
                   type="number"
                   placeholder="随机"
-                  disabled={!seedSupport.supported}
-                  title={seedSupport.reason}
                   value={d.seed ?? ""}
                   onChange={(e) => patch({ seed: e.target.value ? Number(e.target.value) : undefined })}
                 />
                 <button
                   className="btn sm nodrag"
-                  title={seedSupport.reason ?? "掷一个随机种子锁定"}
-                  disabled={!seedSupport.supported}
+                  title="掷一个随机种子锁定"
                   onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000_000) })}
                 >
                   随机
                 </button>
                 {d.seed !== undefined ? (
-                  <button className="btn sm nodrag" title={seedSupport.reason ?? "解除锁定，每次随机"} disabled={!seedSupport.supported} onClick={() => patch({ seed: undefined })}>
+                  <button className="btn sm nodrag" title="解除锁定，每次随机" onClick={() => patch({ seed: undefined })}>
                     清除
                   </button>
                 ) : null}
               </div>
-              {!seedSupport.supported ? <div className="gp-foot">{seedSupport.reason}</div> : null}
+              </div> : null}
+              </div>
+              {parameterSupport.negative ? <>
               <div className="gp-sec-title" style={{ marginTop: 8 }}>
                 负向提示词
-                <span className="gp-hint">排除不想出现的内容，仅部分模型支持</span>
+                <InfoTip label="负向提示词说明">填写不想出现在画面中的内容。</InfoTip>
               </div>
               <textarea
                 className="textarea nodrag"
                 placeholder="如：多余手指、文字水印、低质量、变形、模糊"
-                disabled={!negativeSupport.supported}
-                title={negativeSupport.reason}
                 value={d.negative ?? ""}
                 onChange={(e) => patch({ negative: e.target.value })}
                 style={{ width: "100%", minHeight: 46, fontSize: 12.5, resize: "vertical" }}
               />
-              {!negativeSupport.supported ? <div className="gp-foot">{negativeSupport.reason}</div> : null}
+              </> : null}
+              {hiddenNotice ? <div className="gp-foot gp-hidden-notice" role="status" title={hiddenNotice}>{hiddenNotice}</div> : null}
               <div className="gp-foot">
                 参考图 {refCount} 张 / 上限 {familyMaxRef(family)} 张 · {FAMILY_LABEL[family]}
               </div>
@@ -1057,6 +1078,28 @@ export function VideoConfigPanel() {
 
   if (!selId || !d || suppressed) return null;
   const meta = videoMeta(family);
+  let videoSupport = { duration: true, resolution: true, aspect: true, audio: true, lastFrame: true, referenceImages: true };
+  try {
+    const card = resolveModelCard("video", d.modelId);
+    videoSupport = videoGenerationSupport(card, protocols);
+    try {
+      const inputs = describeVideoInputCapability(card, protocols?.find(p => card.protocol === `custom:${p.id}`));
+      videoSupport.lastFrame &&= inputs.adapter.lastFrame !== "dropped";
+      videoSupport.referenceImages &&= !["first-only", "dropped"].includes(inputs.adapter.referenceImages);
+    } catch { /* 尚未解析的自定义协议保留入口。 */ }
+  } catch { /* 未选择模型时保留入口。 */ }
+  const showAudio = !!meta.audioToggle && videoSupport.audio;
+  const showTail = !!meta.tail && videoSupport.lastFrame;
+  const showReferences = (meta.maxRef ?? 0) > 0 && videoSupport.referenceImages;
+  const hiddenVideo = [
+    !videoSupport.duration && d.duration ? "时长" : "",
+    !videoSupport.resolution && d.resolution ? "分辨率" : "",
+    !videoSupport.aspect && d.aspect ? "宽高比" : "",
+    !showAudio && d.audio != null ? "生成音频" : "",
+    !showTail && d.useTail != null ? "尾帧过渡" : "",
+    !showReferences && d.refMode === "reference" ? "参考图模式" : "",
+  ].filter(Boolean);
+
   const patch = (p: Partial<VideoGenData>) => upd(selId, p);
   const dur = d.duration ?? meta.defaultDuration;
   const res = d.resolution ?? meta.defaultResolution;
@@ -1071,7 +1114,8 @@ export function VideoConfigPanel() {
         toolbar={
           <>
             <ModelPicker role="video" value={d.modelId} onChange={(v) => patch({ modelId: v })} up />
-            <ParamsPop icon={chipAr(asp)} label={`${dur}s · ${res} · ${asp === "adaptive" ? "自适应" : asp}`}>
+            <ParamsPop layerClassName="video-params-pop" icon={chipAr(asp)} label={[videoSupport.duration ? `${dur}s` : "", videoSupport.resolution ? res : "", videoSupport.aspect ? asp === "adaptive" ? "自适应" : asp : ""].filter(Boolean).join(" · ") || "参数"}>
+              {videoSupport.duration ? <>
               <div className="gp-sec-title">
                 时长（秒）<span className="gp-hint">当前 {dur}s</span>
               </div>
@@ -1112,7 +1156,8 @@ export function VideoConfigPanel() {
                   </>
                 ) : null}
               </div>
-              {!agentRunsLoaded?<small>正在核对原任务归属，暂不可更新画幅。</small>:agentOwners.length>1?<small role="alert">该节点有重复任务归属，保留原画幅等待核对。</small>:agentOwners.length===1?<AgentVideoAspectControls key={selId} run={agentOwners[0]} nodeId={selId}/>:meta.aspects.length ? (
+              </> : null}
+              {videoSupport.aspect ? <>{!agentRunsLoaded?<small>正在核对原任务归属，暂不可更新画幅。</small>:agentOwners.length>1?<small role="alert">该节点有重复任务归属，保留原画幅等待核对。</small>:agentOwners.length===1?<AgentVideoAspectControls key={selId} run={agentOwners[0]} nodeId={selId}/>:meta.aspects.length ? (
                 <>
                   <div className="gp-sec-title">宽高比</div>
                   <div className="gp-grid ratios">
@@ -1130,8 +1175,10 @@ export function VideoConfigPanel() {
                   </div>
                 </>
               ) : (
-                <p className="sec-desc" style={{ margin: "4px 0 0" }}>该家族比例由模型按首帧/内容决定，无需设置。</p>
+                null
               )}
+              </> : null}
+              {videoSupport.resolution ? <>
               <div className="gp-sec-title">分辨率</div>
               <div className="gp-seg">
                 {meta.resolutions.map((r) => (
@@ -1140,7 +1187,8 @@ export function VideoConfigPanel() {
                   </button>
                 ))}
               </div>
-              {(meta.maxRef ?? 0) > 0 && refCount > 0 ? (
+              </> : null}
+              {showReferences && refCount > 0 ? (
                 <>
                   <div className="gp-sec-title">
                     参考模式<span className="gp-hint">该家族支持角色/主体参考图模式（最多 {meta.maxRef} 张）</span>
@@ -1155,15 +1203,15 @@ export function VideoConfigPanel() {
                   </div>
                 </>
               ) : null}
-              {meta.audioToggle || meta.tail ? <div className="gp-sec-title">选项</div> : null}
+              {showAudio || showTail ? <div className="gp-sec-title">选项</div> : null}
               <div className="gp-opts">
-                {meta.audioToggle ? (
+                {showAudio ? (
                   <label className="gp-check nodrag" title="生成音频（音效/配乐，按家族映射到对应字段）">
                     <input type="checkbox" checked={d.audio ?? true} onChange={(e) => patch({ audio: e.target.checked })} />
                     生成音频
                   </label>
                 ) : null}
-                {meta.tail ? (
+                {showTail ? (
                   <label
                     className="gp-check nodrag"
                     title="接入 2 路上游图片时：第 1 路作首帧、第 2 路作尾帧（首尾帧过渡）；关闭则只用首帧"
@@ -1178,11 +1226,12 @@ export function VideoConfigPanel() {
                   </label>
                 ) : null}
               </div>
+              {hiddenVideo.length ? <div className="gp-foot gp-hidden-notice" role="status" title={`此模型不支持：${hiddenVideo.join("、")}（原值保留，不发送）`}>此模型不支持：{hiddenVideo.join("、")}（原值保留，不发送）</div> : null}
               <div className="gp-foot">
-                {inputNotice || (d.refMode === "reference" && (meta.maxRef ?? 0) > 0
+                {inputNotice || (d.refMode === "reference" && showReferences
                   ? `参考图：${refCount} 路全部作为角色/主体参考（最多 ${meta.maxRef} 张）`
-                  : `参考图：${refCount} 路（第 1 路 = 首帧${meta.tail ? " · 第 2 路 = 尾帧" : ""}）· 参考视频 / 音频接入左侧输入口`)}
-                {!inputNotice&&meta.note ? ` · ${meta.note}` : ""}
+                  : `参考图：${refCount} 路（第 1 路 = 首帧${showTail ? " · 第 2 路 = 尾帧" : ""}）· 参考视频 / 音频接入左侧输入口`)}
+                {!inputNotice && meta.note ? <InfoTip label="视频输入说明">{meta.note}</InfoTip> : null}
               </div>
             </ParamsPop>
             <TierRow kind="videoGen" videoFam={family} aspect={d.aspect} selId={selId} />
@@ -1207,6 +1256,12 @@ export function AudioConfigPanel() {
   const upd = useBoard((s) => s.updateData);
   const suppressed = useUi((s) => s.genPanelSuppressed);
   const d = node?.data as AudioGenData | undefined;
+  const audioModels = useSettings(s => s.settings.models);
+  const audioProtocols = useSettings(s => s.settings.customProtocols);
+  const showVoice = useMemo(() => {
+    try { return audioVoiceSupport(resolveModelCard("audio", d?.modelId), audioProtocols); }
+    catch { return true; }
+  }, [d?.modelId, audioModels, audioProtocols]);
   if (!selId || !d || suppressed) return null;
   const patch = (p: Partial<AudioGenData>) => upd(selId, p);
   return (
@@ -1217,13 +1272,13 @@ export function AudioConfigPanel() {
         toolbar={
           <>
             <ModelPicker role="audio" value={d.modelId} onChange={(v) => patch({ modelId: v })} up />
-            <input
+            {showVoice ? <input
               className="input gd-voice nodrag"
               placeholder="音色（如 alloy）"
-              title="openai 协议 = voice 字段（alloy/echo/nova…）；预设协议用 {{voice}} 占位"
+              title="音色名称，如 alloy、echo、nova"
               value={d.voice ?? ""}
               onChange={(e) => patch({ voice: e.target.value || undefined })}
-            />
+            /> : d.voice?.trim() ? <span className="gp-foot" role="status">此模型不支持：音色（原值保留，不发送）。</span> : null}
           </>
         }
       />
@@ -1596,6 +1651,8 @@ export function EcomConfigPanel() {
   const workMode = d.mode ?? "product";
   const tone = workMode === "h5" ? (d.h5StyleTone ?? "") : (d.styleTone ?? "");
   const n = d.sliceCount ?? 6;
+  let showSeed = true;
+  try { showSeed = imageGenerationSupport(grsaiGptRoute(resolveModelCard("image", d.imageModelId)), useSettings.getState().settings.customProtocols).seed; } catch { /* 未知模型保留入口。 */ }
 
   return (
     <div className="gen-panel">
@@ -1650,9 +1707,9 @@ export function EcomConfigPanel() {
               onChange={(e) => patch(workMode === "h5" ? { h5StyleTone: e.target.value } : { styleTone: e.target.value })}
             />
           </NodeParamsPop>
-          <NodeParamsPop icon={<IcLayers size={14} />} label={d.seed != null ? String(d.seed) : "种子"} title="随机种子" up>
+          {mode === "image" && showSeed ? <NodeParamsPop icon={<IcLayers size={14} />} label={d.seed != null ? String(d.seed) : "种子"} title="随机种子" up>
             <div className="gp-sec-title">
-              随机种子<span className="gp-hint">全片同一 seed → 色调/笔触基底一致（seedream/flux/qwen 有效）</span>
+              随机种子<InfoTip label="种子说明">同一种子有助于保持各切片色调与笔触一致。</InfoTip>
             </div>
             <div className="ecom-seed-row">
               <NumberInput
@@ -1667,7 +1724,7 @@ export function EcomConfigPanel() {
                 清空
               </button>
             </div>
-          </NodeParamsPop>
+          </NodeParamsPop> : mode === "image" && d.seed != null ? <span className="gp-foot" role="status">此模型不支持：随机种子（原值保留，不发送）。</span> : null}
           <NodeParamsPop
             icon={<IcText size={14} />}
             label="文案"

@@ -10,6 +10,7 @@
  * 公网请求按服务商出口选择；“跟随全局”继续由 network.directAll 决定。
  */
 import { isTauri, errMsg } from "../utils.ts";
+import { isWebCloudApp } from "../../platform/env";
 import { redactSecrets, sanitizeBody, shouldSkipLog, useRunLog } from "../stores/logStore.ts";
 import { useSettings } from "../stores/settingsStore";
 import { normalizeProxyEndpoint } from "../proxyEndpoint";
@@ -216,7 +217,9 @@ export async function xfetch(
   opts?: RouteOptions & { timeoutMs?: number | null; dispatchGuard?:RemoteDispatchGuard; /** 敏感本机观察只记状态/耗时，不读取或克隆正文。 */ metadataOnly?: boolean; /** 仅媒体GET/HEAD显式保留非Latin-1响应头原字节。 */ byteSafeResponseHeaders?: boolean },
 ): Promise<Response> {
   const started = performance.now();
-  let route = resolveRoute(input, opts);
+  const gateway = isWebCloudApp ? await import("../../platform/aiGateway") : undefined;
+  const cloud = gateway?.resolveCloudRequest(input, init);
+  let route: ResolvedRoute = cloud ? { kind: "direct", label: "云端工作区" } : resolveRoute(input, opts);
   const serverRoute = route.kind === "server";
   const timeoutMs = opts?.timeoutMs === null ? null : (opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   let timedOut = false;
@@ -239,6 +242,11 @@ export async function xfetch(
   }
   const dispatch=()=>{signal?.throwIfAborted();if(timeoutMs!=null&&performance.now()-started>=timeoutMs){timedOut=true;throw Error('远程本镜提交前原请求等待已到期');}opts!.dispatchGuard!.assertDispatch();opts!.dispatchGuard!.onDispatch();};
   try {
+    if (gateway && cloud) {
+      if (opts?.dispatchGuard) { await opts.dispatchGuard.beforeDispatch(); dispatch(); }
+      signal?.throwIfAborted();
+      return await gateway.fetchCloudRequest(cloud, signal);
+    }
     if (route.error) throw new Error(route.error);
     signal?.throwIfAborted();
     if (serverRoute) route = { ...route, ...await (opts?.coreTest ? ensureProxyCore(opts.coreTest) : serverRouteFor()) };
@@ -285,6 +293,10 @@ export async function xfetch(
     report(input, init, started, resp, undefined, opts?.metadataOnly, route.label);
     return resp;
   } catch (e) {
+    if (cloud) {
+      if (timedOut) throw new Error("云端请求超时，请稍后查看任务状态。");
+      throw e;
+    }
     // 超时要抛中文错误：裸的 AbortError 会被上层当成「用户主动停止」静默恢复待机，节点永远查不到病因
     if (timedOut) e = new Error(`请求超时（达到本机 ${Math.round(timeoutMs! / 1000)} 秒等待上限，尚未收到响应头）：${redactSecrets(String(input)).slice(0, 120)}。服务端可能仍在处理，请先检查任务状态`);
     // 保留主动取消的 AbortError，避免把停止操作当作可重试的网络失败。

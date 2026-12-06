@@ -47,7 +47,8 @@ async function rpc(
     ...(server.headers ?? {}),
     ...(s.sessionId ? { "mcp-session-id": s.sessionId } : {}),
   };
-  const res = await xfetch(server.url, { method: "POST", headers, body: JSON.stringify(body),signal:opts?.signal });
+  const res = await xfetch(server.url, { method: "POST", headers, body: JSON.stringify(body), signal: opts?.signal,
+    ...(server.localHost ? { redirect: "error", credentials: "omit" } : {}) }, server.localHost ? { metadataOnly: true } : undefined);
   const sid = res.headers.get("mcp-session-id");
   if (sid) s.sessionId = sid;
   sessions.set(server.id, s);

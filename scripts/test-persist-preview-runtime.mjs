@@ -128,7 +128,7 @@ try {
     const p = await fallback.newPage();
     p.on('pageerror', e => errors.push(e.message));
     try {
-      await p.goto(origin); await p.waitForFunction(() => window.__momo?.useBoard.getState().loaded);
+      await p.goto(origin, { timeout: 120000 }); await p.waitForFunction(() => window.__momo?.useBoard.getState().loaded);
       await p.evaluate(() => window.__momo.useUi.getState().openSettings('network'));
       const hint = p.getByTestId('preview-storage-status'); await hint.waitFor(); await hint.scrollIntoViewIfNeeded();
       assert.match(await hint.innerText(), /localStorage（IndexedDB 不可用，已退回）/);

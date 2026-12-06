@@ -1,0 +1,18 @@
+.vr-simple-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  align-items: center;
+}
+.vr-step-content .vr-simple-switches label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: .4rem;
+  cursor: pointer;
+}
+.vr-simple-switches input[type=checkbox] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}

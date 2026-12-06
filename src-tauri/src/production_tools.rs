@@ -1,7 +1,7 @@
 //! 本地分割与 ICC 印刷导出。固定脚本、JSON 标准输入、限时和取消，禁止命令拼接。
 use serde_json::Value;
 use std::{collections::HashMap, io::{Read,Write}, path::PathBuf, process::{Command,Stdio}, sync::{Mutex,OnceLock,Arc,atomic::{AtomicBool,Ordering}}, time::{Duration,Instant}};
-fn tasks()-> &'static Mutex<HashMap<String,Arc<AtomicBool>>> { static T:OnceLock<Mutex<HashMap<String,Arc<AtomicBool>>>>=OnceLock::new();T.get_or_init(||Mutex::new(HashMap::new())) }
+pub(super) fn tasks()-> &'static Mutex<HashMap<String,Arc<AtomicBool>>> { static T:OnceLock<Mutex<HashMap<String,Arc<AtomicBool>>>>=OnceLock::new();T.get_or_init(||Mutex::new(HashMap::new())) }
 #[tauri::command]
 pub fn production_cancel(task_id:String) { if let Some(flag)=tasks().lock().unwrap().get(&task_id){flag.store(true,Ordering::SeqCst);} }
 #[tauri::command]
@@ -41,9 +41,16 @@ fn run_python(path:&str,mut request:Value,flag:&AtomicBool)->Result<Value,String
       request["scratch"]=Value::String(folder.to_string_lossy().into_owned());Some(Scratch(folder))
     } else {None};
     let script=format!("{}\n{}",include_str!("poster_masks.py"),include_str!("production_tools.py"));
+    run_fixed_script(path,request,flag,&script,false)
+}
+
+pub(super) fn run_fixed_script(path:&str,request:Value,flag:&AtomicBool,script:&str,offline:bool)->Result<Value,String>{
+    if flag.load(Ordering::SeqCst){return Err("任务已停止".into());}
     // 固定脚本经标准输入送入，避免 Windows 命令行长度限制；用户请求不作为代码执行。
     let bootstrap="import sys,json,contextlib\np=json.load(sys.stdin)\ntry:\n with contextlib.redirect_stdout(sys.stderr):\n  ns={'__name__':'momo_production'};exec(p['script'],ns);r=ns['run'](p['request'])\n print(json.dumps(r,ensure_ascii=True))\nexcept Exception as e:\n print(json.dumps({'error':str(e)},ensure_ascii=True));sys.exit(1)";
-    let mut cmd=Command::new(path);cmd.env("PYTHONUTF8","1").env("PYTHONIOENCODING","utf-8").args(["-c",bootstrap]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut cmd=Command::new(path);
+    if offline {cmd.args(["-I","-B","-X","utf8"]).env("HF_HUB_OFFLINE","1").env("TRANSFORMERS_OFFLINE","1").env("CUDA_VISIBLE_DEVICES","");}
+    cmd.env("PYTHONUTF8","1").env("PYTHONIOENCODING","utf-8").args(["-c",bootstrap]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
     let mut child=cmd.spawn().map_err(|e|format!("Python 启动失败：{e}"))?;
     let mut stdin=child.stdin.take().unwrap();let bytes=serde_json::to_vec(&serde_json::json!({"request":request,"script":script})).map_err(|e|e.to_string())?;

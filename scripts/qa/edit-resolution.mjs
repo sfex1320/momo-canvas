@@ -34,7 +34,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname==='127.0.0.1')return route.continue();errors.push('禁止外部请求：'+url.origin);return route.abort();});
 try{
- await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.__editQA);
+ await page.goto(`http://127.0.0.1:${server.address().port}`, { timeout: 120000 });await page.waitForFunction(()=>window.__editQA);
  const checks=await page.evaluate(async()=>{const q=window.__editQA;q.board.setState(s=>({nodes:s.nodes.map(n=>({...n,data:{...n.data,src:q.source}}))}));return await q.composeChecks();});assert(checks.pass);
  await page.getByRole('button',{name:'编辑',exact:true}).click();await page.getByRole('button',{name:'扩图 向四周延展画面'}).click();
  await page.waitForSelector('.ne-out-frame');

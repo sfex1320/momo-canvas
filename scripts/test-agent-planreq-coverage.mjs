@@ -21,7 +21,15 @@ await check('唯一源图不能被另一个输入替代', () => assert.throws(()
 await check('指明第二张图片时须匹配其来源', () => { const extra = { requirementImageNodeIds: [source, 'second'], imageNodeIds: [source, 'second'], imageSizes: { ...base.imageSizes, second: { w: 600, h: 600 } }, userText: '第二张图片只用本地放大到4K' }; assert.throws(() => validate([enhance], extra), /enhanceLocal.*second/s); assert.doesNotThrow(() => validate([{ ...enhance, inputs: ['second'] }], extra)); });
 await check('用户只用本地放大时不能换为矢量、SeedVR2或付费模型', () => { for (const engine of ['vector', 'seedvr', 'model']) assert.throws(() => validate([{ ...enhance, data: { engine, target: '4k' } }], { seedvr: { available: true } }), /本地|engine.*local/s); });
 await check('未要求本地方式时仍可使用已有矢量放大', () => assert.doesNotThrow(() => validate([{ ...enhance, data: { engine: 'vector', target: '4k' } }], { userText: '把图片放大到4K' })));
-await check('否定本地方式不会反过来要求改用本地', () => assert.doesNotThrow(() => validate([{ ...enhance, data: { engine: 'seedvr', target: '4k' } }], { userText: '不要用本地放大，用SeedVR2把图片放大到4K', seedvr: { available: true } })));
+await check('VOSR原话要求不能用本地结果覆盖，条目简写仍保留指定方式', () => {
+  const userText = '把原图用 VOSR 2.0 本地超分放大到4K';
+  assert.throws(() => validate([enhance], { userText, vosr: { available: true } }), /VOSR.*engine.*vosr/);
+  assert.doesNotThrow(() => validate([{ ...enhance, data: { engine: 'vosr', target: '4k' } }], { userText, vosr: { available: true } }));
+  const run = completed(); Object.assign(run, { goal: userText, questions: [] });
+  assert.equal(mod.exports.agentEnhanceDeliverableRequirements(run, { kind: 'image', sourceText: '原图放大到4K' })[0].engine, 'vosr');
+});
+await check('否定本地方式不会反过来要求改用本地', () => assert.doesNotThrow(() => validate([{ ...enhance, data: { engine: 'vosr', target: '4k' } }], { userText: '不要用本地放大，用VOSR把图片放大到4K', vosr: { available: true } })));
+await check('明确请求已下架图片方式也不静默换方式', () => assert.throws(() => validate([{ ...enhance, data: { engine: 'seedvr', target: '4k' } }], { userText: '用SeedVR2把图片放大到4K', seedvr: { available: true } }), /已下架.*vosr.*local/));
 await check('历史模式仍能读取原crop计划', () => assert.doesNotThrow(() => validate([task('imageEdit', { operation: 'crop', aspect: '1:1' })], { mode: 'historical' })));
 await check('没有放大目标的裁剪计划保持可用', () => assert.doesNotThrow(() => validate([task('imageEdit', { operation: 'crop', aspect: '1:1' })], { userText: '把图片裁成正方形' })));
 await check('明确否定放大时不要求新增放大任务', () => { for (const prefix of ['不', '不要', '不用', '无需', '禁止', '不得', '避免', '别']) assert.doesNotThrow(() => validate([task('imageEdit', { operation: 'crop', aspect: '1:1' })], { userText: `${prefix}放大到4K，仅裁剪图片` }), prefix); });

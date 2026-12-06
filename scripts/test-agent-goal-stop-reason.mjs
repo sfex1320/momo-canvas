@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isolateLocalGoalTemplates } from './qa/agent-test-support.mjs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite/package.json'))('esbuild');
@@ -11,7 +12,7 @@ const mocks={
  goalPlan:'export const appendAgentGoalPlan=()=>[],freezeAgentGoalManifest=()=>[],verifyAgentGoalCompletion=()=>({ok:true});',reusedAssetEvidence:'export const bindReusedAssetReceipt=()=>{};',
  goalPreflight:'export const agentGoalReceiptHasPendingResult=(r,x)=>x.status==="unknown",agentGoalToolReceiptHasPendingResult=()=>false;',goalReadOutput:'export const assertAgentGoalReadOutputArgs=()=>{};',goalReworkEligibility:'export const agentGoalReworkEligible=()=>true;',executionScope:'export const agentAutomaticBatchScope=()=>({execution:[]});'
 };
-const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[resolve('src/core/agentRuntime/goalSupervisor.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'边界桩',setup(b){b.onResolve({filter:/^\./},a=>{const name=a.path.split('/').pop();if(mocks[name])return{path:name,namespace:'stub'};});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
+const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[resolve('src/core/agentRuntime/goalSupervisor.ts')],bundle:true,platform:'node',format:'cjs',write:false,plugins:[{name:'边界桩',setup(b){isolateLocalGoalTemplates(b);b.onResolve({filter:/^\./},a=>{const name=a.path.split('/').pop();if(mocks[name])return{path:name,namespace:'stub'};});b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:mocks[a.path],loader:'js'}));}}]});
 const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);let passed=0,failed=0;
 async function check(name,expected,setup){
  const c=new AbortController(),run={id:'run',revision:1,status:'paused',events:[],questions:[],tasks:[],planningCalls:0,limits:{maxCalls:10,maxCost:10,timeoutMs:1000,allowUnknownCost:false},goalSupervisor:{enabled:true,phase:'ready',round:0,maxRounds:5,receipts:[],toolReceipts:[],modelKey:'model',modelsSignature:'sig',manifestFrozen:true}};

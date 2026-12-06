@@ -15,49 +15,31 @@ import { importPromptSegments, structuredSplit } from "../directorEngine";
 import { createScriptDoc, inspectionSummary, structuredToScenes, matchZhCounterpartDoc, type ScriptInspection } from "../scriptInspect";
 import type { ComfySemantic, DirectorAudioKind, DirectorAudioTrack, DirectorSegment } from "../types";
 
-export type DroppedEntry = { file: File; rel: string };
+import { droppedFileEntries, type DroppedEntry } from "./dropFiles";
+export type { DroppedEntry } from "./dropFiles";
+export const entriesFromDataTransfer = droppedFileEntries;
+
+export function bindDroppedReferences(projectId:string, ids:readonly string[]){
+  const director=useDirector.getState(),project=director.getById(projectId);
+  if(!project)return {recognized:0,added:0};
+  const slots=project.globalSlots??[],seen=new Set(slots.flatMap(slot=>slot.assetIds));
+  const assets=useAssets.getState().items;
+  const additions:typeof slots=[];
+  let recognized=0;
+  for(const id of new Set(ids)){
+    const item=assets.find(a=>a.id===id&&!a.deletedAt);
+    if(!item || (item.kind!=="image"&&item.kind!=="audio"&&item.kind!=="video"))continue;
+    recognized++;
+    if(seen.has(id))continue;
+    additions.push({semantic:item.kind==="image"?"referenceImage":item.kind==="video"?"referenceVideo":"referenceAudio",assetIds:[id],auto:false});
+  }
+  if(additions.length)director.updateProject(projectId,{globalSlots:[...slots,...additions]});
+  return {recognized,added:additions.length};
+}
+
 
 const MEDIA_RE = /\.(png|jpe?g|webp|gif|bmp|mp4|mov|webm|mkv|m4v|mp3|wav|m4a|ogg|flac|aac|opus)$/i;
 const SCRIPT_RE = /\.(md|txt|json)$/i;
-
-/** 拖拽条目枚举：优先 webkitGetAsEntry（支持整个文件夹），逐层递归展开相对路径。
- *  注意必须先同步取完 entry/file——拖拽事件结束后 DataTransferItem 会失效。 */
-export async function entriesFromDataTransfer(dt: DataTransfer): Promise<DroppedEntry[] | null> {
-  if ([...dt.types].some((t) => t.startsWith("momo/"))) return null; // 应用内部拖拽（节点/资产 chip）
-  const items = [...(dt.items ?? [])];
-  if (!items.some((i) => i.kind === "file") && !dt.files?.length) return null;
-  const grabbed = items
-    .filter((i) => i.kind === "file")
-    .map((i) => ({ entry: i.webkitGetAsEntry?.() ?? null, file: i.getAsFile() }));
-  const out: DroppedEntry[] = [];
-  const fileOf = (e: FileSystemFileEntry) => new Promise<File | null>((res) => e.file((f) => res(f), () => res(null)));
-  const readDir = async (dir: FileSystemDirectoryEntry, base: string): Promise<void> => {
-    const reader = dir.createReader();
-    for (;;) {
-      // readEntries 每批最多返回约 100 条，读到空数组才是目录末尾
-      const batch = await new Promise<FileSystemEntry[]>((res) => reader.readEntries((es) => res(es), () => res([])));
-      if (!batch.length) break;
-      for (const e of batch) {
-        if (e.isFile) {
-          const f = await fileOf(e as FileSystemFileEntry);
-          if (f) out.push({ file: f, rel: base + e.name });
-        } else if (e.isDirectory) {
-          await readDir(e as FileSystemDirectoryEntry, `${base}${e.name}/`);
-        }
-      }
-    }
-  };
-  for (const { entry, file } of grabbed) {
-    if (entry?.isDirectory) await readDir(entry as FileSystemDirectoryEntry, `${entry.name}/`);
-    else if (entry?.isFile) {
-      const f = await fileOf(entry as FileSystemFileEntry);
-      if (f) out.push({ file: f, rel: entry.name });
-    } else if (file) {
-      out.push({ file, rel: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name });
-    }
-  }
-  return out.length ? out : null;
-}
 
 /** 给拖来的 File 补 webkitRelativePath，直接复用资产册的文件列表导入通道 */
 function attachRel(file: File, relPath: string): File {
@@ -119,7 +101,7 @@ const AUDIO_KIND_MATCH: Array<[RegExp, DirectorAudioKind]> = [
   [/环境|氛围|ambient/i, "ambient"],
 ];
 
-export async function importDroppedEntries(projectId: string, list: DroppedEntry[], opts?: { autoSendScripts?: boolean }): Promise<void> {
+export async function importDroppedEntries(projectId: string, list: DroppedEntry[], opts?: { autoSendScripts?: boolean; bindProjectMedia?: boolean }): Promise<"scripts"|"media"|undefined> {
   const toast = (msg: string, type?: "ok" | "err" | "info") => useUi.getState().toast(msg, type);
   if (!list.length) return;
   const relOf = (e: DroppedEntry) => e.rel.replace(/\\/g, "/");
@@ -132,7 +114,7 @@ export async function importDroppedEntries(projectId: string, list: DroppedEntry
       .filter((e) => relOf(e).startsWith(base))
       .map((e) => attachRel(e.file, relOf(e).slice(base.length)));
     await importCatalogFromFileList(projectId, members);
-    return;
+    return "media";
   }
 
   const cur = useDirector.getState().getById(projectId);
@@ -141,6 +123,7 @@ export async function importDroppedEntries(projectId: string, list: DroppedEntry
   let imported = 0;
   let failed = 0;
   let bound = 0;
+  const unassigned:string[]=[];
   const newTracks: DirectorAudioTrack[] = [];
   const slotPatch = new Map<string, DirectorSegment["slots"]>();
   const scriptItems: Array<{ body: string; insp: ScriptInspection }> = [];
@@ -171,6 +154,7 @@ export async function importDroppedEntries(projectId: string, list: DroppedEntry
 
     const segN = segmentNumberFromRel(rel);
     const target = segN && segN >= 1 && segN <= segs.length ? segs[segN - 1] : undefined;
+    if (!target && opts?.bindProjectMedia) unassigned.push(item.id);
     if (target) {
       let semantic = semanticForMediaRel(rel, item.kind === "audio" ? "audio" : item.kind === "video" ? "video" : "image");
       const slots = [...(slotPatch.get(target.id) ?? target.slots ?? [])];
@@ -223,6 +207,7 @@ export async function importDroppedEntries(projectId: string, list: DroppedEntry
     }
   }
 
+  const projectRefs=bindDroppedReferences(projectId,unassigned);
   const parts: string[] = [];
   // 剧本「自动处理」：确定性拆分（提示词包/分段脚本）且项目还没有片段 → 直接送入；完整剧本或已有片段 → 留草稿给剧本库确认
   if (scriptItems.length) {
@@ -237,8 +222,8 @@ export async function importDroppedEntries(projectId: string, list: DroppedEntry
       }
       const curNow = useDirector.getState().getById(projectId);
       if (!curNow) break;
-      if (curNow.scenes.length) {
-        parts.push(`「${insp.title ?? "剧本"}」${inspectionSummary(insp)}——项目已有片段，到剧本库选「追加拆分 / 替换并重拆」`);
+      if (curNow.scenes.length || (curNow.script?.trim() && curNow.script.trim() !== body.trim())) {
+        parts.push(`「${insp.title ?? "剧本"}」${inspectionSummary(insp)}——项目已有剧本或片段，到剧本库选「追加拆分 / 替换并重拆」`);
         continue;
       }
       const scenes = insp.kind === "prompts" ? importPromptSegments(body, 12).scenes : structuredToScenes(structuredSplit(body, 12), 12);
@@ -276,11 +261,14 @@ export async function importDroppedEntries(projectId: string, list: DroppedEntry
       parts.push(`「${insp.title ?? "剧本"}」已自动送入项目（${insp.segments.length} 段 · ${total || insp.totalSec || "?"}s${insp.globalStyle ? " · 风格已锚定" : ""}${extras.length ? " · " + extras.join("；") : ""}），到 H3 导演台开始生成`);
     }
   }
-  if (imported) parts.push(`素材 ${imported} 项入资产库${bound ? `、自动绑定 ${bound} 处分段参考` : "（文件名未带分段号，只入库不绑定）"}`);
+  if (imported) parts.push(`素材 ${imported} 项入资产库${bound ? `、自动绑定 ${bound} 处分段参考` : projectRefs.recognized ? "" : "（文件名未带分段号，只入库不绑定）"}`);
+  if(projectRefs.recognized)parts.push("项目参考 "+projectRefs.recognized+" 项");
   if (newTracks.length) parts.push(`混音轨 +${newTracks.length}`);
   if (!parts.length) {
     toast("没有可识别的资产：支持资产册目录（含 资产提示词.md）、.md/.txt 剧本、图片/视频/音频文件", "err");
     return;
   }
   toast(`拖入完成：${parts.join("；")}${failed ? `；${failed} 项失败` : ""}`, failed ? "info" : "ok");
+  return scriptItems.length?"scripts":"media";
 }
+

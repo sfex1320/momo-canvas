@@ -39,6 +39,7 @@ const mocks = {
   '../runControl': 'export const useRunTasks={getState:()=>({tasks:{}})};',
   '../canvasTask/runnerPolicy': 'export const hasCanvasNodeFlight=()=>!!globalThis.__processingQa.inFlight;',
   '../enhanceSeedvr': 'export const checkSeedvrAvailability=async()=>{const q=globalThis.__processingQa;q.checks++;if(q.checkHook)await q.checkHook();return q.available?{ok:true,models:{dit:["dit"],vae:["vae"]}}:{ok:false,message:"ComfyUI 离线"};};',
+  '../enhanceVosr': 'export const checkVosrAvailability=async({host})=>{const q=globalThis.__processingQa;q.vosrHost=host;q.vosrChecks=(q.vosrChecks??0)+1;if(q.checkHook)await q.checkHook();return q.available?{ok:true}:{ok:false,message:"VOSR 2.0 缺少插件权重"};};',
   '../agentRuntime/derivedNodeHost': 'export const assertAgentNewDerivedAvailable=async(kind)=>{const q=globalThis.__processingQa;q.envChecks=(q.envChecks??0)+1;if(kind==="imageEdit"&&q.samAvailable===false)throw Error("本机 SAM/Python 暂不可用");if(kind==="videoEnhance"&&q.videoAvailable===false)throw Error("视频放大暂不可用：ComfyUI 离线");};',
   '../runner': 'export const collectUpstream=()=>({images:["C:/input.png"],videos:["C:/video.mp4"]});export const runCanvasTaskNode=async(id)=>{const q=globalThis.__processingQa;const n=q.board.getState().nodes.find(n=>n.id===id);q.strictRuns=(q.strictRuns??0)+1;Object.assign(n.data,{status:"done",resultUrl:"C:/video-out.mp4",resultW:1280,resultH:720,report:"Agent 视频放大",productionReady:q.missingCheck?undefined:!q.badOutput});for(const fn of q.listeners)fn(q.board.getState());return {status:"done",outputs:[n.data.resultUrl]};};export const RUNNABLE_KINDS=["imageGen","videoGen","comfy","enhanceLocal","vectorize","imageEdit","videoEnhance"];export const orderedInEdges=(id,nodes,edges)=>edges.filter(e=>e.target===id);export const flowRunNodeIds=id=>globalThis.__processingQa.flowIds??[id];export const runFlow=async(id,signal,guard)=>{const q=globalThis.__processingQa;q.runs++;if(q.beforeStart)await q.beforeStart();for(const current of q.flowIds??[id]){guard.beforeNode(current);const n=q.board.getState().nodes.find(n=>n.id===current);if(q.beforeOutput)await q.beforeOutput(n,signal);if(q.failure&&n.type==="imageEdit"){Object.assign(n.data,{status:"error",error:q.failure});for(const fn of q.listeners)fn(q.board.getState());guard.afterNode(current);return false;}if(q.blocked&&n.type==="enhanceLocal"){Object.assign(n.data,{status:"idle",blockedReason:q.blocked,report:"blocked"});for(const fn of q.listeners)fn(q.board.getState());guard.afterNode(current);return false;}if(n.type==="videoEnhance"){await guard.runNode(current,async()=>{throw Error("视频节点未走完整检查")});guard.afterNode(current);continue;}Object.assign(n.data,n.type==="enhanceLocal"?{status:"done",result:"C:/large.png",resultW:3840,resultH:2160,report:"本地处理",reportDetail:"处理完成",fidelityScore:98,qualityGate:"passed",productionReady:true,timedOut:false}:n.type==="vectorize"?{status:"done",result:"C:/result.svg",svg:"<svg></svg>",resultW:800,resultH:600,pathCount:12,report:"12 条路径",qualityScore:91}: n.type==="imageEdit"?{status:"done",result:n.data.operation==="gridSplit"?"C:/cell-1.png":"C:/edited.png",results:n.data.operation==="gridSplit"?["C:/cell-1.png","C:/cell-2.png","C:/cell-3.png","C:/cell-4.png","C:/cell-5.png","C:/cell-6.png"]:["C:/edited.png"],resultW:128,resultH:64,report:"Agent 图片编辑",productionReady:!q.badOutput}: {status:"done",results:["C:/generated.png"]});for(const fn of q.listeners)fn(q.board.getState());guard.afterNode(current);if(signal.aborted)return false;}return true;};',
   '../utils': 'export const uid=()=>String(++globalThis.__processingQa.seq);export const isTauri=false;',
@@ -91,13 +92,22 @@ try {
   for (const [kind, data] of [
     ['enhanceLocal', { engine: 'local', target: { longEdge: 2048 }, contentMode: 'poster', preset: 'balanced', outputFormat: 'png' }],
     ['enhanceLocal', { engine: 'vector', target: { mode: 'print', wMm: 100, hMm: 200, dpi: 300 }, vectorColorCount: 16 }],
-    ['enhanceLocal', { engine: 'seedvr', seedvrDitModel: 'dit', target: '8k' }],
+    ['enhanceLocal', { engine: 'vosr', target: { longEdge: 2048 }, outputFormat: 'png', skinTexture: 'medium', skinTextureStrength: 0.65 }],
+    ['enhanceLocal', { engine: 'vosr', target: '4k', skinTexture: 'light', skinTextureStrength: 0 }],
+    ['enhanceLocal', { engine: 'vosr', target: '4k', skinTexture: 'off', skinTextureStrength: 1 }],
     ['vectorize', { preset: 'flat', flatColors: 24, colorMode: 'color', hierarchical: 'cutout', colorPrecision: 6, filterSpeckle: 2, pathPrecision: 3, geometry: true, quality: 'high-fidelity', exportWidthMm: 200, exportScale: 4 }],
   ]) {
     const draft = await submit(one(kind, data)); assert.equal(draft.isError, undefined, `${kind}: ${JSON.stringify(draft)}`); assert.equal(draft.structuredContent.status, 'awaiting_review');
     await m.approveLocalTask(draft.structuredContent.taskId); const done = await call('momo_task_get', { taskId: draft.structuredContent.taskId }); assert.equal(done.structuredContent.status, 'done');
     assert.deepEqual(board.nodes.at(-1).data, { ...board.nodes.at(-1).data, ...data });
   }
+  for (const engine of [undefined, 'local', 'vector', 'model']) {
+    for (const data of [{ skinTexture: 'off' }, { skinTexture: 'light' }, { skinTextureStrength: 0.8 }])
+      assert.match(await assertRejected(one('enhanceLocal', { ...(engine === undefined ? {} : { engine }), ...data })), /皮肤质感.*VOSR/);
+  }
+  for (const skinTextureStrength of [-0.1, 1.1, NaN, Infinity, '0.8', null])
+    await assertRejected(one('enhanceLocal', { engine: 'vosr', skinTextureStrength }));
+  await assertRejected(one('enhanceLocal', { engine: 'vosr', skinTexture: 'strong' }));
   for (const kind of ['enhanceLocal', 'vectorize']) {
     await assertRejected(one(kind, {}, null), `${kind} 缺少上游必须拒绝`);
     await assertRejected(one(kind, {}, 'words'), `${kind} 不能把文字当图片`);
@@ -223,26 +233,39 @@ try {
   const upstreamBlocked = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: downstream.id } });
   q.blocked = '图片不适合矢量放大，建议改用本地放大'; await m.approveLocalTask(upstreamBlocked.structuredContent.taskId); q.blocked = undefined; q.flowIds = undefined;
   assert.match((await call('momo_task_get', { taskId: upstreamBlocked.structuredContent.taskId })).structuredContent.error, /图片不适合矢量放大/, '上游筛查原因必须传回');
+  mark('VOSR 可用性与地址变化保护');
+  const vosrNode = board.nodes.find(n => n.type === 'enhanceLocal' && n.data.engine === 'vosr');
+  vosrNode.data.result = 'C:/old-vosr.png';
+  q.available = false;
+  const vosrUnavailable = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: vosrNode.id } }), beforeVosr = q.runs;
+  await m.approveLocalTask(vosrUnavailable.structuredContent.taskId);
+  const vosrFailure = (await call('momo_task_get', { taskId: vosrUnavailable.structuredContent.taskId })).structuredContent;
+  assert.equal(vosrFailure.status, 'error'); assert.match(vosrFailure.error, /VOSR 2.0 缺少插件权重/);
+  assert.equal(q.runs, beforeVosr); assert.equal(vosrNode.data.result, 'C:/old-vosr.png');
+  assert.equal(q.vosrHost, q.settings.comfy.host);
+  q.available = true;
+  const vosrReady = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: vosrNode.id } });
+  assert.match(vosrReady.structuredContent.review, /VOSR 超分/);
+  await m.approveLocalTask(vosrReady.structuredContent.taskId);
+  assert.equal((await call('momo_task_get', { taskId: vosrReady.structuredContent.taskId })).structuredContent.status, 'done');
+  const vosrChanged = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: vosrNode.id } }), beforeChangedVosr = q.runs;
+  q.checkHook = async () => { q.settings.comfy.host = 'http://127.0.0.1:1908'; };
+  await m.approveLocalTask(vosrChanged.structuredContent.taskId);
+  assert.match((await call('momo_task_get', { taskId: vosrChanged.structuredContent.taskId })).structuredContent.error, /地址已变化/);
+  assert.equal(q.runs, beforeChangedVosr);
+  q.checkHook = undefined; q.settings.comfy.host = 'http://127.0.0.1:1909';
   const paid = board.nodes.find(n => n.type === 'enhanceLocal'); paid.data.engine = 'model';
   mark('付费与 SeedVR2 保护');
   const paidRun = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: paid.id } }); assert.equal(paidRun.isError, true); assert.match(paidRun.content[0].text, /付费方式需在 MOMO 内手动运行/);
   const vector = board.nodes.find(n => n.type === 'vectorize'); q.flowIds = [paid.id, vector.id];
   const paidUpstream = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: vector.id } }); assert.equal(paidUpstream.isError, true, '付费上游不能借矢量节点运行'); q.flowIds = undefined;
-  paid.data.engine = 'seedvr'; q.available = false;
-  const seed = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: paid.id } }); const previous = q.runs;
-  await m.approveLocalTask(seed.structuredContent.taskId); const failed = (await call('momo_task_get', { taskId: seed.structuredContent.taskId })).structuredContent;
-  assert.equal(failed.status, 'error'); assert.match(failed.error, /ComfyUI 离线/); assert.equal(q.runs, previous); assert.equal(q.checks, 1);
-  q.available = true; const ready = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: paid.id } }); await m.approveLocalTask(ready.structuredContent.taskId); assert.equal((await call('momo_task_get', { taskId: ready.structuredContent.taskId })).structuredContent.status, 'done');
-  const selectedModel = paid.data.seedvrDitModel; paid.data.seedvrDitModel = 'missing';
-  const wrongModel = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: paid.id } }); const oldRuns = q.runs;
-  await m.approveLocalTask(wrongModel.structuredContent.taskId); assert.match((await call('momo_task_get', { taskId: wrongModel.structuredContent.taskId })).structuredContent.error, /模型不可用/); assert.equal(q.runs, oldRuns);
-  paid.data.seedvrDitModel = selectedModel;
-  const changedHost = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: paid.id } });
-  q.checkHook = async () => { q.settings.comfy.host = 'http://127.0.0.1:1908'; };
-  await m.approveLocalTask(changedHost.structuredContent.taskId); assert.match((await call('momo_task_get', { taskId: changedHost.structuredContent.taskId })).structuredContent.error, /地址已变化/); assert.equal(q.runs, oldRuns);
-  q.checkHook = undefined; q.settings.comfy.host = 'http://127.0.0.1:1909'; paid.data.engine = 'local';
+  paid.data.engine = 'seedvr';const previous=q.runs,previousChecks=q.checks;
+  for(const available of [false,true]){q.available=available;const seed=await call('momo_submit_task',{capability:'canvas.run_node',args:{nodeId:paid.id}});assert.equal(seed.isError,true);assert.match(seed.content[0].text,/已下架.*vosr.*local/);}
+  assert.match(await assertRejected(one('enhanceLocal',{engine:'seedvr',target:'4k'})),/已下架.*vosr.*local/);
+  assert.equal(q.runs,previous);assert.equal(q.checks,previousChecks);paid.data.engine='local';
   mark('运行输出字段不取消');
-  for (const [key, value] of Object.entries({ resultEngine: 'local', modelLocalUsed: false, hybridMaskPreview: 'data:image/png;base64,AAAA', hybridUsedLocal: false })) {
+  for (const [key, value] of Object.entries({ resultEngine: 'local', modelLocalUsed: false, hybridMaskPreview: 'data:image/png;base64,AAAA', hybridUsedLocal: false,
+    skinTextureResult: { tier: 'light', applied: false, reason: 'no-face', message: '未检测到人脸', faceCount: 0, skinPixels: 0 } })) {
     const outputRun = await call('momo_submit_task', { capability: 'canvas.run_node', args: { nodeId: paid.id } });
     q.beforeOutput = async node => { node.data[key] = value; for (const fn of listeners) fn(board); };
     await m.approveLocalTask(outputRun.structuredContent.taskId);

@@ -57,6 +57,7 @@ const q = globalThis.__editCompose = { math: api, calls: [], resolved: [], asset
 const core = path.resolve('src/core');
 const ports = new Map([
   // 本专项只执行局部重绘/扩图，人工标记边界不能误跑或拉入其原生依赖。
+  ['denoiseLocal', `export const denoiseLocal=()=>{throw Error('本合成测试不执行本地去噪');};`],
   ['agentRuntime/manualMedia', `export const recordAgentManualMark=()=>{throw Error('本合成测试不执行人工标记');};`],
   ['poster/pipeline', `export const editPoster=()=>{},latestPoster=()=>{};`],
   ['stores/localGgufStore', `export const useLocalGguf={getState:()=>({getByName:()=>undefined})};`],
@@ -66,10 +67,11 @@ const ports = new Map([
   ['stores/assetStore', `export const useAssets={getState:()=>({collect:async item=>globalThis.__editCompose.assets.push(item)})};`],
   ['imageGeneration', `export async function generateImage(card,request){globalThis.__editCompose.calls.push({card,request});return ['output'];}`],
   ['services/imageSaver', `export const autoSaveImage=async()=>'';`],
-  ['imageInfo', `export const imageDims=async src=>src==='output'?globalThis.__editCompose.output:{w:3840,h:2160};`],
+  // 绝对路径绕过当前替身，只读几何函数仍使用真实实现；图片解码保持隔离。
+  ['imageInfo', `export {mediaNodeWidth} from ${JSON.stringify(path.join(core,'imageInfo.ts'))};export const imageDims=async src=>src==='output'?globalThis.__editCompose.output:{w:3840,h:2160};`],
   ['maskCanvas', `const q=globalThis.__editCompose;export const editComposePlan=(...a)=>q.math.editComposePlan(...a),outpaintGeometry=(...a)=>q.math.outpaintGeometry(...a),gptOutpaintSize=(...a)=>q.math.gptOutpaintSize(...a);export const maskCoverage=async()=>1,composeInpaint=async()=>{q.compositions.push('inpaint');if(q.composeError)throw Error('合成测试失败');return 'inpaint-composed'},composeOutpaint=async()=>'outpaint-composed',annotateMaskOnImage=async()=>'annotated',maskToOpenAiMask=async()=>'mask',maskToMarkup=async()=>{throw Error('本合成测试不执行标注引导');},buildOutpaintCanvas=async()=>({image:'expanded',mask:'mask'});export const chromaKey=()=>{},cropByRect=()=>{},loadImg=()=>{},flattenToSolid=()=>{};`],
   ['nodeImages', `export const nodeMainImage=n=>n?.data.src;`],
-  ['utils', `export const errMsg=e=>e.message;export const uid=()=>"isolated";`],
+  ['utils', `export {errMsg,isTauri,dataUrlToBytes} from ${JSON.stringify(path.join(core,'utils.ts'))};export const uid=()=>"isolated";`],
   ['sound', `export const notifyDone=()=>{};`],
   ['markCanvas', `export const composeMarkedImage=()=>{};`],
   ['resizeMath', `export const resampleImage=()=>{},targetSize=()=>{};`],

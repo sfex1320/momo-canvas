@@ -14,6 +14,7 @@ import { inlineVectorMedia } from "./vectorRebuild/media";
 /** 模板数据清洗。keepMedia=false（存量模板/仅结构导出）丢运行结果与大图；true（含素材导出）保留 */
 export function cleanData(kind: NodeKind, data: Record<string, unknown>, keepMedia = false): Record<string, unknown> {
   const d: Record<string, unknown> = { ...data };
+  delete d.resizeOrigins;
   d.status = "idle";
   delete d.error;
   delete d.progress;
@@ -145,9 +146,18 @@ export async function parsePayload(payload: MomoflowPayload): Promise<BoardTempl
 
 /** 从已存的 BoardTemplate 组装载荷（库存模板导出用；含素材时大图脱壳进 assets） */
 export async function wrapTemplatePayload(tpl: BoardTemplate, withMedia: boolean): Promise<MomoflowPayload> {
+  tpl = { ...tpl, nodes: tpl.nodes.map(portableNode) };
   const requires = await extractRequires(tpl);
   if (!withMedia) return { app: "momo-canvas", type: "boardflow", version: 2, template: tpl, requires };
   const assets = new Map<string, string>();
   const externalized = await externalizeToMap(await inlineVectorMedia(tpl), assets);
   return { app: "momo-canvas", type: "boardflow", version: 2, template: externalized, assets: Object.fromEntries(assets), requires };
+}
+
+/** Resize receipts are private to the originating board, node and asset library. */
+export function portableNode(node: TemplateNode): TemplateNode {
+  if (!node.data?.resizeOrigins) return node;
+  const data = { ...node.data };
+  delete data.resizeOrigins;
+  return { ...node, data };
 }

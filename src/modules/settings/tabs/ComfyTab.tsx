@@ -4,7 +4,7 @@ import { errMsg } from "../../../core/utils";
 /**
  * 设置面板 · ComfyUI 页
  */
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { useSettings } from "../../../core/stores/settingsStore";
 import { useComfy, useComfyTemplates } from "../../../core/stores/comfyStore";
 import { toast, useUi } from "../../../core/stores/uiStore";
@@ -16,7 +16,10 @@ import { Switch } from "../../../ui/kit";
 import { ComfyModelLibrary } from "../ComfyModelLibrary";
 import { SetCard, SetCollapse, SetPage, SetRow } from "../SetUI";
 
+const ComfyBackgroundDrawer = lazy(() => import("../../comfy/ComfyBackgroundDrawer"));
+
 export function ComfyTab() {
+  const [monitor, setMonitor] = useState(false);
   const launcher = useComfyRuntime(s=>s.launcher);
   const selecting = useComfyRuntime(s=>s.selecting || s.launching);
   const settings = useSettings((s) => s.settings);
@@ -172,6 +175,16 @@ export function ComfyTab() {
       </SetCard>
 
       <ComfyModelLibrary />
+
+      <SetCard title="ComfyUI 后台监控">
+        <SetRow label="后台引擎">
+          <button className="btn sm" aria-expanded={monitor} onClick={() => setMonitor(!monitor)}>
+            {monitor ? "收起后台监控" : "展开后台监控"}
+          </button>
+          <button className="btn sm" onClick={() => useUi.getState().openSettings("runtimeCenter")}>本地引擎与环境</button>
+        </SetRow>
+        {monitor && <Suspense fallback={<p className="set-hint">正在加载后台监控…</p>}><ComfyBackgroundDrawer /></Suspense>}
+      </SetCard>
 
       <SetCollapse title="高级" hint="离线往返编辑目录">
         <div className="set-card">

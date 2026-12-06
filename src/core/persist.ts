@@ -3,6 +3,7 @@
  * - Tauri 环境 → tauri-plugin-store（JSON 文件存 AppData）
  * - 纯浏览器预览 → IndexedDB，不可用时 localStorage 兜底
  */
+import { isWebCloudApp, nativeWorkbenchQaProfile } from "../platform/env";
 import { isTauri } from "./utils";
 import { loadBrowserJSON, saveBrowserJSON } from "./browserStorage";
 
@@ -14,7 +15,8 @@ async function getStore(file: string): Promise<LazyStoreT> {
   let s = stores.get(file);
   if (!s) {
     const { LazyStore } = await import("@tauri-apps/plugin-store");
-    s = new LazyStore(file, { autoSave: false, defaults: {} });
+    const path = nativeWorkbenchQaProfile ? `${nativeWorkbenchQaProfile}/${file}` : file;
+    s = new LazyStore(path, { autoSave: false, defaults: {} });
     stores.set(file, s);
   }
   return s;
@@ -40,6 +42,7 @@ export async function loadJSONChecked<T>(file: string, key: string, options?: { 
       const v = await s.get<T>(key);
       return { ok: true, value: (v as T) ?? null };
     }
+    if (isWebCloudApp) return { ok: true, value: await (await import("../platform/storage")).loadCloudJSON<T>(file, key) };
     return { ok: true, value: await loadBrowserJSON<T>(file, key) };
   } catch (e) {
     console.warn("[persist] load failed", file, key, e);
@@ -62,10 +65,11 @@ export async function saveJSON(file: string, key: string, value: unknown, option
       await s.save();
       return;
     }
+    if (isWebCloudApp) return await (await import("../platform/storage")).saveCloudJSON(file, key, value);
     await saveBrowserJSON(file, key, value);
   } catch (e) {
     console.warn("[persist] save failed", file, key, e);
-    if (options?.throwOnError) throw e;
+    if (isWebCloudApp || options?.throwOnError) throw e;
   } finally {
     if (options?.release) await releaseJSONStore(file);
   }

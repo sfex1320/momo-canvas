@@ -145,7 +145,7 @@ try{
  page.on('console',message=>{if(message.type()==='error')console.error('BROWSER CONSOLE '+message.text());});
  page.on('response',response=>{if(response.status()>=400){const row={status:response.status(),url:response.url()};moduleErrors.push(row);console.error('BROWSER HTTP '+JSON.stringify(row));}});
  await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===origin||['data:','blob:'].includes(url.protocol))return route.continue();external.push(url.href);return route.abort();});
- await page.goto(origin+'/scripts/qa/svg-draw-ui.html');await page.waitForFunction(()=>window.svgUi?.ready||window.svgStartup?.error,{},{timeout:120000});
+ await page.goto(origin+'/scripts/qa/svg-draw-ui.html', { timeout: 120000 });await page.waitForFunction(()=>window.svgUi?.ready||window.svgStartup?.error,{},{timeout:120000});
  const startup=await page.evaluate(()=>window.svgStartup);if(startup?.error)throw Error('宿主启动失败（'+startup.phase+'）：'+startup.error);
 
  await check('API先确认，未确认前没有模型提交或画布节点',async()=>{

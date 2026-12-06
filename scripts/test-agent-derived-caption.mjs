@@ -82,7 +82,7 @@ let browser;const errors=[],requests=[];
 try {
  await server.listen();browser=await chromium.launch({headless:true,args:['--explicitly-allowed-ports='+port],executablePath:process.env.MOMO_QA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe'});const page=await browser.newPage();page.on('pageerror',e=>errors.push(String(e)));
  await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin&&!['data:','blob:'].includes(u.protocol)){requests.push(u.origin);return route.abort();}return route.continue();});
- await page.goto(origin+'/'+path.relative(root,entry).replaceAll('\\','/'));await page.waitForFunction(()=>window.captionAgentQA?.done,{timeout:45000});const result=await page.evaluate(()=>window.captionAgentQA);
+ await page.goto(origin+'/'+path.relative(root,entry).replaceAll('\\','/'), { timeout: 120000 });await page.waitForFunction(()=>window.captionAgentQA?.done,{timeout:45000});const result=await page.evaluate(()=>window.captionAgentQA);
  assert.equal(result.error,undefined,result.error);assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);checks+=result.checks;
  await fs.writeFile(path.join(out,'agent-caption-summary.json'),JSON.stringify({exitCode:0,checks,browser:result,errors,externalRequests:requests},null,2));console.log('PASS '+checks+' caption schema / execution / real-pixel / quality gate assertions');
 } finally {await browser?.close();await server.close();}

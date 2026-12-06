@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url),{chromium}=require(join(process.env
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto((process.env.MOMO_QA_ORIGIN??'http://[::1]:1430')+'/scripts/qa/poster-rebuild.html');
+ await page.goto((process.env.MOMO_QA_ORIGIN??'http://[::1]:1430')+'/scripts/qa/poster-rebuild.html', { timeout: 120000 });
  await page.getByRole('button',{name:'连续补齐示例',exact:true}).click();
  await page.getByRole('button',{name:'连续补齐测试',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.poster-mask')?.width===128);

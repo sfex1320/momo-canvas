@@ -11,6 +11,7 @@ import {uid} from '../../../core/utils';
 import {PopSelect} from '../../../ui/PopSelect';
 import {NumberInput} from '../../../ui/NumberInput';
 import {IcLayers} from '../../../ui/icons';
+import {ExternalDepBadge} from '../../../ui/ExternalDepBadge';
 import {PosterPlanOverlay} from '../PosterPlanOverlay';
 import {PartTextColorControl} from './PartTextColorControl';
 import {PartTextRepairStatus} from './PartTextRepairStatus';
@@ -50,7 +51,8 @@ export function PartSheetTextControls({job,item,busy,onPatch,onAction,onRedraw}:
   };
   const position=c?.texts.find(t=>t.id===positionId);
   return <section className="qe-text-controls qe-sheet-text" aria-label={`文字处理 · ${item.name}`}>
-    <h4>文字{!!residuals?.length&&<span className="qe-badge qe-residual-badge" role="status">残留文字</span>}</h4>
+    {/* 纯展示徽标：沿用本组件已有的本地 OCR / LaMa 环境检查结果，检查完成前不显示 */}
+    <h4>文字{!!residuals?.length&&<span className="qe-badge qe-residual-badge" role="status">残留文字</span>}{!available.message.startsWith('正在检查')?<ExternalDepBadge kind="python" status={available.ready?'ready':'missing'} detail={available.ready?'本地 OCR 与可选 LaMa 去字需要本机 Python（海报环境）':available.message||'本地 OCR 与可选 LaMa 去字需要本机 Python（海报环境）'}/>:null}</h4>
     <label>文字处理<PopSelect triggerIcon value={editable?'editable':'raster'} disabled={busy} options={options([['raster','保留位图（默认）'],['editable','转为可编辑文字']])} onChange={value=>onAction(()=>setPartTextMode(job,[item.id],value as 'raster'|'editable'))}/></label>
     {editable&&<>
       <p className="qe-hint">字体与颜色可逐条调整 · <PartTextRepairStatus job={job} item={item} busy={busy} onAction={onAction}/></p>

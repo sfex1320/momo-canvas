@@ -1,7 +1,8 @@
 // 实际生成请求的尺寸不能因 16 像素取整越过模型上限。
-// 运行：node --import ./scripts/ts-resolve.mjs scripts/test-gpt-size-presets.mjs
+// 运行：node scripts/test-gpt-size-presets.mjs
 import assert from 'node:assert/strict';
-import { gptSize, GPT_RATIOS, GPT_TIERS } from '../src/core/modelMeta.ts';
+import { loadAgentTestModule } from './qa/agent-test-support.mjs';
+const { gptSize, GPT_RATIOS, GPT_TIERS } = await loadAgentTestModule('src/core/modelMeta.ts');
 assert.deepEqual(gptSize('1:1', '4K'), { w: 2880, h: 2880 });
 assert.deepEqual(gptSize('16:9', '4K'), { w: 3840, h: 2160 });
 assert.deepEqual(gptSize('9:16', '4K'), { w: 2160, h: 3840 });

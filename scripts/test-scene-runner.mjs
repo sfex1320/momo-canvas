@@ -38,6 +38,8 @@ try {
     b.onResolve({filter:/.*/},async a=>{
       if(!a.importer||!realFiles.has(basename(a.importer))||a.path==='zustand')return;
       const target=resolve(dirname(a.importer),a.path.endsWith('.ts')?a.path:a.path+'.ts');
+      // 共享类型模块的运行时导出为纯值/纯函数，直接复用，避免 type import 遮蔽后续导出。
+      if(target===resolve('src/core/types.ts'))return;
       if(a.path.startsWith('.')&&realFiles.has(basename(target)))return;
       const src=await readFile(a.importer,'utf8');
       const matched=[...src.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/g)].find(m=>m[2]===a.path);

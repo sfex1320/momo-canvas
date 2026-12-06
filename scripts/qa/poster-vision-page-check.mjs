@@ -5,7 +5,7 @@ const {chromium}=require('C:/Users/96311/.cache/codex-runtimes/codex-primary-run
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- const response=await page.goto('http://[::1]:1430/docs/qa/poster-rebuild/vision-five-20260926/index.html');
+ const response=await page.goto('http://[::1]:1430/docs/qa/poster-rebuild/vision-five-20260926/index.html', { timeout: 120000 });
  await page.locator('img').evaluateAll(images=>images.forEach(i=>{i.loading='eager';}));
  await page.waitForFunction(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0));
  const sections=await page.locator('section').count();if(sections!==5)throw Error('样本数不符');

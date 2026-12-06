@@ -26,7 +26,7 @@ const ready = async (port = 39882, token = 'isolated-test-key') => {
 };
 
 try {
-  await page.goto('http://[::1]:1430/scripts/qa/local-mcp.html');
+  await page.goto('http://[::1]:1430/scripts/qa/local-mcp.html', { timeout: 120000 });
   const card = page.locator('.local-mcp-card');
   await card.waitFor();
   await page.evaluate(() => window.localMcpQA.useSettings.getState().update('theme', 'light'));

@@ -1,0 +1,11 @@
+MOMO 导演台白模摄影棚
+
+场景、模型、双视口、光学、逐镜灯光、调度与运动编辑器来自同一用户工作区的「镜间导演研习室」public 目录。MOMO 将其接入项目台本、素材库与当前片段，运行时使用本地资源。
+
+Three.js r160 — MIT
+https://github.com/mrdoob/three.js/tree/r160
+许可证见 vendor/three-r160-LICENSE.txt。
+
+mp4-muxer 5.2.2 — MIT
+https://github.com/Vanilagy/mp4-muxer
+采用上游 npm 发布包 build/mp4-muxer.js，许可证见 vendor/mp4-muxer-LICENSE.txt。图像编码由浏览器原生 WebCodecs 完成。

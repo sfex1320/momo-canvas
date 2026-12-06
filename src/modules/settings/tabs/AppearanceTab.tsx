@@ -1,13 +1,16 @@
 /**
  * 设置面板 · 外观主题页
  */
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { triggerThemeWithRipple } from "../../../core/themeRippleTransition";
 import { Switch } from "../../../ui/kit";
 import { useSettings } from "../../../core/stores/settingsStore";
 import { IcBlack, IcMoon, IcSun } from "../../../ui/icons";
 import type { Settings } from "../../../core/types";
 import { CursorStylePicker } from "../CursorStylePicker";
 import { SetCard, SetPage, SetRow } from "../SetUI";
+
+import { DEFAULT_UI_DISPLAY, UI_SCALES, readUiDisplayPrefs, setUiDisplayPrefs, subscribeUiDisplayPrefs } from "../../../core/uiScale";
 
 type ThemeKey = Settings["theme"];
 
@@ -51,6 +54,7 @@ const THEMES: { key: ThemeKey; name: string; sub: string; icon: ReactNode; previ
 ];
 
 export function AppearanceTab() {
+  const prefs = useSyncExternalStore(subscribeUiDisplayPrefs, readUiDisplayPrefs);
   const theme = useSettings((s) => s.settings.theme);
   const gpuBoost = useSettings((s) => s.settings.gpuBoost);
   const update = useSettings((s) => s.update);
@@ -65,7 +69,7 @@ export function AppearanceTab() {
               role="radio"
               aria-checked={theme === t.key}
               className={`theme-card ${theme === t.key ? "on" : ""}`}
-              onClick={() => update("theme", t.key)}
+              onClick={(e) => { if (theme !== t.key) triggerThemeWithRipple(e, () => update("theme", t.key)); }}
             >
               {t.preview}
               <span className="tc-name">
@@ -75,6 +79,21 @@ export function AppearanceTab() {
             </button>
           ))}
         </div>
+      </SetCard>
+
+      <SetCard title="界面尺寸与图标适配" desc="仅保存在当前浏览器或设备，调整后立即生效。">
+        <SetRow label="界面缩放">
+          <input type="range" aria-label="界面缩放" min={0} max={UI_SCALES.length - 1}
+            value={UI_SCALES.indexOf(prefs.uiScale)} onChange={e => setUiDisplayPrefs({ uiScale: UI_SCALES[Number(e.target.value)] })} />
+          <output>{Math.round(prefs.uiScale * 100)}%</output>
+        </SetRow>
+        <SetRow label="图标大小">{(["sm", "md", "lg"] as const).map((iconSize, index) =>
+          <button key={iconSize} aria-pressed={prefs.iconSize === iconSize} className={"btn sm " + (prefs.iconSize === iconSize ? "primary" : "")}
+            onClick={() => setUiDisplayPrefs({ iconSize })}>{["小", "中", "大"][index]}</button>)}</SetRow>
+        <SetRow label="界面密度">{(["compact", "comfortable", "spacious"] as const).map((density, index) =>
+          <button key={density} aria-pressed={prefs.density === density} className={"btn sm " + (prefs.density === density ? "primary" : "")}
+            onClick={() => setUiDisplayPrefs({ density })}>{["紧凑", "标准", "舒展"][index]}</button>)}</SetRow>
+        <button className="btn sm" onClick={() => setUiDisplayPrefs(DEFAULT_UI_DISPLAY)}>恢复默认尺寸</button>
       </SetCard>
 
       <CursorStylePicker />

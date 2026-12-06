@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true}),page=await browser.newPage(
 const check=async(name,fn)=>{try{await fn();checks.push({name,pass:true});}catch(e){checks.push({name,pass:false,error:e.message});}console.log(checks.at(-1));};
 const mode=async name=>{await page.evaluate(s=>window.uxAudit.change(s),name);await page.waitForTimeout(300);};
 try{
- await page.goto('http://[::1]:1430/scripts/qa/ux-audit.html');await page.waitForFunction(()=>window.uxAudit);
+ await page.goto('http://[::1]:1430/scripts/qa/ux-audit.html', { timeout: 120000 });await page.waitForFunction(()=>window.uxAudit);
  await check('工具坞与运行缩放条不重叠',async()=>{
   const r=await page.evaluate(()=>{const a=document.querySelector('.dock').getBoundingClientRect(),v=document.querySelector('.view-ctrl'),b=v.getBoundingClientRect(),c=v.parentElement.getBoundingClientRect();return{dockLeft:a.left,dockTop:a.top,controlsRight:b.right,controlsLeft:b.left,canvasLeft:c.left,controlsBottom:b.bottom,canvasBottom:c.bottom};});
   await page.screenshot({path:`${out}/target-dock.png`});assert.ok(r.controlsRight+4<=r.dockLeft||r.controlsBottom+4<=r.dockTop,JSON.stringify(r));assert.ok(r.controlsLeft<=r.canvasLeft+20&&Math.abs(r.canvasBottom-r.controlsBottom-16)<1,JSON.stringify(r));

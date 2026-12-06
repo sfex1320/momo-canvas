@@ -267,6 +267,72 @@ fn read_chunks(file: &mut std::fs::File, max_bytes: u64, control: &Control) -> R
     Ok(bytes)
 }
 
+/// User-selected assistant input. Reuse the same pinned, local-only file handles as Comfy readback.
+#[cfg(windows)]
+pub(crate) async fn read_assistant_local_input(path: String, request_id: String) -> Result<(String, String), String> {
+    use std::io::Read;
+    use std::path::Path;
+    const LIMIT: u64 = 96 * 1024;
+    fn allowed(name: &str) -> bool {
+        let name = name.to_ascii_lowercase();
+        !name.starts_with('.') && !["credential", "secret", "password", "token", "apikey", "api_key"].iter().any(|&part| name.contains(part))
+            && name.rsplit_once('.').is_some_and(|(_, ext)| matches!(ext, "txt" | "md" | "markdown" | "log" | "csv" | "tsv" | "json" | "srt" | "vtt" | "ass"))
+    }
+    fn text_from(parent: &Path, parent_final: &[u16], name: &str, control: &Control, limit: u64) -> Result<String, String> {
+        control.check()?;
+        if !valid_component(name) || !allowed(name) { return Err("此文件类型不支持直接读取，请拖入图片、视频或文字资料".into()); }
+        let source = native::source(&parent.join(name)).map_err(|_| "无法读取所选文件")?;
+        native::regular_file(&source).map_err(|_| "请选择本地普通文件")?;
+        if !native::same_path(&native::final_path(&source)?, &native::child_path(parent_final, name)) {
+            return Err("文件最终位置已变化，请重新选择".into());
+        }
+        let mut bytes = Vec::new();
+        source.take(limit).read_to_end(&mut bytes).map_err(|_| "本机文件读取失败")?;
+        control.check()?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+    windows_root(&path)?;
+    let guard = register(&request_id)?;
+    let canceled = guard.canceled.clone();
+    let control = Control { canceled: canceled.clone(), deadline: Instant::now() + Duration::from_secs(6) };
+    let work = tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        native::check_local_root(&path)?;
+        let local_path = Path::new(&path);
+        let name = local_path.file_name().and_then(|v| v.to_str()).filter(|v| valid_component(v)).ok_or("请指定盘符下的文件或文件夹")?;
+        let parent = local_path.parent().ok_or("无法定位父级目录")?;
+        let parent_text = parent.to_str().ok_or("目录名称无效")?;
+        let (_parents, parent_final) = native::root_chain(parent_text, &control).map_err(|_| "请选择本地实际目录，链接目录不可读取")?;
+        if let Ok(dir) = native::directory(local_path) {
+            let final_path = native::final_path(&dir)?;
+            if !native::same_path(&final_path, &native::child_path(&parent_final, name)) { return Err("目录最终位置已变化，请重新选择".into()); }
+            let mut list = vec!["目录清单".to_owned()];
+            let mut excerpts = Vec::new();
+            for item in std::fs::read_dir(local_path).map_err(|_| "无法列出目录")?.take(48) {
+                control.check()?;
+                let item = item.map_err(|_| "无法读取目录条目")?;
+                let filename = item.file_name().to_string_lossy().into_owned();
+                if !valid_component(&filename) || filename.starts_with('.') { continue; }
+                let kind = item.file_type().map_err(|_| "无法读取目录条目类型")?;
+                if kind.is_symlink() { continue; }
+                list.push(if kind.is_dir() { format!("{filename}/") } else { filename.clone() });
+                if kind.is_file() && excerpts.len() < 4 && allowed(&filename) {
+                    if let Ok(text) = text_from(local_path, &final_path, &filename, &control, 1800) {
+                        if !text.trim().is_empty() { excerpts.push(format!("{filename}\n{text}")); }
+                    }
+                }
+            }
+            if !excerpts.is_empty() { list.push("文字资料摘录".into()); list.extend(excerpts); }
+            return Ok((name.into(), list.join("\n")));
+        }
+        Ok((name.into(), text_from(parent, &parent_final, name, &control, LIMIT)?))
+    });
+    match tokio::time::timeout(Duration::from_secs(6), work).await {
+        Ok(result) => result.map_err(|_| "本机资料读取未完成".to_owned())?,
+        Err(_) => { canceled.store(true, Ordering::SeqCst); Err("本机资料读取超时".into()) }
+    }
+}
+
 #[cfg(windows)]
 mod native {
     use std::{fs::{File, OpenOptions}, os::windows::{fs::OpenOptionsExt, io::AsRawHandle}, path::{Path, PathBuf}};

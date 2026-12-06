@@ -427,6 +427,16 @@ export async function assembleParts(input: QuickElementJob, opts: AssemblyOption
   state.snapshot(true);
   useBoard.setState({nodes: [...remaining, group, ...members], edges: state.edges.filter(e => !removed.has(e.source) && !removed.has(e.target))});
   useBoard.getState().updateData(input.sourceNodeId, {}, {result: true});
+  // 只收录已经提交的成员，不为图库再编码整幅合成图；同件重组沿用槽位替换。
+  try {
+    const {collectLocalEditLanding}=await import('./localEditLandingAssets');
+    await collectLocalEditLanding({boardId:job.boardId,operation:'拆件组装',source:(source.data as ImageData).name||'拆件总稿',
+      groupId:`parts-assembly-${job.boardId}-${job.id}`,assertCurrent:()=>guard(job),
+      outputs:members.map(member=>({nodeId:member.id,src:(member.data as ImageData).src!,name:(member.data as ImageData).name,slot:(member.data as ImageData).partsSource!.itemId}))});
+  } catch(error) {
+    const {pushError}=await import('./stores/uiStore');
+    pushError('拆件组装收录',`图层组已完成，资产库收录失败：${error instanceof Error?error.message:String(error)}`);
+  }
   return job;
 }
 export function focusPartsAssembly(job: QuickElementJob) {

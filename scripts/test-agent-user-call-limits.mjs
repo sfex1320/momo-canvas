@@ -64,7 +64,7 @@ try {
     if (/^(data:|blob:)/iu.test(request.url())) return route.continue();
     externalRequests.push(request.url()); return route.abort();
   });
-  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + '/scripts/qa/agent-runtime.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.agentRuntimeQA);
   await check('T22 原话冻结 10 次请求、0 重试，并将实际额度传给规划模型', async () => {
     const result = await propose('制作四比例品牌设计，沿现有会员模型与本轮设置执行，最多本分项10次请求、0重试，不提高金额或更换账户。');

@@ -1,3 +1,5 @@
+import { isOfficialH3Prompt } from "./studio/h3Official";
+import { previsSegmentNotes } from "./studio/previsSegmentNotes";
 import {trackRunCommand,useRunTasks,updateTask} from './runControl';
 /**
  * 导演台引擎 — 剧本拆分、生成调度、Take 状态管理
@@ -12,7 +14,8 @@ import {trackRunCommand,useRunTasks,updateTask} from './runControl';
  *
  * 后续切片实现：生成调度、队列、取消、跨重启恢复。
  */
-import { chatOnce } from "./services/llm";
+import { chatH3Once } from "./studio/h3Chat";
+import {chatOnce} from './services/llm';
 import { resolveModelCard } from "./stores/settingsStore";
 import { parseVideoSpecFromSegment } from "./studio/videoSpec";
 import { h3PatchForSegment } from "./studio/h3Bilingual";
@@ -22,10 +25,12 @@ import type { H3BilingualPrompt } from "./types";
 import { useDirector } from "./stores/directorStore";
 import { useSkills } from "./stores/skillStore";
 import { pushError, useUi } from "./stores/uiStore";
-import { buildSkillSystem } from "./skillEngine";
-import { planningSkillSystem, purposeOfSkill } from "./studio/skillRoute";
-import { isVideoLoaderClass, isAudioLoaderClass } from "./services/comfy";
-import { resolveSlotImages, refsNoteFromSnapshot } from "./directorRefs";
+import { prepareSkillReferences,SKILL_REFERENCE_BUDGET_CHARS } from "./skillEngine";
+import { planningSkillSystem, routeSkillBindings, routeCtxOfRecipe } from "./studio/skillRoute";
+import {purposesOfSkill} from './skillPurpose';
+import {skillFingerprint} from './skillFingerprint';
+import { directorRecipeForTemplate } from "./directorRecipeSupport";
+import { refsNoteFromSnapshot } from "./directorRefs";
 import { markStaleCapsules } from "./directorContinuity";
 import { errMsg, uid } from "./utils";
 import type {
@@ -96,8 +101,10 @@ export async function splitScript(
   targetDurationSec: number,
   maxSegmentSec: number,
   skillSystem?: string,
+  options: {signal?:AbortSignal;projectId?:string} = {},
 ): Promise<{ characters: DirectorCharacter[]; scenes: DirectorScene[] }> {
-  return trackRunCommand('剧本拆分',{projectId:useUi.getState().directorProjectId??undefined,editor:'director'},async()=>{
+  return trackRunCommand('剧本拆分',{projectId:options.projectId??useUi.getState().directorProjectId??undefined,editor:'director'},async()=>{
+  options.signal?.throwIfAborted();
   if (!script.trim()) throw new Error("请先输入剧本或故事");
   if (maxSegmentSec <= 0) throw new Error("单次最大片段时长必须大于 0");
 
@@ -117,7 +124,8 @@ ${script}
 
 请拆解成约 ${Math.max(1, Math.ceil(targetDurationSec / maxSegmentSec))} 个片段。`;
 
-  const raw = await chatOnce(card, system, user);
+  const raw = options.signal?await chatH3Once(card,system,user,options.signal):await chatOnce(card,system,user);
+  options.signal?.throwIfAborted();
   const parsed = parseScriptJson(raw);
   const result = normalizeParsedScript(parsed);
   // 校验：每个 segment 的 durationSec 不超过 maxSegmentSec（方案 §7.1）
@@ -373,21 +381,7 @@ export function isH3ReadyPrompt(text: string): boolean {
  * 严格识别官方 H3 六段执行稿：正文必须从 subject_definitions 开始，六个字段各一次且顺序固定。
  * 生产元数据、资产清单和 MOMO 说明不得放在六段正文之前；它们应保留在项目清单或运行时注入到段内。
  */
-export function isOfficialH3Prompt(text: string): boolean {
-  const body = text.trim();
-  if (!/^subject_definitions\s*:/i.test(body)) return false;
-  const fields = [
-    "subject_definitions",
-    "summary",
-    "retention_analysis",
-    "detailed_description",
-    "overall_soundscape",
-    "non_diegetic_music",
-  ];
-  const headings = [...body.matchAll(/^(subject_definitions|summary|retention_analysis|detailed_description|overall_soundscape|non_diegetic_music)\s*:/gim)]
-    .map((m) => m[1].toLowerCase());
-  return headings.length === fields.length && headings.every((field, index) => field === fields[index]);
-}
+export { isOfficialH3Prompt } from "./studio/h3Official";
 
 /**
  * 通用片段标题解析：`## H3-01｜三岁的画｜12 秒` / `## 分镜1 开场` / `## 回家第一句 16s` 都认。
@@ -552,6 +546,7 @@ export async function analyzeSegmentsWithLLM(
   projectId: string,
   segmentIds?: string[],
   onProgress?: (done: number, total: number) => void,
+  options: {signal?:AbortSignal} = {},
 ): Promise<{ ok: number; failed: number; skipped: number }> {
   return trackRunCommand('AI 精读分段',{projectId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
@@ -567,8 +562,8 @@ export async function analyzeSegmentsWithLLM(
 
   const all = proj.scenes.flatMap((s) => s.segments);
   const targets = all.filter((seg) => {
+    if (seg.locks?.structure ?? seg.locked) return false; // 分离锁优先，兼容旧 locked
     if (segmentIds) return segmentIds.includes(seg.id);
-    if (seg.locked || seg.locks?.structure) return false; // 成品直录/结构锁定段不动
     // 已有结构化内容（镜头/对白）的段默认跳过，不重复花钱
     return !seg.shots.length && !seg.dialogue.length;
   });
@@ -578,9 +573,12 @@ export async function analyzeSegmentsWithLLM(
   let ok = 0;
   let failed = 0;
   for (let i = 0; i < targets.length; i++) {
+    options.signal?.throwIfAborted();
     const seg = targets[i];
     try {
-      const raw = await chatOnce(card, system, `片段原文：\n"""\n${seg.scriptText ?? seg.promptOverride ?? seg.summary}\n"""`);
+      const user=`片段原文：\n"""\n${seg.scriptText ?? seg.promptOverride ?? seg.summary}\n"""`;
+      const raw = options.signal?await chatH3Once(card,system,user,options.signal):await chatOnce(card,system,user);
+      options.signal?.throwIfAborted();
       const parsed = parseSegmentReadJson(raw);
       const dur = parsed.durationSec && parsed.durationSec >= 4 && parsed.durationSec <= 60 ? Math.round(parsed.durationSec) : seg.durationSec;
       // 镜头时间 clamp 到段内（沿用 normalizeParsedScript 的边界规则）
@@ -605,6 +603,8 @@ export async function analyzeSegmentsWithLLM(
       // 写回（读最新项目，避免覆盖精读期间的其它改动）；原文摘要若原文本身是长文则保留原 summary 的前 50 字
       const cur = useDirector.getState().getById(projectId);
       if (!cur) throw new Error("项目已被关闭");
+      const live=cur.scenes.flatMap(s=>s.segments).find(s=>s.id===seg.id);
+      if(!live||(live.locks?.structure??live.locked)||JSON.stringify(live)!==JSON.stringify(seg))throw Error("片段已变化，未覆盖过期精读内容");
       useDirector.getState().updateProject(projectId, {
         scenes: cur.scenes.map((s) => ({
           ...s,
@@ -625,6 +625,7 @@ export async function analyzeSegmentsWithLLM(
       });
       ok++;
     } catch (e) {
+      options.signal?.throwIfAborted();
       failed++;
       directorError(`精读 · ${seg.summary.slice(0, 12)}`, errMsg(e),projectId);
     }
@@ -730,6 +731,7 @@ export async function refineSegmentPrompts(
   projectId: string,
   segmentIds?: string[],
   onProgress?: (done: number, total: number) => void,
+  options: {signal?:AbortSignal;correction?:string;acceptValidationErrors?:boolean} = {},
 ): Promise<{ ok: number; failed: number; skipped: number }> {
   return trackRunCommand('Skill 精炼提示词',{projectId,editor:'director'},async()=>{
   const proj = useDirector.getState().getById(projectId);
@@ -739,41 +741,49 @@ export async function refineSegmentPrompts(
     .filter((b) => b.enabled)
     .map((b) => ({ b, sk: skillsState.getById(b.skillId) }))
     .filter((x): x is { b: (typeof proj.skillBindings extends (infer T)[] | undefined ? T : never); sk: NonNullable<ReturnType<typeof skillsState.getById>> } => !!x.sk);
-  if (!bound.length) throw new Error("请先在 H3 导演台检查器的「Skill 栈」里绑定提示词 Skill（如 MiniMax H3 Prompt）");
+  if (!bound.length) throw new Error("请先在 H3 检查器的「Skill 栈」绑定提示词 Skill，或点击「一键套用 H3 拍片套件」");
   // 3.3 §2.6：精炼只吃「提示词方言」类 Skill（compile-video-prompt / model-adapter），
   // 拆分类 Skill（剧本规划）被职能路由排除，不再互相污染。
   // 空过滤必须 fail-loud：绑了 Skill 却全被过滤，说明绑定意图与职能不符
   // （比如只绑了剧本拆分类），回退全量等于把拆分规范当提示词方言喂给模型（§2.2 污染回归）。
-  const compileBound = bound.filter(({ sk }) => purposeOfSkill(sk) !== "script-plan" && purposeOfSkill(sk) !== "project-package");
+  const compileBound = bound.filter(({ sk }) => sk.enabled && purposesOfSkill(sk).some(p=>p==='compile-video-prompt'||p==='segment-authoring'));
   if (!compileBound.length) {
     throw new Error(
       `绑定的 ${bound.length} 个 Skill 里没有「提示词方言」类（职能路由把剧本规划/项目包类全部过滤了）。` +
-        `请在 H3 检查器的「Skill 栈」绑定 compile 类 Skill（如 MiniMax H3 Prompt），或停用规划类绑定——为防拆分规范污染提示词，精炼不再回退使用它们。`,
+        `请在 H3 检查器的「Skill 栈」绑定 compile 类 Skill（如 MiniMax H3 Prompt），或点击「一键套用 H3 拍片套件」——为防拆分规范污染提示词，精炼不再回退使用它们。`,
     );
   }
-  const skillsSystem = compileBound.map(({ b, sk }) => buildSkillSystem(sk, b.values)).join("\n\n");
+  for(const {sk} of compileBound)await prepareSkillReferences(sk);
+  options.signal?.throwIfAborted();
   const card = resolveModelCard("chat");
   const targets = proj.scenes.flatMap((s) => s.segments).filter((seg) => !segmentIds || segmentIds.includes(seg.id));
   if (!targets.length) throw new Error("没有需要精炼的片段（请先在剧本页拆分）");
   // 执行稿锁定段不可精炼（3.5 P1）：成品直录（locked/结构锁）拦结构改写；英文执行稿锁（locks.executionEn）
   // 与最终锁定稿（promptFinalOverride）拦 Skill 精炼——AI 重写会覆盖用户锁定的请求真相（数据事故来源）
-  const runnable = targets.filter((seg) => !seg.locked && !isExecutionLocked(seg));
+  const runnable = targets.filter((seg) => !(seg.locks?.structure??seg.locked) && !isExecutionLocked(seg));
   // 全部锁定：不算失败（提示词已是成品，本就无需精炼），返回 skipped 让调用方给指引性提示
   if (!runnable.length) return { ok: 0, failed: 0, skipped: targets.length };
   let ok = 0;
   let failed = 0;
   for (let i = 0; i < runnable.length; i++) {
+    options.signal?.throwIfAborted();
     const seg = runnable[i];
     try {
-      const refs = await resolveSlotImages(proj, seg);
-      const refNote = refs ? refsNoteFromSnapshot(refs.snapshot, "video") : "";
+      const {h3ReferenceSnapshot}=await import("./studio/h3Validation");
+      const refs = h3ReferenceSnapshot(proj,seg);
+      const refNote = refs.slots.length ? refsNoteFromSnapshot(refs.slots,"video") : "";
       // 3.3 §2.6：合同按本段配方模式分流——Ref2VA 六段式，其余三段式（旧逻辑对所有模式都用六段式）
       const recipe = proj.recipes.find((r) => r.id === (seg.recipeId ?? proj.defaultRecipeId));
       const promptMode = recipe?.mode ?? (refNote ? "r2v" : "t2v");
-      const system = skillsSystem + h3ContractFor(promptMode);
+      const routed=routeSkillBindings(proj,routeCtxOfRecipe(proj,recipe),undefined,{excludePlanning:true,mode:promptMode}).filter(r=>r.purpose!=='compile-image-prompt');
+      if(!routed.length)throw Error('当前配方没有匹配的提示词 Skill；请检查 Skill 栈的本地/外调范围，或一键套用 H3 拍片套件');
+      const details=routed.map(r=>{const sk=skillsState.getById(r.binding.skillId)!;return{skillId:sk.id,name:sk.name,version:sk.version,fingerprint:sk.instructionFingerprint??skillFingerprint(sk.instructions),referenceFingerprint:sk.referenceStorageKey??sk.sourceDirectory?.fingerprint??"",...r,budgetChars:SKILL_REFERENCE_BUDGET_CHARS};});
+      const system = details.map(d=>d.system).join("\n\n") + h3ContractFor(promptMode);
       const user = [
         `分镜时长：${seg.durationSec} 秒`,
+        options.correction?`上一次校验未通过，请只修正这些具体问题，保留剧情与对白：\n${options.correction}\n上次执行稿：\n${seg.promptOverride??""}`:"",
         `分镜摘要：${seg.summary}`,
+        previsSegmentNotes(proj,seg.id),
         seg.dialogue.length ? `对白：${seg.dialogue.join("；")}` : "",
         seg.shots.length ? `镜头：${seg.shots.map((sh) => `${sh.shotSize}/${sh.camera}/${sh.action}`).join("；")}` : "",
         seg.continuityIn ? `承接上段：${seg.continuityIn}` : "",
@@ -783,10 +793,11 @@ export async function refineSegmentPrompts(
       ]
         .filter(Boolean)
         .join("\n");
-      const raw = await chatOnce(card, system, user);
+      const raw = options.signal?await chatH3Once(card,system,user,options.signal):await chatOnce(card,system,user);
+      options.signal?.throwIfAborted();
       const cleaned = stripToH3Prompt(raw);
-      if (!isH3ReadyPrompt(cleaned)) throw new Error("模型返回不符合 H3 格式，请重试");
-      if (promptMode === "r2v" && !isOfficialH3Prompt(cleaned)) {
+      if (!cleaned.trim()||(!options.acceptValidationErrors&&!isH3ReadyPrompt(cleaned))) throw new Error("模型返回不符合 H3 格式，请重试");
+      if (!options.acceptValidationErrors&&promptMode === "r2v" && !isOfficialH3Prompt(cleaned)) {
         throw new Error("模型返回的 Ref2VA 执行稿不是官方六段结构（可能仍含私有前言），请重试");
       }
       // validate 阶段（3.3 §7）：按模式合同校验对齐节，只报告不改写产物
@@ -795,6 +806,9 @@ export async function refineSegmentPrompts(
       // 写回 promptOverride + 阶段产物快照（哪版 Skill、按什么模式合同精炼的，Take 可追溯）
       const cur = useDirector.getState().getById(projectId);
       if (!cur) throw new Error("项目已被关闭");
+      const live=cur.scenes.flatMap(s=>s.segments).find(s=>s.id===seg.id);
+      if(!live||isExecutionLocked(live)||JSON.stringify(live)!==JSON.stringify(seg))throw Error("片段已变化，未覆盖过期执行稿");
+      if(previsSegmentNotes(cur,seg.id)!==previsSegmentNotes(proj,seg.id))throw Error("预演调度已变化，请重新精炼本段。");
       // 3.5 P3 §5.2：精炼结果除 promptOverride 外，解析进 h3Prompt.en 并回写结构化元数据（对白/接力/空间锁）
       const parsed = parseH3PromptBody(cleaned, seg.summary);
       const prevH3 = seg.h3Prompt;
@@ -807,6 +821,7 @@ export async function refineSegmentPrompts(
         generatedAt: Date.now(),
       };
       useDirector.getState().updateProject(projectId, {
+        promptRevisions:[...(cur.promptRevisions??[]),{segmentId:seg.id,text:cleaned,at:Date.now(),note:JSON.stringify({kind:"h3-skill",mode:promptMode,skills:details.map(({system,...trace})=>{void system;return trace;})})}],
         scenes: cur.scenes.map((s) => ({
           ...s,
           segments: s.segments.map((x) =>
@@ -827,6 +842,7 @@ export async function refineSegmentPrompts(
       });
       ok++;
     } catch (e) {
+      options.signal?.throwIfAborted();
       failed++;
       directorError(`精炼 · ${seg.summary.slice(0, 12)}`, errMsg(e),projectId);
     }
@@ -1080,31 +1096,10 @@ export function directorError(source: string, msg: string, projectId?:string): v
 export type ComfyTplLike = { id: string; name: string; workflow: unknown };
 
 /**
- * 从 ComfyUI 模板构建生成配方：按工作流里有没有 LoadVideo/LoadAudio 类节点推断能力快照
- * （REF2VA 有视/音接口 → r2v 多参考；否则按 FL2VA 首尾帧）。
+ * 从 ComfyUI 模板构建配方；与管理器共用真实生成节点、媒体入口的模式判断。
  */
 export function comfyRecipeFromTemplate(tpl: ComfyTplLike): DirectorRecipe {
-  const types = Object.values(tpl.workflow as Record<string, { class_type?: string }>).map((n) => n?.class_type ?? "");
-  const hasVideo = types.some(isVideoLoaderClass);
-  const hasAudio = types.some(isAudioLoaderClass);
-  const isR2V = hasVideo || /REF2VA|多参考/i.test(tpl.name);
-  return {
-    id: uid(6),
-    name: tpl.name,
-    engine: "comfy",
-    output: "video",
-    mode: isR2V ? "r2v" : "fl2v",
-    templateId: tpl.id,
-    capabilitySnapshot: {
-      firstFrame: true,
-      lastFrame: !isR2V,
-      referenceImages: 4,
-      referenceVideos: hasVideo ? 3 : 0,
-      referenceAudio: hasAudio ? 3 : 0,
-      nativeAudio: true,
-    },
-    defaultParams: {},
-  };
+  return directorRecipeForTemplate(tpl, uid(6));
 }
 
 /**
@@ -1145,11 +1140,4 @@ export function resolveRecipeSelection(
  * 百万像素 + 画幅 → 实际宽高（喂给 ComfyUI 工作流用）。
  * 宽高对齐到 16 的倍数（视频 latent 的通用约束）；输入侧不设最小值限制，这里是发送前的规整。
  */
-export function mpToSize(aspect: string, mp: number): { width: number; height: number } {
-  const m = aspect.match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
-  const r = m && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : 16 / 9;
-  const total = Math.max(0.01, Number.isFinite(mp) ? mp : 1) * 1_000_000;
-  const h0 = Math.sqrt(total / r);
-  const q = (v: number) => Math.max(16, Math.round(v / 16) * 16);
-  return { width: q(h0 * r), height: q(h0) };
-}
+export { mpToSize } from "./studio/projectFrame";

@@ -73,6 +73,15 @@ async function geometry(label) {
     const bounds = label.getBoundingClientRect(), control = label.querySelector('.pop-wrap,input').getBoundingClientRect();
     return { name: label.textContent, left: control.left, right: control.right, fieldLeft: bounds.left, fieldRight: bounds.right };
   }));
+  await panel().evaluate(element => {
+    for(const field of element.querySelectorAll('.gpt26-field')) {
+      const r=field.getBoundingClientRect();
+      for(const child of field.children) {
+        const c=child.getBoundingClientRect();
+        if(c.bottom>r.bottom+1)throw Error('网格被压缩导致控件越过字段下沿');
+      }
+    }
+  });
   for (const field of fields) assert.ok(field.left >= field.fieldLeft - 1 && field.right <= field.fieldRight + 1, 'GIF 控件不能越过本列遮挡邻项：' + JSON.stringify(field));
   layouts.push({ label, ...value, fields });
   assert.ok(value.left >= 7 && value.right <= value.viewport.width - 7, '浮层横向必须留在视口内');
@@ -121,6 +130,7 @@ try {
     assert.match(await output().innerText(), /静态图片/); assert.match(await complexity().innerText(), /自动/);
     const d = await data(); assert.equal(d.outputFormat, undefined); assert.equal(d.complexity, undefined);
     assert.equal(d.gifFrameCount, undefined); assert.equal(d.gifFrameMs, undefined);
+    assert.equal(await panel().locator('.gp-seed').count(), 0, '不支持的种子控件直接隐藏');
   });
 
   if (phase !== 'red') {
@@ -247,7 +257,7 @@ try {
       const snapshot = await data();
       for (const value of ['gpt-image-2.5', 'flux-image', 'gpt-image-2.6-flare-custom']) {
         await model(value); assert.equal(await output().count(), 0); assert.equal(await complexity().count(), 0);
-        assert.match(await panel().innerText(), /当前型号不支持，已不发送/);
+        assert.match(await panel().innerText(), /此模型不支持：/);
         const d = await data(); for (const key of ['outputFormat', 'gifFrameCount', 'gifFrameMs', 'complexity']) assert.equal(d[key], snapshot[key], '换型号不可清除 ' + key);
       }
       await model('gpt-image-2.6-sunburst'); assert.equal(await output().count(), 1); assert.match(await output().innerText(), /动图 GIF/); assert.match(await complexity().innerText(), /高/);
@@ -281,33 +291,139 @@ try {
         await geometry('narrow-' + suffix); await screenshot('params-narrow-' + suffix + '.png');
       }
     });
-    await check('反向提示词与种子按模型灰显，已有值保留；三主题和窄窗口说明清楚', async () => {
+    await check('隐藏参数保留数据，切回支持模型恢复；空值不显示底注', async () => {
       await page.setViewportSize({ width: 1366, height: 1000 });
       await model('gpt-image-2.6-flare');
-      await setData({ outputFormat: undefined, seed: 42, negative: '文字、水印' });
+      await setData({ outputFormat: undefined, seed: 0, negative: '文字、水印' });
       const seed = panel().locator('.gp-seed input'), negative = panel().getByPlaceholder('如：多余手指、文字水印、低质量、变形、模糊');
-      assert.equal(await seed.isDisabled(), true);assert.equal(await negative.isDisabled(), true);
-      assert.equal(await seed.inputValue(), '42');assert.equal(await negative.inputValue(), '文字、水印');
-      for (const button of await panel().locator('.gp-seed button').all()) assert.equal(await button.isDisabled(), true);
-      assert.match(await panel().innerText(), /不支持反向提示词，已有内容会并入提示词/);
-      assert.match(await panel().innerText(), /不支持种子，已有值保留但不会发送/);
+      assert.equal(await seed.count(), 0);assert.equal(await negative.count(), 0);
+      assert.match(await panel().locator('.gp-hidden-notice').innerText(), /随机种子、反向提示词（已并入提示词）/);
+      assert.equal((await data()).seed, 0);assert.equal((await data()).negative, '文字、水印');
       await model('flux-image');
-      assert.equal(await seed.isDisabled(), false);assert.equal(await negative.isDisabled(), false);
-      assert.equal((await data()).seed, 42);assert.equal((await data()).negative, '文字、水印');
+      assert.equal(await seed.inputValue(), '0');assert.equal(await negative.inputValue(), '文字、水印');
       await model('gpt-image-2.6-flare');
-      for (const theme of ['light', 'dark', 'black']) {
-        await page.evaluate(async theme => { const { useSettings } = await import('/src/core/stores/settingsStore.ts');useSettings.getState().update('theme', theme); }, theme);
-        await frames();await negative.scrollIntoViewIfNeeded();await geometry('param-support-' + theme);
-        const style = await negative.evaluate(e => ({ opacity: getComputedStyle(e).opacity, color: getComputedStyle(e).color }));
-        assert(Number(style.opacity) <= .7, '不支持的输入框必须灰显');
-        const hint = await panel().locator('.gp-foot').filter({ hasText: '不支持反向提示词' }).evaluate(e => ({ size: parseFloat(getComputedStyle(e).fontSize), color: getComputedStyle(e).color }));
-        assert(hint.size <= 12, '模型说明沿用灰色小字');
-        await screenshot('param-support-' + theme + '.png');
+      await setData({ seed: undefined, negative: '  ' });
+      assert.equal(await panel().locator('.gp-hidden-notice').count(), 0);
+      assert.doesNotMatch(await panel().innerText(), /自动按首图原尺寸请求；选择像素档位后/);
+    });
+    await check('并排布局、单项铺满、三主题与真正窄窗截图', async () => {
+      const ref = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=';
+      async function reference(on) {
+        await page.evaluate(({on,ref}) => {
+          const b=window.__momo.useBoard;
+          b.setState(s=>({nodes:[...s.nodes.filter(n=>n.id!=='ux-ref'),...(on?[{id:'ux-ref',type:'image',position:{x:650,y:80},data:{src:ref,name:'参考图'}}]:[])],edges:on?[{id:'ux-ref-edge',source:'ux-ref',target:'g26-params'}]:[]}));
+        },{on,ref});await frames();
       }
-      await page.setViewportSize({ width: 640, height: 640 });await frames();await negative.scrollIntoViewIfNeeded();
-      await geometry('param-support-narrow');await screenshot('param-support-narrow.png');
-      assert.equal(await seed.isDisabled(), true);assert.equal(await negative.isDisabled(), true);
-      assert.equal((await data()).seed, 42);assert.equal((await data()).negative, '文字、水印');
+      async function pair(narrow, kind) {
+        const bounds=await panel().evaluate(element=>{
+          const controls=kind => [...element.querySelectorAll(kind)].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom}});
+          return {fields:controls('.gpt26-controls > .gpt26-field'), creative:controls('.gp-param-pair:not(.gpt26-controls) > .gp-param-field')};
+        });
+        if(kind==='gpt') {
+          assert.equal(bounds.fields.length,2);
+          if(narrow) assert.ok(bounds.fields[1].y>=bounds.fields[0].bottom,'窄浮层字段应换行');
+          else {assert.ok(Math.abs(bounds.fields[0].y-bounds.fields[1].y)<1,'输出/复杂度应并排');assert.ok(Math.abs(bounds.fields[0].w-bounds.fields[1].w)<1);}
+        }
+        if(bounds.creative.length===1) assert.ok(bounds.creative[0].w> (narrow?240:340),'单项必须铺满');
+        if(bounds.creative.length===2&&!narrow) assert.ok(Math.abs(bounds.creative[0].y-bounds.creative[1].y)<1,'创意度/种子应并排');
+        return bounds;
+      }
+      for(const theme of ['light','dark','black']) {
+        await page.evaluate(async theme=>{const {useSettings}=await import('/src/core/stores/settingsStore.ts');useSettings.getState().update('theme',theme)},theme);
+        for(const narrow of [false,true]) {
+          await page.setViewportSize({width:narrow?370:1366,height:1000});await frames();
+          for(const hasRef of [false,true]) {
+            await model('gpt-image-2.6-flare');await setData({seed:42,negative:'文字、水印'});await reference(hasRef);
+            await panel().locator('.gpt26-controls').scrollIntoViewIfNeeded();await frames();
+            await pair(narrow,'gpt');await geometry(theme+'-gpt-'+hasRef+'-'+narrow);
+            await screenshot('ux-'+theme+'-gpt-'+(hasRef?'ref':'text')+(narrow?'-narrow':'')+'.png');
+          }
+          await model('flux-image');await reference(true);await panel().locator('.gp-seed').scrollIntoViewIfNeeded();await frames();
+          await pair(narrow,'flux');await geometry(theme+'-flux-'+narrow);
+          await screenshot('ux-'+theme+'-flux'+(narrow?'-narrow':'')+'.png');
+        }
+      }
+      await reference(false);
+      await page.setViewportSize({width:1366,height:1000});
+    });
+    await check('代表模型面板集合与共用能力一致，旧值切换不清除', async () => {
+      const cases=[['gpt-image-2.6-flare','openai',false,true],['gpt-image-2.5','openai',false,false],['gemini-2.5-flash-image','gemini',false,false],['nano-banana','openai',true,false],['seedream-4','openai',true,false],['flux-dev','openai',true,false],['qwen-image','openai',true,false],['kolors','openai',true,false],['relay-unknown','openai',true,false],['default','codex',false,false],['gpt-image-2.6-unknown','custom:unresolved',true,false]];
+      for(const [name,protocol,fields,outputFields] of cases) {
+        await page.evaluate(async ({name,protocol})=>{
+          const {useSettings}=await import('/src/core/stores/settingsStore.ts');
+          useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,providers:[...s.settings.models.providers.filter(p=>p.id!=='ux-matrix'),{id:'ux-matrix',name:'离线模型',baseUrl:'https://example.invalid/v1',apiKey:'qa-offline',models:{image:{protocol,models:[name]}}}]}}}));
+          window.__momo.useBoard.getState().updateData('g26-params',{modelId:'ux-matrix::'+name,seed:42,negative:'文字、水印',outputFormat:'png',complexity:undefined});
+        },{name,protocol});await frames();await openParams();
+        assert.equal(await panel().locator('.gp-seed input').count(),fields?1:0,name+'种子');
+        assert.equal(await panel().locator('textarea').count(),fields?1:0,name+'反向提示');
+        assert.equal(await output().count(),outputFields?1:0,name+'输出');
+        if(protocol==='custom:unresolved')assert.equal(await panel().locator('.gp-sec-title').filter({hasText:/^生成质量/}).count(),1,'未知模板保留质量入口');
+        const saved=await data();assert.equal(saved.seed,42);assert.equal(saved.negative,'文字、水印');
+      }
+    });
+    await check('视频与音频显隐、原值恢复和三主题窄窗口截图', async () => {
+      await page.keyboard.press('Escape');
+      await page.evaluate(async()=>{
+        const {useSettings}=await import('/src/core/stores/settingsStore.ts');
+        useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,providers:[...s.settings.models.providers,{id:'ux-video',name:'离线视频',baseUrl:'https://example.invalid',apiKey:'qa',models:{video:{protocol:'google',models:['veo-3']}}},{id:'ux-ark',name:'离线首尾帧',baseUrl:'https://example.invalid',apiKey:'qa',models:{video:{protocol:'ark',models:['seedance-2.0']}}}]}}}));
+        window.__momo.useBoard.setState({nodes:[{id:'ux-video-node',type:'videoGen',selected:true,position:{x:120,y:100},data:{status:'idle',prompt:'风吹麦田',modelId:'ux-video::veo-3',audio:false,useTail:true,refMode:'reference',duration:'5',resolution:'720p',aspect:'16:9'}}],edges:[]});
+      });await frames();
+      const pop=()=>page.locator('.video-params-pop');
+      await page.locator('.gen-panel button[title="生成参数"]').click();await pop().waitFor();
+      assert.equal(await pop().getByRole('checkbox').count(),0,'Google原请求不发音频或尾帧');
+      assert.match(await pop().locator('.gp-hidden-notice').innerText(),/生成音频、尾帧过渡、参考图模式/);
+      const snapshot=await page.evaluate(()=>window.__momo.useBoard.getState().nodes[0].data);
+      for(const theme of ['light','dark','black']) {
+        await page.evaluate(async theme=>{const {useSettings}=await import('/src/core/stores/settingsStore.ts');useSettings.getState().update('theme',theme)},theme);
+        for(const narrow of [false,true]) {
+          await page.setViewportSize({width:narrow?370:1366,height:1000});await frames();
+          const bounds=await pop().evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,w:innerWidth,scroll:e.scrollWidth,client:e.clientWidth}});
+          assert.ok(bounds.left>=7&&bounds.right<=bounds.w-7);assert.ok(bounds.scroll<=bounds.client+1,'视频窄窗不能溢出');
+          await screenshot('ux-'+theme+'-video'+(narrow?'-narrow':'')+'.png');
+        }
+      }
+      await page.evaluate(()=>window.__momo.useBoard.getState().updateData('ux-video-node',{modelId:'ux-ark::seedance-2.0'}));await frames();
+      assert.equal(await pop().getByRole('checkbox',{name:'生成音频',exact:true}).count(),1);
+      assert.equal(await pop().getByRole('checkbox',{name:/尾帧过渡/}).count(),1);
+      const saved=await page.evaluate(()=>window.__momo.useBoard.getState().nodes[0].data);
+      for(const key of ['audio','useTail','refMode','duration','resolution','aspect'])assert.equal(saved[key],snapshot[key]);
+      // 海螺没有独立比例选择器，但旧节点的比例仍会参与原请求尺寸，不能误称已不发送。
+      await page.evaluate(async()=>{
+        const {useSettings}=await import('/src/core/stores/settingsStore.ts');
+        useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,providers:[...s.settings.models.providers,{id:'ux-hailuo',name:'离线海螺',baseUrl:'https://example.invalid',apiKey:'qa',models:{video:{protocol:'openai',models:['hailuo-02']}}}]}}}));
+        window.__momo.useBoard.getState().updateData('ux-video-node',{modelId:'ux-hailuo::hailuo-02',aspect:'9:16'});
+      });await frames();
+      assert.equal(await pop().locator('.gp-sec-title').filter({hasText:/^宽高比$/}).count(),0);
+      assert.doesNotMatch(await pop().locator('.gp-hidden-notice').innerText(),/宽高比/);
+      await page.keyboard.press('Escape');
+      await page.evaluate(async()=>{
+        const {useSettings}=await import('/src/core/stores/settingsStore.ts');
+        useSettings.setState(s=>({settings:{...s.settings,customProtocols:[...s.settings.customProtocols,{id:'ux-no-voice',name:'无音色',role:'audio',submit:{url:'https://example.invalid',body:'{"text":"{{prompt}}"}'},resultPath:'url'}],models:{...s.settings.models,providers:[...s.settings.models.providers,{id:'ux-audio',name:'离线音频',baseUrl:'https://example.invalid',apiKey:'qa',models:{audio:{protocol:'custom:ux-no-voice',models:['music']}}},{id:'ux-tts',name:'离线配音',baseUrl:'https://example.invalid',apiKey:'qa',models:{audio:{protocol:'openai',models:['tts-1']}}}]}}}));
+        window.__momo.useBoard.setState({nodes:[{id:'ux-audio-node',type:'audioGen',selected:true,position:{x:120,y:100},data:{status:'idle',text:'你好',modelId:'ux-audio::music',voice:'alloy'}}],edges:[]});
+      });await frames();
+      assert.equal(await page.locator('.gen-panel .gd-voice').count(),0);assert.match(await page.locator('.gen-panel').innerText(),/此模型不支持：音色/);
+      await page.evaluate(()=>window.__momo.useBoard.getState().updateData('ux-audio-node',{modelId:'ux-tts::tts-1'}));await frames();
+      assert.equal(await page.locator('.gen-panel .gd-voice').inputValue(),'alloy');
+    });
+    await check('角色卡质量与电商长图种子：不支持隐藏，换回模型仍可调整', async () => {
+      await page.evaluate(async()=>{
+        const {useSettings}=await import('/src/core/stores/settingsStore.ts');
+        useSettings.setState(s=>({settings:{...s.settings,models:{...s.settings.models,providers:[...s.settings.models.providers,{id:'ux-codex-gpt',name:'离线会员',baseUrl:'https://example.invalid',apiKey:'qa',models:{image:{protocol:'codex',models:['gpt-image-2.6-flare']}}}]}}}));
+        window.__momo.useBoard.setState({nodes:[{id:'ux-char',type:'charCard',selected:true,position:{x:120,y:100},data:{status:'idle',imageModelId:'ux-codex-gpt::gpt-image-2.6-flare',quality:'high',style:'auto',deliverables:['portrait'],prompts:{},results:{},outMode:'image'}}],edges:[]});
+      });await frames();
+      await page.locator('.gen-panel button[title="图片比例 / 分辨率"]').click();
+      const shared=()=>page.locator('.gd-param-pop.gp-scope');await shared().waitFor();
+      assert.equal(await shared().locator('.gp-sec-title').filter({hasText:/^质量$/}).count(),0);
+      assert.match(await shared().innerText(),/此模型不支持：生成质量/);
+      await page.evaluate(()=>window.__momo.useBoard.getState().updateData('ux-char',{imageModelId:'g26-openai::gpt-image-2.6-flare'}));await frames();
+      assert.equal(await shared().locator('.gp-sec-title').filter({hasText:/^质量$/}).count(),1);
+      assert.equal(await page.evaluate(()=>window.__momo.useBoard.getState().nodes[0].data.quality),'high');
+      await page.keyboard.press('Escape');
+      await page.evaluate(()=>window.__momo.useBoard.setState({nodes:[{id:'ux-ecom',type:'ecomImage',selected:true,position:{x:120,y:100},data:{status:'idle',imageModelId:'ux-codex-gpt::gpt-image-2.6-flare',seed:42,mode:'product',outMode:'image',slides:[],userRefs:[],sliceCount:6}}],edges:[]}));await frames();
+      assert.equal(await page.locator('.gen-panel button[title="随机种子"]').count(),0);assert.match(await page.locator('.gen-panel').innerText(),/此模型不支持：随机种子/);
+      await page.evaluate(()=>window.__momo.useBoard.getState().updateData('ux-ecom',{imageModelId:'g26-openai::flux-image'}));await frames();
+      assert.equal(await page.locator('.gen-panel button[title="随机种子"]').count(),1);
+      assert.equal(await page.evaluate(()=>window.__momo.useBoard.getState().nodes[0].data.seed),42);
     });
     await check('运行时和网络隔离：无页面异常、无模型调用', async () => {
       assert.deepEqual(errors, []); assert.ok(requestBoundaryTransforms > 0); assert.equal(await page.evaluate(() => window.__g26RequestCalls), 0); assert.deepEqual(blockedRequests, []);

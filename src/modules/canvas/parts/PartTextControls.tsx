@@ -7,6 +7,7 @@ import {assembleParts} from '../../../core/partsAssembly';
 import {quickElementReady} from '../../../core/quickElementRules';
 import {PopSelect} from '../../../ui/PopSelect';
 import {IcLayers} from '../../../ui/icons';
+import {ExternalDepBadge} from '../../../ui/ExternalDepBadge';
 import {PartTextColorControl} from './PartTextColorControl';
 import {PartSheetTextControls} from './PartSheetTextControls';
 import {partFontDisplayName,fitPartText} from '../../../core/partsFontMatch';
@@ -46,6 +47,8 @@ function LegacyPartTextControls({job,item,busy,onPatch,onAction}:Props) {
       const next=editQuickElements(job,{items:job.items.map(i=>i.id===item.id?{...i,textConversion:{baseSrc:item.result!.src,texts:[],...c,mode:mode as 'bitmap'|'editable'}}:i)});
       return mode==='bitmap'&&next.assembly?.groupId?assembleParts(next):next;
     })}/></label>
+    {/* 纯展示徽标：沿用本组件已有的本地 OCR / LaMa 环境检查结果，仅在可编辑文字（依赖本地环境）时显示 */}
+    {c?.mode==='editable'&&!available.message.startsWith('正在检查')?<ExternalDepBadge kind="python" status={available.ready?'ready':'missing'} detail={available.ready?'本地 OCR 与可选 LaMa 去字需要本机 Python（海报环境）':available.message||'本地 OCR 与可选 LaMa 去字需要本机 Python（海报环境）'}/>:null}
     {c?.mode==='editable'&&<><p className="qe-hint">字体与颜色可逐条调整 · <PartTextRepairStatus job={job} item={item} busy={busy} onAction={onAction}/></p>
       <button className="btn sm" disabled={busy||!ready||!available.ready} title={!available.ready?available.message:undefined} onClick={()=>onAction(()=>recognizePartText(job,item.id))}>识别本件文字（本地）</button>
       {!available.ready&&<p className="qe-hint">{available.message}</p>}

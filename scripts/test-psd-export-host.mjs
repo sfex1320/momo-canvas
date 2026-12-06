@@ -237,6 +237,7 @@ try {
   reset(ordinaryNodes); const ordinary = await direct({ nodeIds: ['ordinary-a', 'ordinary-b'], title: '普通组选区' });
   const ordinaryPsd = parsed(await fs.readFile(inside(ordinary.data.files[0].path)));
   check('多个普通组作为一个选区按绝对位置导出，不误当作多比例设计', () => { assert.equal(ordinary.data.files.length, 1); assert.equal(ordinaryPsd.width, 115); assert.equal(ordinaryPsd.height, 40); assert.deepEqual(ordinaryPsd.children.map(l => [l.name, l.left, l.top]), [['第一张', 0, 0], ['第二张', 95, 5]]); });
+  check('原图倍率和实际尺寸说明随文件保存，并交回助手', () => { assert.match(ordinary.data.files[0].resolutionNote, /按原图分辨率导出.*115×40/); assert.match(ordinary.text, /按原图分辨率导出.*115×40/); assert.match(ordinary.data.files[0].resolutionNote, /第一张（120×80 → 60×40）/); });
   reset([
     { id: 'caption-source', type: 'image', position: { x: -1000, y: 0 }, data: { src: images.bg } },
     { id: 'caption-result', type: 'image', position: { x: 10, y: 20 }, data: { src: images.bg, caption: { text: '收到', sourceNodeId: 'caption-source', fontUsed: 'Microsoft YaHei', fontSize: 12, box: { x: 20, y: 60, w: 50, h: 18 } } } },

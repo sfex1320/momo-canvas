@@ -21,13 +21,14 @@ const { chromium } = require(path.join(process.env.MOMO_QA_NODE_MODULES ?? 'C:/U
 let videoBytes;
 const mediaRequests = [], videoDiagnostics = [];
 
-// MediaRecorder 产生的是直播 WebM，通常没有 Duration/Cues。补容器时长后才是可寻帧的文件夹具。
+// 按时间片输出的直播 WebM 缺少 Duration，补入实际媒体时长供文件寻帧。
 function finishWebm(bytes, durationMs) {
   const element = (at, limit) => {
     const vint = (offset, isId = false) => {
       let length = 1;
       while (length <= 8 && !(bytes[offset] & (1 << (8 - length)))) length++;
-      assert(length <= 8 && offset + length <= limit, 'WebM 元素长度完整');
+      assert(length <= 8 && offset + length <= limit,
+        `WebM 录制不完整：偏移 0x${offset.toString(16)} 的${isId ? '元素 ID' : '长度字段'} 无效，边界 ${limit}，字节 ${bytes.subarray(offset, Math.min(offset + 8, limit)).toString('hex') || 'EOF'}`);
       if (isId) return { length, value: bytes.subarray(offset, offset + length).toString('hex') };
       let value = bytes[offset] & ((1 << (8 - length)) - 1);
       const unknown = value === (1 << (8 - length)) - 1 && bytes.subarray(offset + 1, offset + length).every(byte => byte === 255);
@@ -62,6 +63,71 @@ function finishWebm(bytes, durationMs) {
   const delta = fixedInfo.length - (info.end - info.at);
   const segmentSize = segment.size.value === null ? bytes.subarray(segment.at + segment.idLength, segment.data) : sizeBytes(segment.size.value + delta, segment.size.length);
   return Buffer.concat([bytes.subarray(0, segment.at + segment.idLength), segmentSize, bytes.subarray(segment.data, info.at), fixedInfo, bytes.subarray(info.end)]);
+}
+
+async function recordWebmFixture() {
+  const mime = 'video/webm;codecs=vp8';
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d'), stream = canvas.captureStream(12);
+  const recorder = new MediaRecorder(stream, { mimeType: mime });
+  const video = document.createElement('video'), source = new MediaSource();
+  const url = URL.createObjectURL(source), chunks = [], started = performance.now();
+  const { promise: failure, reject: fail } = Promise.withResolvers();
+  let paints = 0, advances = 0, bufferedEnd = 0, readyToStop = false, drawTimer;
+  const draw = () => {
+    ctx.fillStyle = paints++ % 2 ? '#547b6e' : '#d5e5de';
+    ctx.fillRect(0, 0, 64, 64);
+  };
+  const stats = () => ({
+    paints, advances, durationMs: Math.round(bufferedEnd * 1000),
+    elapsedMs: Math.round(performance.now() - started), chunkSizes: chunks.map(chunk => chunk.size),
+  });
+  const deadline = setTimeout(() => fail(Error('等候编码视频超过 12 秒')), 12000);
+  try {
+    const opened = new Promise(resolve => { source.onsourceopen = resolve; });
+    video.src = url;
+    await Promise.race([opened, failure]);
+    const buffer = source.addSourceBuffer(mime);
+    const stopped = new Promise(resolve => { recorder.onstop = resolve; });
+    recorder.onerror = event => fail(Error(event.error?.message ?? '录制器出错'));
+    let appended = Promise.resolve();
+    recorder.ondataavailable = ({ data }) => {
+      chunks.push(data);
+      if (!data.size) return;
+      // 分块可以切在元素中间。交给浏览器顺序解封装，只有完整视频帧才能推进可播放区间。
+      appended = appended.then(async () => {
+        const bytes = await data.arrayBuffer();
+        await new Promise((resolve, reject) => {
+          buffer.onupdateend = resolve;
+          buffer.onerror = () => reject(Error('浏览器无法解析录制分块'));
+          buffer.appendBuffer(bytes);
+        });
+        const range = buffer.buffered;
+        if (!range.length || range.end(0) <= bufferedEnd) return;
+        bufferedEnd = range.end(0);
+        advances++;
+        if (advances >= 3 && bufferedEnd - range.start(0) >= 0.9 && recorder.state === 'recording') {
+          readyToStop = true;
+          recorder.stop();
+        }
+      }).catch(fail);
+    };
+    recorder.start(100);
+    draw(); drawTimer = setInterval(draw, 90);
+    await Promise.race([stopped, failure]);
+    await Promise.race([appended, failure]);
+    if (!readyToStop) throw Error('录制器提前停止');
+    return { ...stats(), bytes: [...new Uint8Array(await new Blob(chunks).arrayBuffer())] };
+  } catch (error) {
+    const { elapsedMs, durationMs, chunkSizes } = stats();
+    throw Error(`WebM 录制不完整：${error.message}（耗时 ${elapsedMs} ms，绘制 ${paints} 次，分块字节 [${chunkSizes}]，可播放区间推进 ${advances} 次，末端 ${durationMs} ms）`);
+  } finally {
+    clearTimeout(deadline); clearInterval(drawTimer);
+    recorder.ondataavailable = null;
+    if (recorder.state !== 'inactive') recorder.stop();
+    stream.getTracks().forEach(track => track.stop());
+    video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url);
+  }
 }
 const server = await createServer({ root, configFile: false, cacheDir: path.join(cache, 'vite'), esbuild: { jsx: 'automatic' }, logLevel: 'error',
   optimizeDeps: { entries: ['scripts/qa/agent-p19-design-ui.html'] },
@@ -203,17 +269,13 @@ try {
     assert.deepEqual(await page.evaluate(() => [window.p19QA.useAgent.getState().attachments.length, window.p19QA.useAgent.getState().mediaAttachments.length]), [1, 1]);
     await page.evaluate(() => window.p19QA.select([])); await frames(); assert.equal(await button.count(), 0);
   });
+  const fixture = page.evaluate(recordWebmFixture).then(({ bytes, ...recording }) => {
+    videoDiagnostics.push({ recording });
+    videoBytes = finishWebm(Buffer.from(bytes), recording.durationMs);
+    assert(videoBytes.length > 100);
+  });
   await check('生成本地可解码的WebM技术夹具，不访问摄像头或麦克风', async () => {
-    const recorded = await page.evaluate(async () => {
-      const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
-      const ctx = canvas.getContext('2d'), stream = canvas.captureStream(12), chunks = [];
-      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
-      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-      const stopped = new Promise(resolve => { recorder.onstop = resolve; }); recorder.start(); const started = performance.now();
-      for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#547b6e' : '#d5e5de'; ctx.fillRect(0, 0, 64, 64); await new Promise(resolve => setTimeout(resolve, 90)); }
-      recorder.stop(); await stopped; stream.getTracks().forEach(track => track.stop());
-      return { bytes: [...new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer())], durationMs: performance.now() - started };
-    }); videoBytes = finishWebm(Buffer.from(recorded.bytes), recorded.durationMs); assert(videoBytes.length > 100);
+    await fixture;
     const probe = await page.evaluate(async origin => {
       const video = document.createElement('video'); video.muted = true; video.preload = 'auto';
       try {
@@ -238,6 +300,7 @@ try {
     return { bytes: videoBytes.length, probe };
   });
   for (const route of ['选择', '粘贴', '拖入']) await check(route + '视频仅加入本轮媒体附件，首帧/时长可见并可删除', async () => {
+    await fixture;
     await scene('selection'); const before = await page.evaluate(() => window.p19QA.useBoard.getState().nodes.map(node => node.id));
     const name = route + '.webm';
     if (route === '选择') {

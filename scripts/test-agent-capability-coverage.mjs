@@ -18,5 +18,10 @@ for (const kind of Object.keys(AGENT_RUNNABLE_EXCLUSIONS)) assert(runnableKinds.
 const menu = ts.createSourceFile('NodeEditMenu.tsx', readFileSync('src/modules/canvas/NodeEditMenu.tsx', 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX), actions = new Set(['视频配音']);
 function menus(n) { if (ts.isJsxSelfClosingElement(n) && n.tagName.getText(menu) === 'EditTool') { const label = n.attributes.properties.find(p => ts.isJsxAttribute(p) && p.name.getText(menu) === 'label'); if (label && ts.isStringLiteral(label.initializer)) actions.add(label.initializer.text); } ts.forEachChild(n, menus); } menus(menu);
 for (const action of actions) { const entry = AGENT_EDIT_ACTION_COVERAGE[action]; assert(entry, `编辑菜单新动作未登记：${action}`); assert(Boolean(entry.planKind) !== Boolean(entry.reason), action); if (entry.planKind) assert(AGENT_FIELDS[entry.planKind]); else assert(entry.reason.trim().length > 8); }
-for (const action of Object.keys(AGENT_EDIT_ACTION_COVERAGE)) assert(actions.has(action), `清理已删除菜单动作：${action}`);
+for (const [action, entry] of Object.entries(AGENT_EDIT_ACTION_COVERAGE)) {
+  if (entry.retired) {
+    assert(!actions.has(action), `已下架动作不得重新出现在菜单：${action}`);
+    assert(!entry.planKind && !entry.operation && entry.reason?.startsWith('已下架'), `下架动作必须保留明确原因且无可执行映射：${action}`);
+  } else assert(actions.has(action), `清理已删除菜单动作：${action}`);
+}
 console.log(`PASS capability coverage: ${runnableKinds.length} runnable kinds, ${actions.size} edit actions; new registrations fail closed`);

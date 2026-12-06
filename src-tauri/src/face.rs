@@ -27,6 +27,16 @@ impl FaceBox {
     }
 }
 
+/// 人脸框与 SCRFD 五点；缺少关键点的旧模型仍返回框，不伪造保护区定位。
+#[derive(Debug, Clone, Copy)]
+pub struct FaceDetection {
+    pub bounds: FaceBox,
+    /// 原图像素坐标，顺序为左眼、右眼、鼻、左嘴角、右嘴角。
+    pub landmarks: Option<[[f32; 2]; 5]>,
+}
+
+type RawParts = Vec<(Vec<usize>, Vec<f32>)>;
+
 /// SCRFD 输入边长 / 每格点数（2.5G：num_anchors=2）
 const IN: u32 = 640;
 const NUM_ANCHORS: usize = 2;
@@ -39,6 +49,33 @@ const MAX_FACES: usize = 64;
 
 /// 跑 SCRFD：letterbox 640 → 推理 → 解码 + NMS → 原图坐标人脸框（按分数截断到 MAX_FACES）
 pub fn detect_faces(session: &mut Session, img: &RgbaImage) -> Result<Vec<FaceBox>, String> {
+    let (parts, scale, pad_x, pad_y) = infer_raw(session, img)?;
+    let mut faces = decode_raw(&parts, SCORE_THRESH)?;
+    // 640 letterbox 坐标 → 原图坐标；保留现有人像处理的运算顺序。
+    for f in &mut faces {
+        restore_bounds(f, scale, pad_x, pad_y, img.width(), img.height());
+    }
+    let mut kept = nms(faces, NMS_IOU);
+    kept.truncate(MAX_FACES);
+    Ok(kept)
+}
+
+/// 皮肤纹理步骤使用带五点的检测结果；框、阈值、NMS 与旧调用方共用。
+pub fn detect_faces_with_landmarks(
+    session: &mut Session,
+    img: &RgbaImage,
+) -> Result<Vec<FaceDetection>, String> {
+    let (parts, scale, pad_x, pad_y) = infer_raw(session, img)?;
+    let mut faces = decode_detections_raw(&parts, SCORE_THRESH)?;
+    for face in &mut faces {
+        restore_detection(face, scale, pad_x, pad_y, img.width(), img.height());
+    }
+    let mut kept = nms_detections(faces, NMS_IOU);
+    kept.truncate(MAX_FACES);
+    Ok(kept)
+}
+
+fn infer_raw(session: &mut Session, img: &RgbaImage) -> Result<(RawParts, f32, f32, f32), String> {
     let (tensor, scale, pad_x, pad_y) = letterbox(img);
     let in_name = session.inputs()[0].name().to_string();
     let outputs = session
@@ -52,17 +89,32 @@ pub fn detect_faces(session: &mut Session, img: &RgbaImage) -> Result<Vec<FaceBo
         let flat: Vec<f32> = arr.iter().cloned().collect();
         parts.push((shape, flat));
     }
-    let mut faces = decode_raw(&parts, SCORE_THRESH)?;
-    // 640 letterbox 坐标 → 原图坐标
-    for f in &mut faces {
-        f.x1 = ((f.x1 - pad_x) / scale).clamp(0.0, img.width() as f32);
-        f.y1 = ((f.y1 - pad_y) / scale).clamp(0.0, img.height() as f32);
-        f.x2 = ((f.x2 - pad_x) / scale).clamp(0.0, img.width() as f32);
-        f.y2 = ((f.y2 - pad_y) / scale).clamp(0.0, img.height() as f32);
+    Ok((parts, scale, pad_x, pad_y))
+}
+
+fn restore_bounds(f: &mut FaceBox, scale: f32, pad_x: f32, pad_y: f32, width: u32, height: u32) {
+    f.x1 = ((f.x1 - pad_x) / scale).clamp(0.0, width as f32);
+    f.y1 = ((f.y1 - pad_y) / scale).clamp(0.0, height as f32);
+    f.x2 = ((f.x2 - pad_x) / scale).clamp(0.0, width as f32);
+    f.y2 = ((f.y2 - pad_y) / scale).clamp(0.0, height as f32);
+}
+
+fn restore_detection(
+    face: &mut FaceDetection,
+    scale: f32,
+    pad_x: f32,
+    pad_y: f32,
+    width: u32,
+    height: u32,
+) {
+    restore_bounds(&mut face.bounds, scale, pad_x, pad_y, width, height);
+    if let Some(points) = &mut face.landmarks {
+        for point in points {
+            // 关键点不向边界钳制，避免把画外五点伪装成有效的脸内保护区。
+            point[0] = (point[0] - pad_x) / scale;
+            point[1] = (point[1] - pad_y) / scale;
+        }
     }
-    let mut kept = nms(faces, NMS_IOU);
-    kept.truncate(MAX_FACES);
-    Ok(kept)
 }
 
 /// letterbox 到 640²（保比例，114 灰填充），返回 (NCHW 张量 0..1, scale, pad_x, pad_y)
@@ -89,11 +141,25 @@ fn letterbox(img: &RgbaImage) -> (Array4<f32>, f32, f32, f32) {
 }
 
 /// 纯解码（单测友好）：把 SCRFD 输出张量集解码为 640 坐标系人脸框（未 NMS、未还原）。
-/// `parts` = [(shape, flat)]；末维 1→score（原始 logit，不过 sigmoid）、4→bbox（距离 l,t,r,b）、10→kps（忽略）。
+/// `parts` = [(shape, flat)]；旧调用方仅提取框，关键点与带五点的调用方共用解码。
 fn decode_raw(parts: &[(Vec<usize>, Vec<f32>)], thresh: f32) -> Result<Vec<FaceBox>, String> {
-    // stride → (scores, bboxes)
-    let mut by_stride: std::collections::HashMap<u32, (Option<&Vec<f32>>, Option<&Vec<f32>>)> =
-        std::collections::HashMap::new();
+    Ok(decode_detections_raw(parts, thresh)?
+        .into_iter()
+        .map(|face| face.bounds)
+        .collect())
+}
+
+fn decode_detections_raw(
+    parts: &[(Vec<usize>, Vec<f32>)],
+    thresh: f32,
+) -> Result<Vec<FaceDetection>, String> {
+    // stride → (scores, bboxes, 五点偏移)；保持原框解码的哈希表与遍历顺序。
+    type Layer<'a> = (
+        Option<&'a Vec<f32>>,
+        Option<&'a Vec<f32>>,
+        Option<&'a Vec<f32>>,
+    );
+    let mut by_stride: std::collections::HashMap<u32, Layer<'_>> = std::collections::HashMap::new();
     for (shape, flat) in parts {
         if shape.len() < 2 {
             continue;
@@ -106,18 +172,19 @@ fn decode_raw(parts: &[(Vec<usize>, Vec<f32>)], thresh: f32) -> Result<Vec<FaceB
             800 => 32,
             _ => continue,
         };
-        let entry = by_stride.entry(stride).or_insert((None, None));
+        let entry = by_stride.entry(stride).or_insert((None, None, None));
         match d {
             1 => entry.0 = Some(flat),
             4 => entry.1 = Some(flat),
-            _ => {} // kps(10)：v1 不用关键点，框足够路由
+            10 => entry.2 = Some(flat),
+            _ => {}
         }
     }
     if by_stride.is_empty() {
         return Err("SCRFD 输出形状无法识别（未找到 12800/3200/800 锚点层）".into());
     }
     let mut out = Vec::new();
-    for (stride, (scores, bboxes)) in &by_stride {
+    for (stride, (scores, bboxes, keypoints)) in &by_stride {
         let (Some(sc), Some(bb)) = (scores, bboxes) else {
             continue;
         };
@@ -136,12 +203,34 @@ fn decode_raw(parts: &[(Vec<usize>, Vec<f32>)], thresh: f32) -> Result<Vec<FaceB
             let t = bb[i * 4 + 1] * *stride as f32;
             let r = bb[i * 4 + 2] * *stride as f32;
             let b = bb[i * 4 + 3] * *stride as f32;
-            out.push(FaceBox {
-                x1: cx - l,
-                y1: cy - t,
-                x2: cx + r,
-                y2: cy + b,
-                score: s,
+            let landmarks = keypoints
+                .filter(|values| values.len() == sc.len() * 10)
+                .and_then(|values| {
+                    let offsets = &values[i * 10..i * 10 + 10];
+                    if offsets.iter().any(|value| !value.is_finite()) {
+                        return None;
+                    }
+                    let points: [[f32; 2]; 5] = std::array::from_fn(|point| {
+                        [
+                            cx + offsets[point * 2] * *stride as f32,
+                            cy + offsets[point * 2 + 1] * *stride as f32,
+                        ]
+                    });
+                    points
+                        .iter()
+                        .flatten()
+                        .all(|value| value.is_finite())
+                        .then_some(points)
+                });
+            out.push(FaceDetection {
+                bounds: FaceBox {
+                    x1: cx - l,
+                    y1: cy - t,
+                    x2: cx + r,
+                    y2: cy + b,
+                    score: s,
+                },
+                landmarks,
             });
         }
     }
@@ -174,6 +263,25 @@ fn nms(mut boxes: Vec<FaceBox>, iou_thresh: f32) -> Vec<FaceBox> {
     for b in boxes {
         if keep.iter().all(|k| iou(k, &b) < iou_thresh) {
             keep.push(b);
+        }
+    }
+    keep
+}
+
+fn nms_detections(mut faces: Vec<FaceDetection>, iou_thresh: f32) -> Vec<FaceDetection> {
+    faces.sort_by(|a, b| {
+        b.bounds
+            .score
+            .partial_cmp(&a.bounds.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut keep: Vec<FaceDetection> = Vec::new();
+    for face in faces {
+        if keep
+            .iter()
+            .all(|kept| iou(&kept.bounds, &face.bounds) < iou_thresh)
+        {
+            keep.push(face);
         }
     }
     keep
@@ -339,6 +447,112 @@ mod tests {
             decode_raw(&parts, 0.5).is_err(),
             "无法识别的输出应报错（上层降级）"
         );
+    }
+
+    fn synthetic_with_landmarks() -> Vec<(Vec<usize>, Vec<f32>)> {
+        let mut parts = synthetic_scrfd(20, 30, [12.0, 12.0, 12.0, 12.0]);
+        let mut points = vec![0.0; 12800 * 10];
+        let index = (30 * 80 + 20) * NUM_ANCHORS;
+        points[index * 10..index * 10 + 10]
+            .copy_from_slice(&[-4.0, -2.0, 4.0, -2.0, 0.0, 1.0, -3.0, 5.0, 3.0, 5.0]);
+        parts.push((vec![1, 12800, 10], points));
+        parts
+    }
+
+    #[test]
+    fn decode_landmarks_uses_anchor_and_stride_without_changing_bounds() {
+        let parts = synthetic_with_landmarks();
+        let detailed = decode_detections_raw(&parts, 0.5).unwrap();
+        let legacy = decode_raw(&parts, 0.5).unwrap();
+        assert_eq!(detailed.len(), 1);
+        assert_eq!(legacy.len(), 1);
+        assert_eq!(
+            detailed[0].landmarks,
+            Some([
+                [128.0, 224.0],
+                [192.0, 224.0],
+                [160.0, 248.0],
+                [136.0, 280.0],
+                [184.0, 280.0]
+            ])
+        );
+        let a = detailed[0].bounds;
+        let b = legacy[0];
+        assert_eq!(
+            [
+                a.x1.to_bits(),
+                a.y1.to_bits(),
+                a.x2.to_bits(),
+                a.y2.to_bits(),
+                a.score.to_bits()
+            ],
+            [
+                b.x1.to_bits(),
+                b.y1.to_bits(),
+                b.x2.to_bits(),
+                b.y2.to_bits(),
+                b.score.to_bits()
+            ]
+        );
+    }
+
+    #[test]
+    fn decode_missing_landmarks_preserves_face_without_fabricating_points() {
+        let parts = synthetic_scrfd(20, 30, [12.0; 4]);
+        let detections = decode_detections_raw(&parts, 0.5).unwrap();
+        assert_eq!(detections.len(), 1);
+        assert!(detections[0].landmarks.is_none());
+    }
+
+    #[test]
+    fn decode_malformed_or_nonfinite_landmarks_are_unavailable() {
+        let mut parts = synthetic_with_landmarks();
+        parts[2].1.pop();
+        assert!(decode_detections_raw(&parts, 0.5).unwrap()[0]
+            .landmarks
+            .is_none());
+        let mut parts = synthetic_with_landmarks();
+        let index = (30 * 80 + 20) * NUM_ANCHORS;
+        parts[2].1[index * 10 + 3] = f32::NAN;
+        assert!(decode_detections_raw(&parts, 0.5).unwrap()[0]
+            .landmarks
+            .is_none());
+        parts[2].1[index * 10 + 3] = f32::INFINITY;
+        assert!(decode_detections_raw(&parts, 0.5).unwrap()[0]
+            .landmarks
+            .is_none());
+    }
+
+    #[test]
+    fn landmarks_restore_with_the_same_letterbox_transform_as_bounds() {
+        let mut detection = decode_detections_raw(&synthetic_with_landmarks(), 0.5).unwrap()[0];
+        restore_detection(&mut detection, 0.5, 20.0, 40.0, 1280, 720);
+        assert_eq!(detection.bounds.x1, 88.0);
+        assert_eq!(detection.bounds.y1, 208.0);
+        assert_eq!(detection.bounds.x2, 472.0);
+        assert_eq!(detection.bounds.y2, 592.0);
+        assert_eq!(
+            detection.landmarks,
+            Some([
+                [216.0, 368.0],
+                [344.0, 368.0],
+                [280.0, 416.0],
+                [232.0, 480.0],
+                [328.0, 480.0]
+            ])
+        );
+    }
+
+    #[test]
+    fn detailed_nms_retains_the_winning_faces_landmarks() {
+        let high = decode_detections_raw(&synthetic_with_landmarks(), 0.5).unwrap()[0];
+        let mut low = high;
+        low.bounds.score = high.bounds.score - 1.0;
+        low.landmarks = None;
+        let kept = nms_detections(vec![low, high], NMS_IOU);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].bounds.score, high.bounds.score);
+        assert_eq!(kept[0].landmarks, high.landmarks);
     }
 
     #[test]

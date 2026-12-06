@@ -1,12 +1,13 @@
 /** 批量放大的纯计划与调度；不访问 store，不提交模型请求。 */
 import type { Edge } from '@xyflow/react';
 import type { AppNode, EnhanceLocalData } from './types';
+import { assertEnhanceEngineActive } from './types';
 import { absoluteNodePosition, groupNodeSize } from './groupLayout';
 import { nodePreviewMedia } from './nodePreview';
 import { mediaNodeWidth } from './imageInfo';
 
 export type EnhanceBatchEngine = NonNullable<EnhanceLocalData['engine']>;
-export type EnhanceBatchSettings = Pick<EnhanceLocalData, 'target'> & { engine: EnhanceBatchEngine };
+export type EnhanceBatchSettings = Pick<EnhanceLocalData, 'target' | 'skinTexture' | 'skinTextureStrength'> & { engine: EnhanceBatchEngine };
 export type EnhanceBatchSource = { sourceId?: string; assetId?: string; src: string; name?: string; dims?: { w: number; h: number } };
 export type EnhanceBatchJob = { nodeId: string; sourceId: string; src: string };
 export type EnhanceBatchPlan = { nodes: AppNode[]; edges: Edge[]; jobs: EnhanceBatchJob[] };
@@ -44,6 +45,13 @@ export function planEnhanceBatch(input: {
   defaults: Record<string, unknown>; id: () => string; origin?: { x: number; y: number };
 }): EnhanceBatchPlan {
   const { nodes, settings, defaults, id } = input;
+  assertEnhanceEngineActive(settings.engine);
+  if (settings.engine !== 'vosr' && (settings.skinTexture !== undefined || settings.skinTextureStrength !== undefined)) throw Error('皮肤质感参数仅适用于 VOSR 方式');
+  const skinTexture = settings.skinTexture !== undefined ? settings.skinTexture : settings.engine === 'vosr' ? defaults.skinTexture : undefined;
+  const skinTextureStrength = settings.skinTextureStrength !== undefined ? settings.skinTextureStrength : settings.engine === 'vosr' ? defaults.skinTextureStrength : undefined;
+  if (skinTexture !== undefined && (typeof skinTexture !== 'string' || !['off', 'light', 'medium'].includes(skinTexture))) throw Error('皮肤质感档位无效');
+  if (skinTextureStrength !== undefined && (typeof skinTextureStrength !== 'number' || !Number.isFinite(skinTextureStrength) || skinTextureStrength < 0 || skinTextureStrength > 1)) throw Error('皮肤质感强度必须是 0 到 1 的有限数值');
+  const textureSettings = { ...(skinTexture === undefined ? {} : { skinTexture }), ...(skinTextureStrength === undefined ? {} : { skinTextureStrength }) };
   const plan: EnhanceBatchPlan = { nodes: [], edges: [], jobs: [] };
   const occupied = nodes.map(node => {
     const pos = absoluteNodePosition(nodes, node), size = groupNodeSize(node);
@@ -102,7 +110,7 @@ export function planEnhanceBatch(input: {
       .filter(key => defaults[key] !== undefined).map(key => [key, defaults[key]]));
     const nodeId = `n_${id()}`;
     plan.nodes.push({ id: nodeId, type: 'enhanceLocal', position: { x: at.x, y: at.y }, selected: false,
-      data: { ...data, ...settings, target: structuredClone(settings.target), status: 'idle' } as EnhanceLocalData });
+      data: { ...data, ...settings, ...textureSettings, target: structuredClone(settings.target), status: 'idle' } as EnhanceLocalData });
     plan.edges.push({ id: `e_${id()}`, source: sourceId, target: nodeId, sourceHandle: 'out', targetHandle: 'in', interactionWidth: 28 });
     plan.jobs.push({ nodeId, sourceId, src: source.src });
   }
@@ -111,7 +119,7 @@ export function planEnhanceBatch(input: {
 
 export const enhanceBatchConcurrency = (engine: EnhanceBatchEngine) => engine === 'vector' ? 2 : 1;
 
-// 重叠批次共用资源池；本地与 SeedVR2 一起限为 1，避免同时占显存。
+// 重叠批次共用资源池；本地、VOSR 与 SeedVR2 一起限为 1，避免同时占显存。
 type ResourceQueue = { active: number; limit: number; waiting: (() => void)[] };
 const queues: Record<'heavy' | 'vector' | 'model', ResourceQueue> = {
   heavy: { active: 0, limit: 1, waiting: [] }, vector: { active: 0, limit: 2, waiting: [] }, model: { active: 0, limit: 1, waiting: [] },

@@ -173,12 +173,12 @@ export async function layeredPsdBytes(opts: { width: number; height: number; com
   return new Uint8Array(writePsd({
     width: opts.width, height: opts.height, canvas: composite, children,
     imageResources: { resolutionInfo: { horizontalResolution: dpi, horizontalResolutionUnit: "PPI", widthUnit: "Inches", verticalResolution: dpi, verticalResolutionUnit: "PPI", heightUnit: "Inches" } },
-  }, { generateThumbnail: true }));
+  }, { generateThumbnail: true, noBackground: true }));
 }
 
 /** 导出分层 PSD：composite 为合成预览底图（可用 stitchCanvas.stackLayers 的结果）；layers 序 = 底→顶 */
 export async function exportLayeredPsd(
-  opts: { width: number; height: number; composite: string; layers: ExportLayer[]; posterJob?:import('./types').PosterJob; posterRenderer?:import('./poster/export').PosterRenderer },
+  opts: { width: number; height: number; composite: string; layers: ExportLayer[]; saveDirectory?: string; posterJob?:import('./types').PosterJob; posterRenderer?:import('./poster/export').PosterRenderer },
   dpi = 300,
 ): Promise<string> {
   const bytes = await layeredPsdBytes(opts, dpi);
@@ -187,7 +187,8 @@ export async function exportLayeredPsd(
     triggerDownload(bytes, fileName, "image/vnd.adobe.photoshop");
     return fileName;
   }
-  const path = await save({ defaultPath: fileName, filters: [{ name: "Photoshop 分层文件", extensions: ["psd"] }] });
+  const defaultPath = opts.saveDirectory ? await (await import("@tauri-apps/api/path")).join(opts.saveDirectory, fileName) : fileName;
+  const path = await save({ defaultPath, filters: [{ name: "Photoshop 分层文件", extensions: ["psd"] }] });
   if (!path) throw new Error("已取消导出");
   await writeFile(path, bytes);
   return path;

@@ -9,7 +9,7 @@ import { filterGptImageOptions, gptImageOutputOptions } from "../gptImageOptions
  *  - openai  文生图 /images/generations；带参考图 /images/edits（multipart）
  *  - gemini  generateContent（nano banana 系列，支持参考图）
  */
-import type { CustomProtocol, ImageResultDiagnostic, ImageRequestTiming, ModelCard, ImageUploadCfg } from "../types";
+import type { CustomProtocol, ImageRequestTiming, ModelCard, ImageUploadCfg } from "../types";
 import { xfetch, trimBase, readErrorBody, bodyTooLargeHint } from "./http";
 import { extractResultStrings, resolveCustomProto, runCustomFlow, render } from "./customProto";
 import { dataUrlToBlob, toDataUrl } from "../utils";
@@ -18,13 +18,18 @@ import { compactError } from "../errorText";
 import { createImageRequestError, getImageRequestRejection } from "../imageRequestOutcome";
 import { imageDims } from '../imageInfo';
 import { resolveImageSize } from '../imageAutoSize';
-import {remoteRequestGuard,remoteInputs,REMOTE_SOURCE,REMOTE_PREPARATION,captureRemote,assertRemotePreset,assertRemoteProtocol,reportRemoteJob,reportRemoteTerminal,type RemoteSubmitHooks,type RemotePreparedSubmission,type RemoteInput} from './remoteSubmitGuard';
+import { customImageRequestSpec } from '../imageRequestSpec';
+import {remoteRequestGuard,remoteInputs,REMOTE_SOURCE,REMOTE_PREPARATION,captureRemote,assertRemotePreset,assertRemoteProtocol,reportRemoteJob,reportRemoteTerminal,captureImageQueryJob,type RemoteSubmitHooks,type RemotePreparedSubmission,type RemoteInput} from './remoteSubmitGuard';
 
 const AGENT_IMAGE_DISPATCH: unique symbol = Symbol('agent-image-dispatch');
+import {readImageResponseJson} from './imageResponseProgress';
 const IMAGE_TIMING: unique symbol = Symbol('image-timing');
 // 仅当前会话记忆；不同服务地址与模型互不影响。
 const rejectedResponseFormats = new Map<string, true>();
 export type ImageGenReq = {
+  cloudRecovery?: { id: string; space: string };
+  beforeOriginalImageSubmit?: () => Promise<void>;
+  onOriginalImageJob?: (job: import("../types").DirectorRemoteProviderJob) => Promise<void>;
   /** 应用入口冻结的Codex积分授权；协议层不读取设置。 */
   codexAllowCredits?: boolean;
   [IMAGE_TIMING]?: ImageRequestTiming;
@@ -57,6 +62,9 @@ export type ImageGenReq = {
   aspect?: string;
   /** Nano Banana：分辨率档 1K/2K/4K（imageConfig.imageSize） */
   resolution?: string;
+  /** 原节点选择，自动画幅折算后仍保留本次用户设置。 */
+  selectedAspect?: string;
+  selectedResolution?: string;
   /** OpenAI images/edits 蒙版 PNG dataURL（透明处 = 允许重绘）；仅与 refImages 搭配生效 */
   mask?: string;
   /** OpenAI GPT Image 2.5 / 2.6 标注引导编辑，透明 PNG，与首张原图同尺寸。 */
@@ -81,7 +89,7 @@ export type ImageGenReq = {
   /** Codex 图片通道：阶段提示与主动新建会话。 */
   onProgress?: (stage: string) => void;
   /** 适配器实际采用的规格，用于结果核验；不把未被协议使用的设置当成已发送。 */
-  onRequestSpec?: (spec: Pick<ImageResultDiagnostic, 'requestedSize' | 'requestedResolution'>) => void;
+  onRequestSpec?: (spec: import('../types').ImageRequestSpec) => void;
   newConversation?: boolean;
 };
 
@@ -101,6 +109,7 @@ async function timedBody<T>(req: ImageGenReq | undefined, resp: Response, read: 
 
 async function timedDownload<T>(req: ImageGenReq | undefined, download: () => Promise<T>): Promise<T> {
   const start = performance.now();
+  req?.onProgress?.('正在下载服务商返回的成品');
   try { return await download(); }
   finally { const timing = req?.[IMAGE_TIMING];if (timing) timing.downloadMs = (timing.downloadMs ?? 0) + performance.now() - start; }
 }
@@ -155,9 +164,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 解析响应；没直接给图但给了异步任务信息（status_url）时自动轮询到出图 */
 async function parseImageResponse(resp: Response, ctx: { base: string; headers: Record<string, string>; signal?: AbortSignal; card?:ModelCard;req?:ImageGenReq }): Promise<string[]> {
   const dispatch = ctx.req?.[AGENT_IMAGE_DISPATCH];let partial = false;
-  const j = await timedBody(ctx.req, resp, () => resp.json());
+  const j = await timedBody(ctx.req, resp, () => readImageResponseJson(resp,ctx.req?.onProgress,ctx.req?.imageRequests||ctx.req?.submitGuard?undefined:ctx.signal,ctx.req?.[IMAGE_TIMING]));
   let taskId = j?.task_id ?? j?.taskId ?? j?.job_id ?? (j?.status && !j?.data ? j?.id : undefined);
   const statusUrl: string | undefined = typeof j?.status_url === 'string' ? j.status_url : typeof j?.statusUrl === 'string' ? j.statusUrl : undefined;
+  if (statusUrl && ctx.card && ctx.req?.onOriginalImageJob) {
+    const job = taskId == null ? undefined : await captureImageQueryJob(ctx.card, String(taskId), ctx.base, statusUrl);
+    if (!job) throw Error("任务查询地址无法核验。请到原平台核对成品");
+    await ctx.req.onOriginalImageJob(job);
+  }
   if (dispatch && taskId !== undefined && taskId !== null) {
     if (typeof taskId !== 'string' && !(typeof taskId === 'number' && Number.isFinite(taskId))) throw Error('原图片异步任务ID类型无效，不查询或重投');
     taskId = String(taskId);
@@ -392,7 +406,7 @@ async function genGemini(card: ModelCard, req: ImageGenReq): Promise<string[]> {
       signal: req.signal,
     });
     if (!resp.ok) throw new Error(`Gemini 生图失败 ${resp.status}: ${await timedBody(req, resp, () => readErrorBody(resp))}`);
-    const j = await timedBody(req, resp, () => resp.json());
+    const j = await timedBody(req, resp, () => readImageResponseJson(resp,req.onProgress,req.imageRequests||req.submitGuard?undefined:req.signal,req[IMAGE_TIMING]));
     const images: string[] = [];
     for (const part of j.candidates?.[0]?.content?.parts ?? []) {
       const inline = part.inline_data ?? part.inlineData;
@@ -476,13 +490,14 @@ async function genCustom(card: ModelCard, req: ImageGenReq): Promise<string[]> {
     seed: req.seed !== undefined && Number.isFinite(req.seed) ? String(Math.round(req.seed)) : "",
     negative: JSON.stringify(req.negative ?? "").slice(1, -1),
   };
-  req.onRequestSpec?.({
-    ...(tplText.includes('{{size}}') ? { requestedSize: vars.size } : {}),
-    ...(tplText.includes('{{resolution}}') && vars.resolution ? { requestedResolution: vars.resolution } : {}),
-  });
+  const rendered = render(proto.submit.body ?? '', vars);
+  req.onRequestSpec?.(customImageRequestSpec(proto, rendered, render(proto.submit.body ?? '', { ...vars, aspect: '__aspect__', resolution: '__resolution__', size: '__size__' }), {
+    selectedAspect: 'selectedAspect' in req ? req.selectedAspect : req.aspect,
+    selectedResolution: 'selectedResolution' in req ? req.selectedResolution : req.resolution,
+  }));
   // 排查中转站请求体兼容性：F12 控制台可见实际渲染后的请求体（body 前 300 字符，dataURL 在后段不显示）
   console.info(
-    `[imageGen:custom] POST ${render(proto.submit.url, vars)} · model=${card.model} · 参考图=${req.refImages?.length ?? 0} 张 · mask=${req.mask ? "已附带" : "无"} · body前300=${render(proto.submit.body ?? "", vars).slice(0, 300)}`,
+    `[imageGen:custom] POST ${render(proto.submit.url, vars)} · model=${card.model} · 参考图=${req.refImages?.length ?? 0} 张 · mask=${req.mask ? "已附带" : "无"} · body前300=${rendered.slice(0, 300)}`,
   );
   const taskImages: string[] = [];
   const final = await runCustomFlow(proto, vars, undefined, req.signal, { submitTimeoutMs: req.timeoutMs ?? 600_000, providerId: card.id, ...(req.imageRequests ? { imageSubmitGuard: (url: string, init: RequestInit) => imageDispatchGuard(card, req, url, init), imageTasks: {
@@ -581,8 +596,22 @@ async function imageSubmit(card:ModelCard,req:ImageGenReq,url:string,init:Reques
   const start = performance.now(), timing = req[IMAGE_TIMING];
   const countedGuard = dispatchGuard ? { ...dispatchGuard, onDispatch: () => { dispatchGuard.onDispatch();if (timing) timing.attempts = (timing.attempts ?? 0) + 1; } } : undefined;
   if (!dispatchGuard && timing) timing.attempts = (timing.attempts ?? 0) + 1;
+  req.onProgress?.('正在发送生图请求，等待服务商响应');
+  if (req.cloudRecovery) {
+    const headers = new Headers(init.headers);
+    headers.set("x-momo-recovery-id", req.cloudRecovery.id);
+    headers.set("x-momo-recovery-space", req.cloudRecovery.space);
+    init = { ...init, headers };
+  }
+  if (req.beforeOriginalImageSubmit) {
+    await req.beforeOriginalImageSubmit();
+    req.signal?.throwIfAborted();
+  }
   try { return await xfetch(url,init,{timeoutMs:req.timeoutMs??600_000,providerId:card.id,...(countedGuard?{dispatchGuard:countedGuard}:{})}); }
   finally { if (timing) timing.requestMs += performance.now() - start; }
+}
+export function recoveredImageResults(response: unknown, card?: ModelCard) {
+  return normalizeResults(response, undefined, undefined, undefined, card);
 }
 export async function generateImage(card:ModelCard,req:ImageGenReq):Promise<string[]>{
   if (card.protocol === 'mock' || card.id === 'momo-test') {

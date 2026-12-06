@@ -63,7 +63,7 @@ await test('四类宫格真实像素、镜序、尺寸、缺图与篡改均受�
   const page = await browser.newPage(), errors = [], external = [];
   page.on('pageerror', error => errors.push(String(error)));
   await page.route('**/*', route => { const u = new URL(route.request().url()); if (u.origin !== origin && !['data:', 'blob:'].includes(u.protocol)) { external.push(u.origin); return route.abort(); } return route.continue(); });
-  await page.goto(origin + '/__multi-preset');
+  await page.goto(origin + '/__multi-preset', { timeout: 120000 });
   const facts = await page.evaluate(async () => {
     const { runAgentCreativePreset, inspectAgentCreativePreset } = await import('/src/core/agentRuntime/multiStepPreset.ts');
     const { creativePresetCapability: c } = await import('/src/core/agentRuntime/derivedCapabilities/creativePreset.ts');

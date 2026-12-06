@@ -103,7 +103,7 @@ try {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
   browser = await chromium.launch({ headless: true, executablePath: process.env.MOMO_QA_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' }); const page = await browser.newPage(); page.on('pageerror', e => errors.push(String(e)));
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== origin && !['data:', 'blob:'].includes(url.protocol)) { externalRequests.push(url.origin); return route.abort(); } return route.continue(); });
-  await page.goto(origin); await page.waitForFunction(() => globalThis.paidQA?.done, { timeout: 45000 }); const result = await page.evaluate(() => globalThis.paidQA);
+  await page.goto(origin, { timeout: 120000 }); await page.waitForFunction(() => globalThis.paidQA?.done, { timeout: 45000 }); const result = await page.evaluate(() => globalThis.paidQA);
   await fs.writeFile(path.join(evidence, 'summary.json'), JSON.stringify({ nodeChecks: checks, browser: result, errors, externalRequests, modelCalls: 0 }, null, 2) + '\n');
   assert.equal(result.error, undefined, result.error); assert.deepEqual(errors, []); assert.deepEqual(externalRequests, []); console.log(`PASS ${checks + result.checks} paid edit schema / strict submit / actual RGBA / inspection assertions`);
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

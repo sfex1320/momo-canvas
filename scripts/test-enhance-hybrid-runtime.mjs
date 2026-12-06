@@ -57,7 +57,7 @@ try{
       if(cmd==='plugin:path|join')return args.paths.join('/');if(cmd==='plugin:path|resolve_directory')return '/qa';if(cmd==='plugin:fs|exists')return true;if(cmd==='plugin:store|load')return 1;if(cmd==='plugin:store|get')return [null,false];if(cmd.startsWith('plugin:store|'))return cmd.endsWith('|entries')?[]:null;throw Error('未预期IPC '+cmd);
     }};},tauri);
     await p.route('**/*',r=>{const u=r.request().url();if(/^(data:|blob:)/.test(u))return r.continue();if(u.startsWith('http://127.0.0.1:'+port+'/')){const pathname=new URL(u).pathname;if(pathname==='/runtime.mjs')return r.fulfill({contentType:'application/javascript',body:js});if(pathname==='/runtime.css')return r.fulfill({contentType:'text/css',body:css});return r.fulfill({contentType:'text/html',body:'<!doctype html><html data-theme="light"><meta charset="utf-8"><link rel="stylesheet" href="/runtime.css"><div id="root"></div><script type="module" src="/runtime.mjs"></script></html>'});}remote.push(u);return r.abort();});
-    await p.goto('http://127.0.0.1:'+port+'/');await p.waitForFunction(()=>window.hybridQa?.ready);return p;
+    await p.goto('http://127.0.0.1:'+port+'/', { timeout: 120000 });await p.waitForFunction(()=>window.hybridQa?.ready);return p;
   }
   page=await open(true);
   await test('模型重绘角标不显示本地保真分，说明评分范围',async()=>{

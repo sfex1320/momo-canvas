@@ -7,7 +7,7 @@ const dir='work/agent-runs/20261016-agent-upgrade',evidence=JSON.parse(await rea
 assert.equal(evidence.run.status,'succeeded');
 const browser=await chromium.launch({headless:true}),page=await browser.newPage();let calls=0;page.on('request',r=>{if(r.url().includes('/api/chat'))calls++});
 try{
-  await page.goto('http://127.0.0.1:14305/scripts/qa/agent-runtime.html?backend=real');await page.waitForFunction(()=>window.agentRuntimeQA);
+  await page.goto('http://127.0.0.1:14305/scripts/qa/agent-runtime.html?backend=real', { timeout: 120000 });await page.waitForFunction(()=>window.agentRuntimeQA);
   const result=await page.evaluate(async source=>{
     const api=await import('/src/core/momoflow.ts'),{useTemplates}=await import('/src/core/stores/templateStore.ts');
     const nodes=source.run.tasks.map((t,i)=>({id:t.nodeId,type:t.kind,position:{x:100+i*380,y:100},data:{...t.data,...source.nodes.find(n=>n.id===t.nodeId).data,name:t.goal}}));

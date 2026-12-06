@@ -14,7 +14,7 @@ const deny=()=>{throw Error('能力目录测试禁止网络、模型与执行依
 globalThis.fetch=deny;globalThis.WebSocket=class{constructor(){deny();}};
 for(const [module,names] of [['node:http',['request','get']],['node:https',['request','get']],['node:net',['connect','createConnection']],['node:tls',['connect']],['node:dgram',['createSocket']]])for(const name of names)require(module)[name]=deny;
 syncBuiltinESMExports();
-const files=['capability/index','capability/types','capability/precondition','assistantPreset','assistantSvgDraw','svgDrawInput','canvasPsdTool','pricing','mockProviderPolicy','modelMeta','modelKeys','aiPresets','stickerPresets','mediaPromptRules','imageCaption','services/imageResult','sanitizeSvg','capability/builtin','capability/mcp','canvasTask/capabilities','poster/planner','agentRuntime/goalSupervisorHost','agentRuntime/goalContext',
+const files=['capability/index','capability/types','capability/precondition','assistantPreset','assistantReplica','assistantSvgDraw','svgDrawInput','canvasPsdTool','pricing','mockProviderPolicy','modelMeta','modelKeys','aiPresets','stickerPresets','mediaPromptRules','imageCaption','services/imageResult','sanitizeSvg','capability/builtin','capability/mcp','canvasTask/capabilities','poster/planner','agentRuntime/goalSupervisorHost','agentRuntime/goalContext','agentRuntime/goalTaskScope','agentRuntime/goalMediaScope','agentRuntime/localExecutionScope',
   ...['workbenchTools','assetTools','conversationGroupTools','conversationMediaTools','conversationComfyReferenceTools','conversationRecoveryTools','conversationParameterTools','conversationDesign'].map(n=>'agentRuntime/'+n)];
 const real=new Set(files.map(n=>path.resolve(root,'src/core',n+'.ts'))),boundaries=new Map();
 const target=(file,spec)=>path.resolve(path.dirname(file),spec+(path.extname(spec)?'':spec.endsWith('capability')?'/index.ts':'.ts'));
@@ -37,8 +37,6 @@ const special={
   resolveModelCard:'()=>globalThis.__capMetaCard',
   useBoard:'{getState:()=>({loaded:true,activeId:"meta-board",boards:{"meta-board":{}},archived:{},nodes:[],edges:[]})}',
   createAgentAssetHandleHost:'()=>({})',
-  assertAgentLocalExecutionScopeLive:'()=>{}',assertAgentLocalExecutionTool:'()=>{}',assertAgentLocalExecutionToolArgs:'()=>{}',assertAgentGoalTaskScope:'()=>{}',
-  agentGoalProhibitedKinds:'()=>new Set()',
   agentGoalContinuationStage:'run=>({action:run.goalContinuationWindow.action})',
   agentGoalReadOutputInputSchema:'{type:"object",properties:{taskId:{type:"string"}}}',
 };
@@ -57,9 +55,9 @@ const api=await import(pathToFileURL(bundle).href+'?v='+Date.now());await api.sy
 const all=api.listCapabilities().sort((a,b)=>a.id.localeCompare(b.id)),assistant=api.agentToolCatalog();
 const ids=values=>values.map(c=>c.id).sort();
 const legacy=assistant.filter(c=>c.risk==='read'||['assets.reuse','assets.organize','canvas.arrange'].includes(c.id));
-const descriptors=values=>values.map(({meta:_meta,brief:_brief,...c})=>Object.fromEntries(Object.entries(c).filter(([,v])=>typeof v!=='function'))).sort((a,b)=>a.id.localeCompare(b.id));
-// 三项新增能力逐项独立核对；原目录全部ID与描述散列仍逐字核对旧快照。
-const addedId='canvas.run_preset',svgId='canvas.draw_svg',psdId='canvas.export_psd',addedIds=[addedId,svgId,psdId],withoutAdded=values=>values.filter(c=>!addedIds.includes(c.id));
+const descriptors=values=>values.map(({meta:_meta,brief:_brief,localHost:_localHost,...c})=>Object.fromEntries(Object.entries(c).filter(([,v])=>typeof v!=='function'))).sort((a,b)=>a.id.localeCompare(b.id));
+// 五项新增能力逐项独立核对；原目录全部ID与描述散列仍逐字核对旧快照。
+const addedId='canvas.run_preset',svgId='canvas.draw_svg',psdId='canvas.export_psd',addedIds=[addedId,svgId,psdId,"canvas.replica_layout","canvas.create_poster"],withoutAdded=values=>values.filter(c=>!addedIds.includes(c.id));
 const snapshotOf=(registered,visible)=>({allIds:ids(registered),assistantIds:ids(visible),goalIds:ids(legacy),assistantDescriptorHash:createHash('sha256').update(JSON.stringify(descriptors(visible))).digest('hex')});
 const currentSnapshot=snapshotOf(all,assistant),snapshot=snapshotOf(withoutAdded(all),withoutAdded(assistant));
 const fixture=path.join(root,'scripts/fixtures/capability-meta-baseline.json');
@@ -67,12 +65,12 @@ if(process.argv.includes('--record-baseline')){assert(all.every(c=>!c.meta),'只
 let passed=0;
 const baseline=JSON.parse(await fs.readFile(fixture,'utf8'));
 await fs.writeFile(path.join(out,'descriptor-snapshot.json'),JSON.stringify({snapshot,currentSnapshot,descriptors:descriptors(assistant)},null,2));
-assert.deepEqual(snapshot,baseline,'除明确新增的canvas.run_preset、canvas.draw_svg和canvas.export_psd外，全注册/助手目录的非元数据字段须逐字保持原完整快照');passed++;
-assert.deepEqual(currentSnapshot.allIds,[...baseline.allIds,...addedIds].sort(),'全注册目录只增加三项已审查能力');
-assert.deepEqual(currentSnapshot.assistantIds,[...baseline.assistantIds,...addedIds].sort(),'助手目录只增加三项已审查能力');
+assert.deepEqual(snapshot,baseline,'除明确新增的五项能力外，全注册/助手目录的非元数据字段须逐字保持原完整快照');passed++;
+assert.deepEqual(currentSnapshot.allIds,[...baseline.allIds,...addedIds].sort(),'全注册目录只增加五项已审查能力');
+assert.deepEqual(currentSnapshot.assistantIds,[...baseline.assistantIds,...addedIds].sort(),'助手目录只增加五项已审查能力');
 for(const addedId of addedIds){assert.equal(all.filter(c=>c.id===addedId).length,1);assert.equal(assistant.filter(c=>c.id===addedId).length,1);}passed++;
-console.log('PASS 原助手完整ID/描述散列不变，仅新增三项已审查能力：'+assistant.length);
-assert.deepEqual(assistant.filter(c=>c.brief!==undefined).map(c=>[c.id,c.brief]).sort((a,b)=>a[0].localeCompare(b[0])),[['canvas.draw_svg','用对话模型绘制矢量图'],['comfy.run_template','运行工作流模板'],['comfy.template_list','查询工作流模板']],'两个工作流能力与矢量绘制提供精确的简短用途');
+console.log('PASS 原助手完整ID/描述散列不变，仅新增五项已审查能力：'+assistant.length);
+assert.deepEqual(assistant.filter(c=>c.brief!==undefined).map(c=>[c.id,c.brief]).sort((a,b)=>a[0].localeCompare(b[0])),[['canvas.create_poster','分层海报'],['canvas.draw_svg','用对话模型绘制矢量图'],['canvas.replica_layout','1:1排版'],['comfy.run_template','运行工作流模板'],['comfy.template_list','查询工作流模板']],'五项工具提供精确的简短用途');
 // 使用真实目录和生产提示词构造函数，验证普通对话仍能发现全部可用工具。
 const engineSource=ts.createSourceFile('agentEngine.ts',await fs.readFile(path.join(root,'src/core/agentEngine.ts'),'utf8'),ts.ScriptTarget.Latest,true);
 const promptNodes=engineSource.statements.filter(node=>ts.isVariableStatement(node)

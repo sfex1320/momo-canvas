@@ -4,11 +4,11 @@ import type { AgentValidationMode } from '../validationMode';
 /** 描述层只依赖纯类型；本机执行经原runner端口注入。 */
 export type DerivedCostClass = 'free-local' | 'paid' | 'chat';
 export type DerivedAvailability = { available: boolean; reason?: string };
-export type DerivedResources = { seedvr?: DerivedAvailability; sam?: DerivedAvailability; userText?: string; imageSizes?: Record<string, { w: number; h: number }> };
+export type DerivedResources = { seedvr?: DerivedAvailability; vosr?: DerivedAvailability; sam?: DerivedAvailability; userText?: string; imageSizes?: Record<string, { w: number; h: number }> };
 export type AgentDerivedOutputFacts = { width?: number; height?: number; sourceWidth?: number; sourceHeight?: number; svg?: string; [key: string]: unknown };
 export type DerivedExecutionContext = { id: string; data: Record<string, unknown>; sources: string[]; original: (id: string) => Promise<void>; assertCurrent?: () => void; prepareEnhance?: () => Promise<void> };
 export type DerivedCapability = {
-  requirements?: (data: Record<string, unknown>) => Array<'seedvr' | 'sam'>;
+  requirements?: (data: Record<string, unknown>) => Array<'seedvr' | 'vosr' | 'sam'>;
   evidenceEngine?: (data: Record<string, unknown>) => string; evidenceFields?: (data: Record<string, unknown>) => { objects?: number; qualityScore?: number };
   outputPaths?: (data: Record<string, unknown>) => string[];
   retainRejectedOutputs?: boolean; maxChecks?: number; editActions?: Record<string, string | true>;

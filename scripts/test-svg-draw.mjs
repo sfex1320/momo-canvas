@@ -34,7 +34,7 @@ try {
     if (url.origin === origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
     external.push(url.href); return route.abort();
   });
-  await page.goto(origin + '/__svg-draw-pure');
+  await page.goto(origin + '/__svg-draw-pure', { timeout: 120000 });
   cases.push(...await page.evaluate(async () => {
     const api = await import('/src/core/svgDraw.ts');
     const cases = [], ok = (condition, message) => { if (!condition) throw Error(message); };

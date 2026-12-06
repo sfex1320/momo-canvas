@@ -166,6 +166,56 @@ function capsule(r: number, len: number, mat: THREE.Material): THREE.Mesh {
   return m;
 }
 
+// Rounded cross sections describe the mass of a limb, with the wider end near its origin.
+function mass(profile: ReadonlyArray<readonly [number, number]>, width: number, depth: number, height: number, mat: THREE.Material) {
+  const points = profile.map(([radius, y]) => new THREE.Vector2(radius, y));
+  const mesh = new THREE.Mesh(new THREE.LatheGeometry(points, 28), mat);
+  mesh.scale.set(width, height, depth);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+const limbProfile = [[0,-.50],[.42,-.47],[.56,-.37],[.76,-.16],[.96,.10],[1,.24],[.84,.39],[.46,.47],[0,.50]] as const;
+// From the lumbar waist through the rib cage, clavicles and trapezius to the neck socket.
+const chestProfile = [[0,-.50],[.57,-.48],[.66,-.39],[.68,-.28],[.77,-.13],[.88,.01],[.98,.17],[1,.25],[.94,.30],[.75,.34],[.52,.40],[.32,.47],[.21,.50],[0,.51]] as const;
+const armProfile = [[0,-.50],[.44,-.47],[.65,-.36],[.76,-.17],[.85,.02],[.96,.16],[1,.26],[.98,.33],[.84,.42],[.54,.48],[0,.50]] as const;
+const hipProfile = [[0,-.50],[.56,-.43],[.90,-.18],[1,.10],[.89,.34],[.60,.45],[0,.50]] as const;
+
+function sculptHead(r: number, mat: THREE.Material, arc = Math.PI) {
+  const geo = new THREE.SphereGeometry(r, 64, Math.ceil(48 * arc / Math.PI), 0, 2*Math.PI, 0, arc);
+  const vertices = geo.getAttribute("position");
+  for (let i=0;i<vertices.count;i++) {
+    const x=vertices.getX(i)/r, y=vertices.getY(i)/r, z=vertices.getZ(i)/r;
+    const relief=(cx:number,cy:number,wx:number,wy:number)=>Math.exp(-(((Math.abs(x)-cx)/wx)**2+((y-cy)/wy)**2));
+    const profile=.28*relief(0,-.02,.15,.36)+.29*relief(0,-.21,.17,.13)
+      +.14*relief(.37,.20,.27,.085)-.19*relief(.37,.06,.23,.13)
+      +.15*relief(.48,-.19,.29,.22)+.26*relief(0,-.72,.37,.15)+.085*relief(0,-.43,.27,.052);
+    const lower=Math.max(0,-y), front=Math.max(0,z);
+    // The occiput recedes toward the jaw hinge, while the flat planes of the chin project forward.
+    // Keeping a continuous surface lets the brow and nose read from both the front and profile.
+    const jawOffset=.46*lower**1.3-.14*Math.max(0,y);
+    vertices.setXYZ(i,r*.83*x*(1-.22*lower),r*y*1.25,r*(z*(1-.19*lower)+jawOffset+front**1.7*profile));
+  }
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.castShadow=mesh.receiveShadow=true;
+  return mesh;
+}
+
+function forefoot(h: number, bulk: number, side: number, material: THREE.Material) {
+  const geo = new THREE.SphereGeometry(1, 32, 20), vertices=geo.getAttribute("position");
+  for (let i=0;i<vertices.count;i++) {
+    const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i);
+    const toe=Math.max(0,z), heel=Math.max(0,-z);
+    const width=h*.034*Math.sqrt(bulk)*(1+.20*toe-.22*heel);
+    // A low, wide toe box slopes up into the instep; the sole and heel meet the ground.
+    const top=y>0?y*(1.05-.72*toe+.25*heel):Math.max(-.65,y);
+    vertices.setXYZ(i,x*width-side*.006*h*toe,top*h*.038,z*h*.075);
+  }
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=mesh.receiveShadow=true;
+  return mesh;
+}
+
 function ball(r: number, mat: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 22, 16), mat);
   m.castShadow = true;
@@ -193,7 +243,7 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
   const h = spec.height;
   const mat = new THREE.MeshStandardMaterial({ color, roughness: appearance === "clay" ? 1 : 0.7, metalness: 0 });
   const skin = appearance === "costume" ? new THREE.MeshStandardMaterial({ color: "#e7bda0", roughness: 0.9 }) : mat;
-  const detail = new THREE.MeshStandardMaterial({ color: "#303846", roughness: 0.9 });
+  const detail = appearance === "costume" ? new THREE.MeshStandardMaterial({ color: "#303846", roughness: 0.9 }) : mat;
   const joints = new Map<string, THREE.Group>();
 
   // 比例分解（以正常人为基准，头大的体型压缩躯干腿）
@@ -208,7 +258,8 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
   const upperArm = 0.165 * h;
   const forearm = 0.15 * h;
   const thigh = hipH * 0.48;
-  const shin = hipH * 0.46;
+  const ankleY=h*.041;
+  const shin = hipH - .02*h - thigh - ankleY;
 
   const root = new THREE.Group();
 
@@ -219,8 +270,7 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
   joints.set("waist", waist);
 
   // 骨盆
-  const pelvis = capsule(torsoR * 0.92, shoulderHalf * 1.1, mat);
-  pelvis.rotation.z = Math.PI / 2;
+  const pelvis = mass(hipProfile, shoulderHalf * .83, torsoR * .86, h * .146, mat);
   waist.add(pelvis);
 
   // 胸（胸腔上移到肩）
@@ -228,9 +278,9 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
   chest.position.y = 0.04 * h;
   waist.add(chest);
   joints.set("chest", chest);
-  const chestLen = shoulderY - hipH - 0.06 * h;
-  const torso = capsule(torsoR, Math.max(0.02, chestLen - torsoR * 1.4), mat);
-  torso.position.y = chestLen / 2;
+  const torsoHeight = neckY - hipH + .012*h;
+  const torso = mass(chestProfile, shoulderHalf * 1.10, torsoR * 1.02, torsoHeight, mat);
+  torso.position.y = neckY - hipH - .04*h - torsoHeight/2;
   chest.add(torso);
 
   // 颈 + 头
@@ -238,24 +288,22 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
   neck.position.y = neckY - hipH - 0.04 * h;
   chest.add(neck);
   joints.set("neck", neck);
-  const neckM = capsule(limbR * 0.62, 0.03 * h, mat);
-  neckM.position.y = 0.02 * h;
+  const neckM = mass(hipProfile, limbR * .90, limbR * .82, .115 * h, skin);
+  neckM.position.y = .004*h;
+  neckM.rotation.x = deg(9);
   neck.add(neckM);
-  const head = ball(headR, skin);
-  head.position.y = 0.035 * h + headR;
-  head.scale.y = 1.12; // 微椭圆更人形
+  const head = sculptHead(headR, skin);
+  head.position.set(0,.006*h + headR, .009*h);
   neck.add(head);
   // 眼、鼻、耳提供朝向与姿态读数；服装风格增加头发，仍保持中性的预演造型。
   for (const sign of [-1, 1]) {
-    const eye = ball(headR * 0.075, detail); eye.position.set(sign * headR * 0.34, headR * 0.12, headR * 0.94); head.add(eye);
-    const ear = ball(headR * 0.18, skin); ear.scale.set(0.45, 1, 0.7); ear.position.set(sign * headR * 0.98, 0, 0); head.add(ear);
+    const ear = ball(headR * 0.18, skin); ear.scale.set(0.45, 1, 0.7); ear.position.set(sign * headR * .81, -.09*headR, -.06*headR); head.add(ear);
   }
-  const nose = ball(headR * 0.14, skin); nose.scale.z = 1.35; nose.position.set(0, -headR * 0.06, headR * 0.97); head.add(nose);
   if (appearance === "costume") {
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.04, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.47), detail);
-    hair.position.y = headR * 0.05; hair.castShadow = true; head.add(hair);
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(torsoR * 1.03, torsoR * 1.03, h * 0.018, 28), detail);
-    belt.position.y = h * 0.035; waist.add(belt);
+    const hair = sculptHead(headR * 1.018, detail, Math.PI * .46);
+    hair.position.y = headR * .015; head.add(hair);
+    const belt = mass(hipProfile,shoulderHalf*.77,torsoR*.82,h*.030,detail);
+    belt.position.y = h * .036; waist.add(belt);
   }
 
   // 手臂（挂在胸上，肩高）
@@ -263,28 +311,30 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
   for (const side of ["L", "R"] as const) {
     const s = side === "L" ? -1 : 1;
     const sh = new THREE.Group();
-    sh.position.set(s * (shoulderHalf + jointR * 0.4), armY, 0);
+    sh.position.set(s * shoulderHalf * .97, armY - h*.008, 0);
     chest.add(sh);
     joints.set(`shoulder${side}`, sh);
-    sh.add(ball(jointR, mat));
-    const ua = capsule(limbR, upperArm - jointR * 1.6, mat);
-    ua.position.y = -upperArm / 2;
+    const ua = mass(armProfile, limbR * 1.16, limbR * 1.25, upperArm + limbR * 1.72, mat);
+    ua.position.y = -upperArm * .50 + limbR * .10;
     sh.add(ua);
     // 肘
     const el = new THREE.Group();
     el.position.y = -upperArm;
     sh.add(el);
     joints.set(`elbow${side}`, el);
-    el.add(ball(jointR * 0.88, mat));
-    const fa = capsule(limbR * 0.86, forearm - jointR * 1.4, mat);
+    el.add(ball(jointR * .73, mat));
+    const fa = mass(limbProfile, limbR * .90, limbR, forearm + limbR * 1.05, mat);
     fa.position.y = -forearm / 2;
     el.add(fa);
-    const hand = ball(limbR * 1.05, skin);
-    hand.position.y = -forearm - limbR * 0.6;
-    hand.scale.y = 1.3;
-    el.add(hand);
+    const palm = mass(limbProfile,limbR*.52,limbR*.82,limbR*2.20,skin);
+    palm.position.y=-forearm-limbR*.52;el.add(palm);
+    const thumb=ball(limbR,skin);thumb.scale.set(.29,.75,.29);
+    thumb.position.set(-s*limbR*.28,-forearm-limbR*.65,limbR*.64);
+    thumb.rotation.x=deg(-18);el.add(thumb);
+    const fingers=ball(limbR,skin);fingers.scale.set(.41,.95,.68);
+    fingers.rotation.z=-s*deg(9);fingers.position.set(-s*limbR*.09,-forearm-limbR*1.49,-limbR*.08);el.add(fingers);
     // 自然下垂微张
-    sh.rotation.z = s * deg(-7);
+    sh.rotation.z = s * deg(5);
   }
 
   // 腿（挂在腰下）
@@ -295,25 +345,19 @@ function buildMannequin(spec: BodySpec, color: string, appearance: PrevizEntity[
     waist.add(hip);
     joints.set(`hip${side}`, hip);
     hip.add(ball(jointR * 1.05, mat));
-    const th = capsule(limbR * 1.12, thigh - jointR * 1.8, mat);
+    const th = mass(limbProfile, limbR * 1.46, limbR * 1.58, thigh + limbR*1.35, mat);
     th.position.y = -thigh / 2;
     hip.add(th);
     const knee = new THREE.Group();
     knee.position.y = -thigh;
     hip.add(knee);
     joints.set(`knee${side}`, knee);
-    knee.add(ball(jointR * 0.95, mat));
-    const sh2 = capsule(limbR * 0.94, shin - jointR * 1.6, mat);
+    knee.add(ball(jointR * .81, mat));
+    const sh2 = mass(limbProfile, limbR * 1.06, limbR * 1.20, shin + limbR*1.12, mat);
     sh2.position.y = -shin / 2;
     knee.add(sh2);
-    // 脚：向前的小方块
-    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(limbR * 0.65, limbR * 1.7, 6, 16), appearance === "costume" ? detail : mat);
-    foot.rotation.x = Math.PI / 2;
-    foot.scale.y = 0.8;
-    foot.castShadow = true;
-    foot.position.set(0, -(hipH - limbR * 0.5) + thigh + shin - 0, limbR * 0.9);
-    // 简化：直接挂在膝下末端
-    foot.position.y = -shin;
+    const foot = forefoot(h,spec.bulk,s,appearance === "costume" ? detail : mat);
+    foot.position.set(0,-shin-ankleY + .0247*h,.037*h);
     knee.add(foot);
   }
 

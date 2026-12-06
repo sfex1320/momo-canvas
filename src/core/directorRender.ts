@@ -9,9 +9,10 @@
 import { useAssets } from "./stores/assetStore";
 import { useDirector } from "./stores/directorStore";
 import { isTauri, errMsg } from "./utils";
-import { buildPostTimeline, normalizeClipTimeMap, type PostTimelineView } from "./directorTimeline";
-import { mpToSize } from "./directorEngine";
-import type { DirectorProject } from "./types";
+import { buildPostTimeline, sourceSecAtTimeMapTarget, normalizeClipTimeMap, type PostTimelineView } from "./directorTimeline";
+import { mpToSize, projectFrame, projectFps } from "./studio/projectFrame";
+import type { DirectorProject, PostSubtitleStyle } from "./types";
+import { normalizeSubtitleStyle, wrapSubtitleText, scriptDialogueCues, type ScriptDialogueCue } from "./studio/scriptDialogueCues";
 
 /* ---------------- 输出预设（§12.2） ---------------- */
 
@@ -22,11 +23,22 @@ export type ExportPreset = {
   mp: number;
   /** 画幅覆盖（不覆盖 = 用项目画幅） */
   aspect?: string;
+  /** 成片编码尺寸；生成模型的对齐步长不适用于剪辑输出。 */
+  pixels?: [number, number];
 };
 
 export const EXPORT_PRESETS: ExportPreset[] = [
-  { id: "1080h", label: "1080p 横屏", desc: "约 1920×1080 · 通用成片（宽高对齐 16 的倍数）", mp: 2.07, aspect: "16:9" },
-  { id: "1080v", label: "1080p 竖屏", desc: "约 1080×1920 · 短视频通用", mp: 2.07, aspect: "9:16" },
+  {id:"project",label:"跟随项目规格",desc:"采用项目设置中的画幅与像素",mp:0},
+  { id: "1080h", label: "16:9 · 1080p 横屏", desc: "1920×1080 · 通用成片", mp: 2.07, aspect: "16:9", pixels:[1920,1080] },
+  { id: "1080v", label: "9:16 · 1080p 竖屏", desc: "1080×1920 · 竖屏短片", mp: 2.07, aspect: "9:16", pixels:[1080,1920] },
+  ...([
+    ["1:1","方形",1080,1080],["4:3","横幅",1440,1080],["3:4","竖幅",1080,1440],
+    ["3:2","横幅",1620,1080],["2:3","竖幅",1080,1620],["2:1","宽幅",2160,1080],["1:2","窄幅",1080,2160],
+    ["3:1","横向条屏",2160,720],["1:3","纵向条屏",720,2160],
+  ] as const).map(([aspect,name,width,height]):ExportPreset=>({
+    id:"frame-"+aspect.replace(":","x"),label:aspect+" · "+name,desc:width+"×"+height,
+    aspect,mp:width*height/1e6,pixels:[width,height],
+  })),
   { id: "2k", label: "2K 高质量", desc: "约 2560×1440 · 高清交付", mp: 3.69 },
   { id: "4k", label: "4K 高质量", desc: "约 3840×2160 · 母版留存", mp: 8.29 },
   { id: "xhs", label: "小红书", desc: "约 1080×1440 · 3:4 竖版", mp: 1.56, aspect: "3:4" },
@@ -57,6 +69,7 @@ export type RenderClipPlan = {
 
 export type RenderAudioPlan = {
   /** 仅插卡绑定轨：源视频时钟起点与原clip索引；不是音轨长度。 */
+  sourceOffsetSec?: number;
   sourceStartSec?: number;
   sourceClipIndex?: number;
   path: string;
@@ -86,6 +99,7 @@ export type RenderPlan = {
   titles: RenderTitlePlan[];
   /** SRT 字幕全文（烧录用） */
   srt: string;
+  subtitleStyle?: PostSubtitleStyle;
   width: number;
   height: number;
   fps: number;
@@ -118,11 +132,11 @@ function renderTotalSec(videoSec: number, titles: ReadonlyArray<{ atSec: number;
 }
 
 /** 预览沿原Rust的piece排序/最短0.1秒；正式输出再以已编码piece实际时长校准。 */
-function insertedTitleClock(view: PostTimelineView) {
+function insertedTitleClock(view: PostTimelineView, includeScript = false) {
   renderTotalSec(view.totalSec, view.titleCards);
-  const enabled = !!view.titleCards.length && view.audio.some(a => a.track.segmentId &&
-    ((!a.track.muted && a.track.assetId) || (!view.subtitles.length &&
-      ["dialogue", "narration"].includes(a.track.kind) && a.track.text.trim())));
+  const enabled = !!view.titleCards.length && (includeScript || view.audio.some(a => a.track.segmentId &&
+    ((!a.track.muted && a.track.assetId) || (!view.subtitlesAuthored && !view.subtitles.length &&
+      ["dialogue", "narration"].includes(a.track.kind) && a.track.text.trim()))));
   const events: Array<{ pos: number; tag: number; duration: number; sourceDuration: number; clipIndex: number }> = [];
   view.clips.forEach((clip, clipIndex) => {
     const cuts = view.titleCards.map(t => t.atSec - clip.startSec)
@@ -160,8 +174,107 @@ function insertedTitleClock(view: PostTimelineView) {
   };
 }
 
+/** 将素材时钟映射到最终成片，标题卡之间的同一段视频会返回多个区间。 */
+export function directorSubtitleClock(view:PostTimelineView){
+  const clock=insertedTitleClock(view,true);
+  function target(index:number,mediaSec:number){
+    const clip=view.clips[index],local=Math.max(0,Math.min(clip.durSec,mediaSec-(clip.entry.inSec??0)));
+    const map=clip.override.timeMap;
+    if(!map)return clip.startSec+local;
+    const i=map.findIndex((p,j)=>j>0&&p.sourceSec>=local);
+    if(i<1)return clip.startSec+clip.durSec;
+    const a=map[i-1],b=map[i];
+    return clip.startSec+a.targetSec+(local-a.sourceSec)*(b.targetSec-a.targetSec)/(b.sourceSec-a.sourceSec);
+  }
+  return {
+    rows:clock.rows,
+    audioRanges:clock.range,
+    target,
+    total:clock.total,
+    ranges(index:number,mediaStart:number,mediaEnd:number){
+      const from=target(index,mediaStart),to=target(index,mediaEnd);
+      return to>from?clock.range(index,from,to):[];
+    },
+    at(index:number,mediaTime:number){
+      const clip=view.clips[index];if(!clip)return 0;
+      const pos=target(index,mediaTime);
+      const row=clock.rows.find(r=>r.clipIndex===index&&r.from<=pos&&pos<r.to);
+      if(row)return row.at+pos-row.from;
+      const last=clock.rows.filter(r=>r.clipIndex===index).pop();
+      return last?last.at+last.to-last.from:pos;
+    },
+    sourceRanges(index:number,outputStart:number,outputEnd:number){
+      const clip=view.clips[index],map=clip.override.timeMap;
+      const media=(target:number)=>(clip.entry.inSec??0)+(map?sourceSecAtTimeMapTarget(map,Math.min(clip.durSec,Math.max(0,target))):target);
+      return clock.rows.filter(r=>r.clipIndex===index).flatMap(r=>{
+        const lo=Math.max(r.at,outputStart),hi=Math.min(r.at+r.to-r.from,outputEnd);
+        return hi>lo?[{startSec:media(lo-r.at+r.from-clip.startSec),endSec:media(hi-r.at+r.from-clip.startSec)}]:[];
+      });
+    }
+  };
+}
+
+const normalizedSpeech=(s:string)=>s.replace(/^[^：:\n]{1,12}[：:]/u,"").replace(/[\p{P}\s]/gu,"").toLocaleLowerCase();
+
+/** 只有自动配字幕时重新排布同片段配音。保留已明确保存的起点；未绑定的音乐和旁白沿原混音位置播放。 */
+export function scriptVoiceOffsets(view:PostTimelineView,durations:ReadonlyMap<string,number>):Map<string,number> {
+  const offsets=new Map<string,number>(),clock=directorSubtitleClock(view);
+  view.clips.forEach((clip,index)=>{
+    const cues=scriptDialogueCues(clip.segment),claimed=new Set<number>();
+    const tracks=view.audio.filter(a=>a.track.segmentId===clip.segment.id && !a.track.muted && ["dialogue","narration"].includes(a.track.kind) && (durations.get(a.track.assetId??"")??0)>0);
+    const entries=tracks.map(({track})=>{
+      const line=cues.findIndex((c,i)=>!claimed.has(i) && normalizedSpeech(c.text)===normalizedSpeech(track.text));
+      if(line>=0)claimed.add(line);
+      const target=line<0?undefined:clock.target(index,cues[line].startSec)-clip.startSec;
+      return {track,target};
+    });
+    entries.sort((a,b)=>(a.target??Infinity)-(b.target??Infinity));
+    let available=0;
+    for(const {track,target} of entries){
+      const start=track.dialogueOffsetSec??Math.max(available,target??0);
+      if(start>=clip.durSec)throw new Error("配音放不进当前片段，请加长片段或缩短配音");
+      offsets.set(track.id,start);
+      available=Math.max(available,start+durations.get(track.assetId!)!);
+    }
+  });
+  return offsets;
+}
+
+export function generatedDirectorSubtitles(view:PostTimelineView,durations:ReadonlyMap<string,number>):ScriptDialogueCue[]{
+  const clock=directorSubtitleClock(view),out:ScriptDialogueCue[]=[];
+  const covered=new Map<number,Set<number>>();
+  const lines=view.clips.map(c=>scriptDialogueCues(c.segment));
+  const norm=normalizedSpeech;
+  const pendingText=new Map<number,number>();
+  for(const a of view.audio){
+    const t=a.track;if(t.muted || !["dialogue","narration"].includes(t.kind)||!t.text?.trim())continue;
+    const ix=t.segmentId?view.clips.findIndex(c=>c.segment.id===t.segmentId):-1;
+    const known=durations.get(t.assetId??"")??0,actual=Number.isFinite(known)&&known>0;
+    const claimed=covered.get(ix)??new Set<number>();
+    const match=lines[ix]?.findIndex((l,i)=>!claimed.has(i)&&norm(l.text)===norm(t.text))??-1;
+    if(!actual&&match>=0)continue; // 已有台本时用剧本镜头定位，不能把文字轨冒充实际配音。
+    if(match>=0){claimed.add(match);covered.set(ix,claimed);}
+    const seconds=actual?known:Math.max(1.5,t.text.length/5);
+    const start=actual?a.startSec:Math.max(a.startSec,pendingText.get(ix)??0);
+    pendingText.set(ix,Math.max(start+seconds,pendingText.get(ix)??0));
+    const sourceEnd=ix<0?clock.total:view.totalSec;
+    const spans=clock.audioRanges(ix<0?undefined:ix,start,Math.min(sourceEnd,start+seconds));
+    spans.forEach((r,j)=>{
+      if(r.end>r.start)out.push({sourceKey:match>=0?lines[ix][match].sourceKey+':'+j:'audio:'+t.id+':'+j,text:match>=0?lines[ix][match].text:t.text.trim(),startSec:r.start,endSec:r.end});
+    });
+  }
+  lines.forEach((segmentLines,ix)=>{
+    segmentLines.forEach((line,i)=>{
+      if(covered.get(ix)?.has(i))return;
+      const ranges=clock.ranges(ix,line.startSec,line.endSec);
+      ranges.forEach((r,j)=>out.push({...line,sourceKey:line.sourceKey+':'+j,startSec:r.start,endSec:r.end}));
+    });
+  });
+  return out.sort((a,b)=>a.startSec-b.startSec);
+}
+
 function automaticSourceCues(view: PostTimelineView): SourceCue[] {
-  if (view.subtitles.length) return [];
+  if (view.subtitlesAuthored || view.subtitles.length) return [];
   return view.audio.filter(a => ["dialogue", "narration"].includes(a.track.kind) && a.track.text.trim()).map(a => ({
     ...(a.track.segmentId ? { clipIndex: view.clips.findIndex(c => c.segment.id === a.track.segmentId) } : {}),
     startSec: a.startSec, endSec: Math.min(a.startSec + a.durSec, a.startSec + Math.max(1.5, a.track.text.length / 5)), text: a.track.text,
@@ -173,7 +286,7 @@ export function buildSrt(view: PostTimelineView): string {
   return buildSrtForDuration(view, insertedTitleClock(view).total);
 }
 
-function buildSrtForDuration(view: PostTimelineView, totalSec: number): string {
+function buildSrtForDuration(view: PostTimelineView, totalSec: number, format=(text:string)=>text): string {
   const assertTime = (startSec: number, endSec: number) => {
     // 只容纳浮点加法舍入，不改字幕时间或延长成片。
     const rounding = Number.EPSILON * Math.max(1, Math.abs(endSec), Math.abs(totalSec)) * 8;
@@ -185,7 +298,7 @@ function buildSrtForDuration(view: PostTimelineView, totalSec: number): string {
   if (view.subtitles.length) {
     for (const s of view.subtitles) assertTime(s.startSec, s.endSec);
     return view.subtitles
-      .map((s, i) => `${i + 1}\n${srtTime(s.startSec)} --> ${srtTime(s.endSec)}\n${s.text}\n`)
+      .map((s, i) => `${i + 1}\n${srtTime(s.startSec)} --> ${srtTime(s.endSec)}\n${format(s.text)}\n`)
       .join("\n");
   }
   const clock = insertedTitleClock(view), lines: string[] = [];
@@ -193,7 +306,7 @@ function buildSrtForDuration(view: PostTimelineView, totalSec: number): string {
     if (!Number.isFinite(cue.startSec) || !Number.isFinite(cue.endSec) || cue.startSec < 0 || cue.endSec <= cue.startSec) throw new Error("自动字幕源时码无效");
     for (const span of clock.range(cue.clipIndex, cue.startSec, cue.endSec)) {
       assertTime(span.start, span.end);
-      lines.push(String(lines.length + 1) + "\n" + srtTime(span.start) + " --> " + srtTime(span.end) + "\n" + cue.text + "\n");
+      lines.push(String(lines.length + 1) + "\n" + srtTime(span.start) + " --> " + srtTime(span.end) + "\n" + format(cue.text) + "\n");
     }
   }
   return lines.join("\n");
@@ -213,7 +326,7 @@ export function buildRenderPlan(project: DirectorProject, presetId?: string): { 
   const preset = EXPORT_PRESETS.find((p) => p.id === presetId);
   const aspect = preset?.aspect ?? project.aspect;
   const mp = preset?.mp ?? project.resolutionMP ?? 1;
-  const size = mpToSize(aspect, mp);
+  const size = !preset || preset.id==="project" ? projectFrame(project) : preset.pixels ? {width:preset.pixels[0],height:preset.pixels[1]} : mpToSize(aspect, mp);
   const clips: RenderClipPlan[] = [];
   const missing: string[] = [];
   const invalidSegments = new Set<string>();
@@ -267,10 +380,12 @@ export function buildRenderPlan(project: DirectorProject, presetId?: string): { 
     const path = assetPath(a.track.assetId);
     if (!path) continue;
     const clipIndex = a.track.segmentId ? view.clips.findIndex(c => c.segment.id === a.track.segmentId) : undefined;
-    const source = clock.enabled && clipIndex !== undefined ? { sourceStartSec: a.startSec, sourceClipIndex: clipIndex } : {};
+    const origin=clipIndex===undefined?0:view.clips[clipIndex].startSec;
+    const offset=a.startSec-origin;
+    const source = clock.enabled && clipIndex !== undefined ? { sourceStartSec: origin, sourceClipIndex: clipIndex, ...(offset>0?{sourceOffsetSec:offset}:{}) } : {};
     audio.push({
       path, ...source,
-      atSec: clock.enabled && clipIndex !== undefined ? clock.rows.find(row => row.clipIndex === clipIndex)!.at : a.startSec,
+      atSec: clock.enabled && clipIndex !== undefined ? clock.range(clipIndex,a.startSec,a.startSec+.00001)[0]?.start??a.startSec : a.startSec,
       volume: a.track.volume ?? 1,
       muted: false,
       fadeIn: a.track.fadeIn,
@@ -285,17 +400,20 @@ export function buildRenderPlan(project: DirectorProject, presetId?: string): { 
     imagePath: assetPath(t.assetId),
   }));
   const totalSec = clock.enabled ? clock.total : renderTotalSec(clips.reduce((n, c) => n + c.durSec, 0), titles);
+  const style=project.postTimeline?.subtitleStyle && normalizeSubtitleStyle(project.postTimeline.subtitleStyle);
+  const format=(text:string)=>style?wrapSubtitleText(text,size.width,size.height,style.fontPercent):text;
   const assetSet = new Set<string>([...clips.map((c) => c.path), ...audio.map((a) => a.path), ...titles.map((t) => t.imagePath).filter(Boolean) as string[]]);
   return {
     plan: {
-      ...((clock.enabled || clips.some(c => c.timeMap)) ? { pieceClock: true, ...(!view.subtitles.length ? { sourceCues: automaticSourceCues(view) } : {}) } : {}),
+      ...((clock.enabled || clips.some(c => c.timeMap)) ? { pieceClock: true, ...(!view.subtitles.length ? { sourceCues: automaticSourceCues(view).map(c=>({...c,text:format(c.text)})) } : {}) } : {}),
       clips,
       audio,
       titles,
-      srt: buildSrtForDuration(view, totalSec),
+      srt: buildSrtForDuration(view, totalSec, format),
+      ...(style ? {subtitleStyle:style} : {}),
       width: size.width,
       height: size.height,
-      fps: project.ruleSet?.generation?.fps ?? 30,
+      fps: projectFps(project),
       fit: view.fit,
       totalSec,
       assetCount: assetSet.size,
@@ -378,7 +496,7 @@ function comparableMediaPath(raw: string): string {
 }
 
 function validatePieceClock(plan: RenderPlan): void {
-  const hasSource = plan.sourceCues !== undefined || plan.audio.some(a => a.sourceClipIndex !== undefined || a.sourceStartSec !== undefined);
+  const hasSource = plan.sourceCues !== undefined || plan.audio.some(a => a.sourceClipIndex !== undefined || a.sourceStartSec !== undefined || a.sourceOffsetSec !== undefined);
   if (!plan.pieceClock) { if (hasSource) throw new Error("源时钟字段必须绑定本次piece时钟"); return; }
   if (plan.pieceClock !== true || plan.clips.length > 256 || plan.titles.length > 256 || plan.audio.length > 64) throw new Error("源时钟片段数量超出范围");
   const starts: number[] = []; let cursor = 0;
@@ -387,6 +505,7 @@ function validatePieceClock(plan: RenderPlan): void {
     starts.push(cursor); cursor += clip.durSec;
   }
   for (const audio of plan.audio) {
+    if (audio.sourceOffsetSec!==undefined && (audio.sourceClipIndex===undefined || !Number.isFinite(audio.sourceOffsetSec) || audio.sourceOffsetSec<0 || audio.sourceOffsetSec>=(plan.clips[audio.sourceClipIndex]?.durSec??0))) throw new Error("配音在绑定片段内的起点无效");
     if (audio.sourceClipIndex === undefined && audio.sourceStartSec === undefined) continue;
     const index = audio.sourceClipIndex;
     if (!Number.isInteger(index) || index! < 0 || index! >= starts.length || !Number.isFinite(audio.sourceStartSec) || Math.abs(audio.sourceStartSec! - starts[index!]) > 1e-8) throw new Error("音轨源时钟片段或起点无效");
@@ -488,7 +607,7 @@ export async function renderToMp4(
         })),
         audio: plan.audio.map((a) => ({
           path: a.path,
-          ...(a.sourceClipIndex !== undefined ? { sourceClipIndex: a.sourceClipIndex, sourceStartSec: a.sourceStartSec } : {}),
+          ...(a.sourceClipIndex !== undefined ? { sourceClipIndex: a.sourceClipIndex, sourceStartSec: a.sourceStartSec, ...(a.sourceOffsetSec?{sourceOffsetSec:a.sourceOffsetSec}:{}) } : {}),
           atSec: a.atSec,
           volume: a.volume,
           muted: a.muted,
@@ -502,6 +621,7 @@ export async function renderToMp4(
           text: t.text ?? null,
           imagePath: t.imagePath ?? null,
         })),
+        ...(plan.subtitleStyle ? {subtitleStyle:plan.subtitleStyle} : {}),
         srt: plan.srt || null,
         width: plan.width,
         height: plan.height,

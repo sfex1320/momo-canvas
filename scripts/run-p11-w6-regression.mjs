@@ -1,9 +1,11 @@
+import {installSuiteLifecycle,finishSuite} from './qa/test-lifecycle.mjs';
+installSuiteLifecycle();
 /** W6：受限源码快照与串行对照；只在测试副本调整环境，保留全部断言。 */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {createServer} from 'vite';
+import {createServer} from "./qa/test-lifecycle.mjs";
 const root=process.cwd(),cache=path.resolve('work/build-cache/p11-w6'),out=path.resolve('docs/qa/parts-workflow-20261104/p11-w6');
 const arg=k=>process.argv.find(s=>s.startsWith('--'+k+'='))?.split('=').slice(1).join('=');
 const phase=arg('phase')??'current',target=process.argv.includes('--workspace')?root:path.join(cache,phase==='pre-w4'?'pre-w4-tree':phase+'-tree');
@@ -59,3 +61,5 @@ for(const name of names){
  const row={name,exitCode:code,seconds:(Date.now()-start)/1000,evidence:path.relative(out,evidence),tail:log.slice(-2400)};results.push(row);await fs.writeFile(path.join(out,phase+'-results.json'),JSON.stringify({phase,target,port:1432,results},null,2));console.log(JSON.stringify(row));
 }
 process.exitCode=results.some(r=>names.includes(r.name)&&r.exitCode!==0)?1:0;
+
+await finishSuite(process.exitCode??0);

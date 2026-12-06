@@ -1,8 +1,10 @@
+import {installSuiteLifecycle,finishSuite} from './test-lifecycle.mjs';
+installSuiteLifecycle();
 /** 补充海报/文字/提示相关回归；改前源码快照与主仓使用同一组命令及断言。 */
 import {spawn} from 'node:child_process';
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {resolve,join,dirname} from 'node:path';
-import {createServer} from 'vite';
+import {createServer} from "./test-lifecycle.mjs";
 const main=process.cwd(),base=resolve('work/build-cache/qa/p9e/run-20261105'),baseline=join(base,'baseline-view');
 let anyFailed=false;
 const tasks=['scripts/test-parts-cross-origin.mjs','scripts/test-parts-text-vector.mjs','scripts/test-parts-text-vector-runtime.mjs','scripts/test-parts-text-sheet.mjs','scripts/test-parts-text-sheet-runtime.mjs','scripts/test-parts-svg-text-runtime.mjs','scripts/test-parts-text-color.mjs','scripts/test-parts-assemble.mjs','scripts/test-parts-export.mjs','scripts/test-quick-elements.mjs','scripts/test-node-feedback-ui.mjs','scripts/qa/poster-manual-flow.mjs','scripts/qa/ux-audit.mjs','scripts/test-poster-photoshop-pixels.mjs'].filter(file=>!process.env.P9E_RELATED_ONLY||process.env.P9E_RELATED_ONLY.split(',').some(name=>file.endsWith(name+'.mjs')));
@@ -21,3 +23,5 @@ for(const phase of ['before-related','after-related']){
  }}finally{await server.close();}
 }
 process.exitCode=anyFailed?1:0;
+
+await finishSuite(process.exitCode??0);

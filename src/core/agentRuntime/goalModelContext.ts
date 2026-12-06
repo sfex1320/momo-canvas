@@ -26,6 +26,8 @@ export function agentGoalModelPreferences(run: Pick<AgentRuntimeRun, 'localExecu
     imageModelId: assistant.imageModelId === undefined ? saved('image') : assistant.imageModelId,
     videoModelId: assistant.videoModelId === undefined ? saved('video') : assistant.videoModelId };
 }
+export const agentGoalModelRoleAllowed = (role: Row['role'], prohibited: ReadonlySet<string>) => role === 'chat' || !prohibited.has(role);
+
 /** 只投影本轮观测目录；不更改注册表、默认值、选模结果或调用/费用权限。 */
 export function scopeAgentGoalModelRegistry<T extends Row>(registry: ReadonlyArray<T>, run: Pick<AgentRuntimeRun, 'tasks' | 'goalSupervisor'>, preferences: Preferences, prohibited: ReadonlySet<string>) {
   const frozenModels: Row[] = [], pinned = new Set<string>(), pair = (role: Row['role'], key: string) => `${role}\0${key}`;
@@ -49,7 +51,7 @@ export function scopeAgentGoalModelRegistry<T extends Row>(registry: ReadonlyArr
   const futureCandidates: Partial<Record<Row['role'], string[]>> & Record<'chat' | 'image' | 'video', string[]> = { chat: [], image: [], video: [], ...(registry.some(r => r.role === 'audio') ? { audio: [] } : {}) };
   for (const role of ['chat', 'image', 'video', ...(futureCandidates.audio ? ['audio' as const] : [])] as const) {
     // 与原目标范围门相同：禁用的新媒体角色不广告；旧冻结行仍保留供核对。
-    if (role !== 'chat' && prohibited.has(role)) continue;
+    if (!agentGoalModelRoleAllowed(role, prohibited)) continue;
     const preferred = role === 'chat' ? preferences.modelId : role === 'image' ? preferences.imageModelId : role === 'video' ? preferences.videoModelId : undefined;
     if (preferred !== undefined && preferred !== null && typeof preferred !== 'string') throw Error('助手该角色的显式选模无效，未回退全部目录');
     if (preferred && !registry.some(row => row.role === role && row.key === preferred)) throw Error('助手该角色指定模型已失效，禁止静默切换供应商');

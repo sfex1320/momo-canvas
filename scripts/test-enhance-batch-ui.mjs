@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from "./qa/p13-integ-vite.mjs";
 const root=process.cwd(),cache=resolve(process.env.MOMO_QA_CACHE??'work/build-cache/p18-w9/browser'),out=resolve(process.env.MOMO_QA_EVIDENCE??'work/build-cache/p18-w9/browser-evidence');
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(out,{recursive:true});
-for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=cache;
+for(const key of ['TEMP','TMP','TMPDIR'])process.env[key]=process.env.TEMP??cache;
 const require=createRequire(import.meta.url),{chromium}=require(join(process.env.MOMO_QA_NODE_MODULES??'C:/Users/96311/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules','playwright'));
 const port=Number(process.env.MOMO_QA_PORT??1710),checks=[],screenshots=[],errors=[],remote=[],transformed=[];
 const onlyAssets=process.argv.includes('--assets-only');
@@ -31,7 +31,7 @@ try{
     assert.ok(source.includes("import { runFlow } from './runner';"));transformed.push('runFlow');
     return source.replace("import { runFlow } from './runner';","import { runFlow } from '/scripts/qa/enhance-batch-runner';").replace("if (!isTauri && settings.engine !== 'model')","if (false)");
    }
-   if(file.endsWith('/src/modules/canvas/SysMonitor.tsx'))return source.replace('if (!isTauri) return null;','');
+   if(file.endsWith('/src/modules/canvas/SysMonitor.tsx'))return source.replace(/if \(!isTauri\) return (?:null|<div className="sysmon-wrap sysmon-browser-runs">[\s\S]*?<\/div>);/,'');
   }}],optimizeDeps:{entries:['scripts/qa/enhance-batch.html'],noDiscovery:true,include:['react','react/jsx-runtime','react/jsx-dev-runtime','react-dom','react-dom/client','zustand','zustand/react/shallow','zustand/shallow','@xyflow/react','nanoid','ag-psd','jszip','pdfjs-dist','pdf-lib','opencc-js','opencc-js/t2cn','@tauri-apps/api/core','@tauri-apps/api/path','@tauri-apps/api/event','@tauri-apps/api/app','@tauri-apps/api/window','@tauri-apps/plugin-dialog','@tauri-apps/plugin-fs','@tauri-apps/plugin-store','@tauri-apps/plugin-http','@tauri-apps/plugin-opener','@tauri-apps/plugin-updater','@tauri-apps/plugin-process','@crabnebula/tauri-plugin-drag']},
   server:{host:'127.0.0.1',port,strictPort:true,hmr:false,open:false,watch:{ignored:['**/work/**','**/docs/**','**/src-tauri/**']}}});
  await server.listen();browser=await chromium.launch({headless:true});page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(15000);page.setDefaultNavigationTimeout(120000);
@@ -40,8 +40,14 @@ try{
  await page.goto(`http://127.0.0.1:${port}/scripts/qa/enhance-batch.html`);await page.waitForFunction(()=>window.batchQA?.ready&&document.querySelector('.react-flow__node'));await reset();
  await test('画布多选真实图片/生成/放大结果打开共用浮层，三主题与窄窗口',async()=>{
   await openCanvasBatch();assert.equal(await page.getByRole('checkbox',{name:'创建后立即运行'}).isChecked(),true);
+  await page.getByRole('button',{name:'批量放大方式',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:/SeedVR2/}).count(),0,'下架的图片方式不进入批量选项');
+  await page.keyboard.press('Escape');
   for(const theme of ['light','dark','black']){await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await shot(`popover-${theme}.png`);}
-  await page.setViewportSize({width:640,height:860});const box=await page.locator('.batch-enhance-pop').boundingBox();assert.ok(box.x>=0&&box.x+box.width<=640&&box.y>=0&&box.y+box.height<=860);await shot('popover-narrow.png');
+  await page.setViewportSize({width:640,height:860});
+  // resize 后浮层在下一帧重新锚定，先等真实边界稳定再检查。
+  await page.waitForFunction(()=>{const box=document.querySelector('.batch-enhance-pop')?.getBoundingClientRect();return box&&box.x>=0&&box.right<=innerWidth&&box.y>=0&&box.bottom<=innerHeight;});
+  const box=await page.locator('.batch-enhance-pop').boundingBox();assert.ok(box.x>=0&&box.x+box.width<=640&&box.y>=0&&box.y+box.height<=860);await shot('popover-narrow.png');
   await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>document.documentElement.dataset.theme='light');
   await page.getByRole('button',{name:'批量目标尺寸',exact:true}).click();await page.getByRole('button',{name:/自定义像素/}).click();await page.getByLabel('批量目标长边',{exact:true}).fill('2048');
  });
@@ -65,6 +71,19 @@ try{
   await reset();await openCanvasBatch();await page.getByRole('button',{name:'创建并运行 3 张',exact:true}).click();await page.waitForFunction(()=>window.batchQA.calls.length===1);
   await page.getByRole('button',{name:/^运行中节点 \d+/}).click();await page.getByRole('button',{name:'取消 批量放大',exact:true}).click();await waitIdle();assert.equal(await page.evaluate(()=>window.batchQA.calls.length),1);
   await page.getByText('批量放大已取消：成功 0，失败 0，取消 3',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.batchQA.useBoard.getState().nodes.filter(n=>!n.id.startsWith('source-')&&n.data.progress?.includes('尚未运行')).length),2);await page.keyboard.press('Escape');
+ });
+ await test('VOSR显示在共用下拉且浏览器禁用，桌面批量策略最多同时运行一张',async()=>{
+  await reset();await openCanvasBatch();await page.getByRole('button',{name:'批量放大方式',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:/^VOSR 超分/}).last().isDisabled(),true);
+  await page.keyboard.press('Escape');await page.getByRole('button',{name:'关闭批量放大',exact:true}).click();
+  // 浏览器保留真实桌面限制；通过宿主已有的替身运行器核对批量创建/调度。
+  await page.evaluate(()=>{const q=window.batchQA,b=q.useBoard.getState();q.createEnhanceBatch({boardId:b.activeId,sources:q.batchCanvasSources(b.nodes,b.nodes.map(n=>n.id)),settings:{engine:'vosr',target:'4k'},runImmediately:true});});
+  await page.waitForFunction(()=>window.batchQA.calls.length===1);
+  assert.equal(await page.evaluate(()=>window.batchQA.maximum),1);
+  const data=await page.evaluate(()=>window.batchQA.useBoard.getState().nodes.filter(n=>!n.id.startsWith('source-')).map(n=>({type:n.type,engine:n.data.engine,status:n.data.status})));
+  assert.equal(data.length,3);assert.ok(data.every(n=>n.type==='enhanceLocal'&&n.engine==='vosr'));
+  await page.evaluate(()=>window.batchQA.control.abortAll());await waitIdle();
+  assert.equal(await page.evaluate(()=>window.batchQA.calls.length),1);
  });
  await test('付费按张经过真实 budgetGate，日预算拦截后仍统计余下各张',async()=>{
   await reset();await page.evaluate(()=>{const q=window.batchQA;q.hold=false;q.useSettings.getState().update('budget',{dailyCap:3,perRunCap:0,confirmOverCost:0});const b=q.useBoard.getState();q.createEnhanceBatch({boardId:b.activeId,sources:q.batchCanvasSources(b.nodes,b.nodes.map(n=>n.id)),settings:{engine:'model',target:'4k'},runImmediately:true});});

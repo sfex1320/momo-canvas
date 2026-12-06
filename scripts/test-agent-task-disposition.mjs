@@ -11,7 +11,7 @@ const original=JSON.stringify(fixture),run=fixture.runs.find(r=>r.id===fixture.r
 const candidate=root+'/src/core/agentRuntime/taskDisposition.ts';
 let api={};
 if(syncFs.existsSync(candidate)){
- const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[candidate],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'仅G稀疏源码回退',setup(b){b.onResolve({filter:/^\./},a=>{let file=path.resolve(a.resolveDir,a.path);for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(file+suffix))return{path:file+suffix};const rel=path.relative(root,file);if(!rel.startsWith('..'))for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(main+'/'+rel+suffix))return{path:main+'/'+rel+suffix};});}}]});
+ const built=await build({logLimit:0,loader:{'.md':'text'},entryPoints:[candidate],bundle:true,platform:'node',format:'cjs',write:false,logLevel:'error',plugins:[{name:'仅G稀疏源码回退',setup(b){b.onResolve({filter:/^\./},a=>{let file=path.resolve(a.resolveDir,a.path);for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(file+suffix)&&syncFs.statSync(file+suffix).isFile())return{path:file+suffix};const rel=path.relative(root,file);if(!rel.startsWith('..'))for(const suffix of ['','.ts','.tsx'])if(syncFs.existsSync(main+'/'+rel+suffix)&&syncFs.statSync(main+'/'+rel+suffix).isFile())return{path:main+'/'+rel+suffix};});}}]});
  const m={exports:{}};new Function('module','exports','require',built.outputFiles[0].text)(m,m.exports,require);api=m.exports;
 }
 assert.equal(typeof api.createAgentTaskDispositionProof,'function','RED：必须有原任务源绑定的显式永久封存入口，不能清掉generation unknown');
